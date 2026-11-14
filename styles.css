@@ -63,6 +63,19 @@ body {
   overscroll-behavior: none;
 }
 
+#view {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px #222b42;
+}
+
+#hud-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
 #game {
   display: block;
   touch-action: none;
@@ -71,6 +84,4 @@ body {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  border-radius: 10px;
-  box-shadow: 0 0 0 1px #222b42;
 }

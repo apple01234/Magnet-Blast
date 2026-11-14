@@ -6,23 +6,26 @@ const { start } = require('../scripts/serve.cjs');
 
 const WORLD_W = 540;
 const WORLD_H = 960;
-const BASE = { x: 270, y: 872 };
 
 // 활성 page에 예외·콘솔 에러 감시를 붙인다. 1건이라도 있으면 실패.
+// 예외는 하나뿐: 선택 에셋 목록(assets/emaceart/available.json)이 없을 때의 404 리소스 로그.
+// 에셋은 라이선스상 저장소에 없으므로, 클론 직후에는 이 404 후 절차적 도형으로 대체되는 것이 정상이다.
+const OPTIONAL = '/assets/emaceart/available.json';
 function watchErrors(page, errors) {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    if (m.text().startsWith('Failed to load resource') && (m.location().url || '').endsWith(OPTIONAL)) return;
+    errors.push('console: ' + m.text());
+  });
 }
 
 const state = (page) => page.evaluate(() => window.__game.state());
 const waitState = (page, fnSrc, timeout = 10000) =>
   page.waitForFunction(`(() => { const s = window.__game && window.__game.state(); return !!s && (${fnSrc})(s); })()`, null, { timeout });
 
-// 캔버스 월드 좌표 → 페이지 좌표
-async function toPage(page, wx, wy) {
-  const r = await page.locator('#game').boundingBox();
-  return { x: r.x + (wx / WORLD_W) * r.width, y: r.y + (wy / WORLD_H) * r.height };
-}
+// 시뮬레이션 좌표 → 페이지 좌표 (3D 카메라 투영)
+const toPage = (page, wx, wy) => page.evaluate(([x, y]) => window.__game.worldToClient(x, y), [wx, wy]);
 
 async function mouseDrag(page, from, to) {
   const a = await toPage(page, from.x, from.y);
@@ -122,8 +125,11 @@ async function mobile(browser, url) {
   });
   const page = await ctx.newPage();
   watchErrors(page, errors);
+  // 에셋이 없는 클론 환경을 재현: 에셋 요청을 404로 막아 절차적 대체 경로를 검증한다
+  await page.route('**/assets/emaceart/**', (r) => r.fulfill({ status: 404, body: '' }));
   await page.goto(url);
   await waitState(page, 's => s.frame > 30');
+  assert.strictEqual(await page.evaluate(() => window.__game.models), 0, '에셋 없이도 실행');
 
   // 캔버스 비율 무결성 + DPR 버퍼
   const m = await page.evaluate(() => {
