@@ -1,0 +1,12 @@
+{
+  "name": "magnet-blast",
+  "version": "2.0.0",
+  "private": true,
+  "description": "마그넷 블라스트 — 8x8 블록 배치 퍼즐 + 8방향 룰렛 자석 + 파워 카드 (단일 index.html)",
+  "scripts": {
+    "test:e2e": "node tests/e2e.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.48.0"
+  }
+}
