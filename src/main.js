@@ -4,12 +4,13 @@ import { Feel } from './feel.js';
 import { Game } from './game.js';
 import { Renderer } from './renderer.js';
 import { LEVELS } from './levels.js';
+import { hitSelect } from './levelSelect.js';
 
 const canvas = document.getElementById('game');
 const stage = document.getElementById('stage');
 const ui = {
   mode: document.getElementById('mode'),
-  level: document.getElementById('level'),
+  levels: document.getElementById('levels'),
   tool: document.getElementById('tool'),
   rule: document.getElementById('rule'),
   reset: document.getElementById('reset'),
@@ -42,20 +43,28 @@ window.addEventListener('resize', resize);
 new ResizeObserver(resize).observe(stage);
 resize();
 
-// ---------- UI ----------
-LEVELS.forEach((L, i) => ui.level.add(new Option(L.name, String(i))));
+// ---------- 진행 저장 (레벨별 최고 별점) ----------
+// 저장소가 막힌 환경(시크릿 창 등)에서도 게임은 그대로 돌아가야 하므로 모든 접근을 감싼다.
+const SAVE_KEY = 'magnet-blast:progress';
+try {
+  const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+  if (saved && Array.isArray(saved.stars)) game.progress.stars = saved.stars.slice(0, LEVELS.length);
+} catch { /* 저장소 없음: 새 진행으로 시작 */ }
+game.onProgress = (progress) => {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch { /* 저장 실패는 무시 */ }
+};
 
+// ---------- UI ----------
 function syncUi() {
   ui.mode.value = game.mode;
-  ui.level.hidden = game.mode !== 'puzzle';
-  ui.level.value = String(game.levelIndex);
+  ui.levels.hidden = game.mode !== 'puzzle';
   ui.tool.textContent = game.tool === 'fire' ? '🎯 발사' : '✳ 펄스';
   ui.tool.setAttribute('aria-pressed', String(game.tool === 'pulse'));
   ui.rule.textContent = game.rule === 'color' ? '극성: 동색 인력' : '극성: 정통 물리';
 }
 
 ui.mode.addEventListener('change', () => { game.setMode(ui.mode.value); syncUi(); });
-ui.level.addEventListener('change', () => { game.setLevel(Number(ui.level.value)); syncUi(); });
+ui.levels.addEventListener('click', () => { game.openSelect(); syncUi(); });
 ui.tool.addEventListener('click', () => { game.tool = game.tool === 'fire' ? 'pulse' : 'fire'; syncUi(); });
 ui.rule.addEventListener('click', () => { game.rule = game.rule === 'color' ? 'physical' : 'color'; syncUi(); });
 ui.reset.addEventListener('click', () => { game.reset(); syncUi(); });
@@ -76,7 +85,8 @@ function toWorld(e) {
 }
 
 let activePointer = null;
-let pressKind = null; // 'aim' | 'pulse' | 'tap'
+let pressKind = null; // 'aim' | 'pulse' | 'tap' | 'select'
+const inSelect = () => game.mode === 'puzzle' && game.screen === 'select';
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -84,7 +94,8 @@ canvas.addEventListener('pointerdown', (e) => {
   activePointer = e.pointerId;
   canvas.setPointerCapture(e.pointerId);
   const p = toWorld(e);
-  if (game.status !== 'playing') pressKind = 'tap';
+  if (inSelect()) pressKind = 'select';
+  else if (game.status !== 'playing') pressKind = 'tap';
   else if (e.button === 2 || game.tool === 'pulse') pressKind = 'pulse';
   else { pressKind = 'aim'; game.startAim(p.x, p.y); }
 });
@@ -103,7 +114,12 @@ canvas.addEventListener('pointerup', (e) => {
   e.preventDefault();
   activePointer = null;
   const p = toWorld(e);
-  if (pressKind === 'tap') { game.advance(); syncUi(); }
+  if (pressKind === 'select') {
+    const hit = hitSelect(p);
+    if (hit === 'arcade') game.setMode('arcade');
+    else if (hit !== null && game.unlocked(hit)) game.setLevel(hit);
+    syncUi();
+  } else if (pressKind === 'tap') { game.advance(); syncUi(); }
   else if (pressKind === 'pulse') game.pulseAt(p.x, p.y);
   else game.releaseAim(p.x, p.y);
   pressKind = null;
@@ -120,6 +136,7 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLSelectElement) return;
+  if (inSelect()) return;
   if (e.key === 'r' || e.key === 'R') { game.reset(); syncUi(); }
   else if (e.key === 'p' || e.key === 'P') { game.tool = game.tool === 'fire' ? 'pulse' : 'fire'; syncUi(); }
 });

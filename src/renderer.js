@@ -1,5 +1,6 @@
 import * as C from './config.js';
 import { LEVELS } from './levels.js';
+import { tileRect, arcadeRect } from './levelSelect.js';
 
 const BG = '#0b0f1a';
 const TAU = Math.PI * 2;
@@ -39,6 +40,11 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = BG;
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    if (g.mode === 'puzzle' && g.screen === 'select') {
+      ctx.setTransform(this.kx, 0, 0, this.ky, 0, 0);
+      this.drawSelect(g);
+      return;
+    }
     ctx.setTransform(this.kx, 0, 0, this.ky, feel.camX * this.kx, feel.camY * this.ky);
 
     this.drawBackground(g);
@@ -436,7 +442,7 @@ export class Renderer {
     ctx.fillStyle = '#9aa4b8';
     const ruleText = g.rule === 'color' ? '규칙: 동색 인력 · 이색 척력' : '규칙: 반대 극성 인력 · 같은 극성 척력';
     if (g.level) {
-      ctx.fillText(g.level.name, 16, 56);
+      ctx.fillText(`${g.level.name}   ★★★ 기준 ${g.level.par}발`, 16, 56);
       ctx.fillText(g.level.hint, 16, 74);
       ctx.fillText(ruleText, 16, 92);
     } else {
@@ -451,11 +457,15 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(5,8,16,0.72)';
     ctx.fillRect(0, 0, C.WORLD_W, C.WORLD_H);
-    let title = '', sub = '';
+    let title = '', sub = '', subY = C.WORLD_H / 2 + 50;
     if (g.status === 'clear') {
       const last = g.levelIndex === LEVELS.length - 1;
       title = last ? '모든 퍼즐 클리어!' : 'STAGE CLEAR';
-      sub = last ? '탭하여 처음부터' : '탭하여 다음 레벨';
+      sub = last ? '탭하여 레벨 선택' : '탭하여 다음 레벨';
+      subY = C.WORLD_H / 2 + 88;
+      this.drawStars(C.WORLD_W / 2, C.WORLD_H / 2 - 100, g.lastStars, 46);
+      const used = g.level.shots - g.shotsLeft;
+      this.label(`사용 ${used}발 · 기준 ${g.level.par}발`, C.WORLD_W / 2, C.WORLD_H / 2 + 46, 15, '#c9d1e0');
     } else if (g.status === 'fail') {
       title = '실패';
       sub = '탭하여 다시 시도';
@@ -465,6 +475,51 @@ export class Renderer {
     }
     this.label(title, C.WORLD_W / 2, C.WORLD_H / 2 - 40, 40, '#ffffff');
     this.label(`점수 ${g.score} · 최대 콤보 ${g.maxCombo}`, C.WORLD_W / 2, C.WORLD_H / 2 + 10, 18, '#ffd23f');
-    this.label(sub, C.WORLD_W / 2, C.WORLD_H / 2 + 50, 16, '#9aa4b8');
+    this.label(sub, C.WORLD_W / 2, subY, 16, '#9aa4b8');
+  }
+
+  // ★ n개 (획득 = 금색, 미획득 = 회색)
+  drawStars(cx, cy, n, size) {
+    for (let k = 0; k < 3; k++) {
+      this.label('★', cx + (k - 1) * size * 1.05, cy, size, k < n ? '#ffd23f' : '#3a4256');
+    }
+  }
+
+  drawSelect(g) {
+    const ctx = this.ctx;
+    const total = g.progress.stars.reduce((a, s) => a + (s || 0), 0);
+    this.label('마그넷 블라스트', C.WORLD_W / 2, 84, 34, '#ffffff');
+    this.label('도미노 퍼즐 — 레벨 선택', C.WORLD_W / 2, 124, 16, '#9aa4b8');
+    this.label(`★ ${total} / ${LEVELS.length * 3}`, C.WORLD_W / 2, 156, 18, '#ffd23f');
+
+    LEVELS.forEach((L, i) => {
+      const r = tileRect(i), open = g.unlocked(i), stars = g.progress.stars[i] || 0;
+      ctx.fillStyle = open ? '#1c2438' : '#121829';
+      ctx.strokeStyle = open ? (stars ? '#ffd23f' : '#4a5a85') : '#222b42';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(r.x, r.y, r.w, r.h, 10);
+      ctx.fill();
+      ctx.stroke();
+      const cx = r.x + r.w / 2;
+      if (!open) {
+        this.label('🔒', cx, r.y + r.h / 2 - 8, 26, '#5a6378');
+        this.label(String(i + 1), cx, r.y + r.h - 18, 14, '#5a6378');
+        return;
+      }
+      this.label(String(i + 1), cx, r.y + 30, 28, '#ffffff');
+      this.label(L.name.replace(/^\d+\.\s*/, ''), cx, r.y + 60, 12, '#c9d1e0');
+      this.drawStars(cx, r.y + 84, stars, 18);
+    });
+
+    const a = arcadeRect();
+    ctx.fillStyle = '#2a1f3d';
+    ctx.strokeStyle = '#c38bff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(a.x, a.y, a.w, a.h, 10);
+    ctx.fill();
+    ctx.stroke();
+    this.label('아케이드 블라스트 (보너스 모드)', a.x + a.w / 2, a.y + a.h / 2, 17, '#e3ccff');
   }
 }

@@ -30,6 +30,14 @@ async function toPage(page, wx, wy) {
   return { x: r.x + (wx / WORLD_W) * r.width, y: r.y + (wy / WORLD_H) * r.height };
 }
 
+let tileRect, arcadeRect; // src/levelSelect.js 에서 동적 import (게임과 같은 배치 사용)
+const center = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+
+async function tapWorld(page, p) {
+  const a = await toPage(page, p.x, p.y);
+  await page.mouse.click(a.x, a.y);
+}
+
 async function mouseDrag(page, from, to) {
   const a = await toPage(page, from.x, from.y);
   const b = await toPage(page, to.x, to.y);
@@ -59,28 +67,27 @@ async function desktop(browser, url) {
   await page.goto(url);
   await waitState(page, 's => s.frame > 30');
 
-  // 1) 아케이드: 조준 → 발사 → 득점
+  // 1) 퍼즐이 기본: 레벨 선택 화면에서 시작, 잠긴 레벨은 열리지 않음
   let s = await state(page);
-  assert.strictEqual(s.mode, 'arcade');
-  assert.strictEqual(s.rule, 'color');
-  await mouseDrag(page, { x: 270, y: 700 }, { x: 230, y: 300 });
-  await waitState(page, 's => s.volleyActive && s.volleyFired === 3');
-  await waitState(page, 's => s.score > 0 && s.explosions > 0');
-  await waitState(page, 's => !s.volleyActive', 15000);
-  console.log('  ✓ 아케이드 조준·발사·득점');
-
-  // 2) 퍼즐 레벨 1: 직선 발사 → 연쇄 콤보 → 클리어
-  await page.selectOption('#mode', 'puzzle');
-  await waitState(page, 's => s.mode === "puzzle" && s.level === 0 && s.frame > 90');
+  assert.deepStrictEqual([s.mode, s.screen, s.rule, s.progress.length], ['puzzle', 'select', 'physical', 0]);
+  await tapWorld(page, center(tileRect(1)));
   s = await state(page);
-  assert.strictEqual(s.rule, 'physical');
+  assert.strictEqual(s.screen, 'select', '잠긴 레벨 2는 열리지 않음');
+  await tapWorld(page, center(tileRect(0)));
+  await waitState(page, 's => s.screen === "play" && s.level === 0 && s.frame > 90');
+  console.log('  ✓ 레벨 선택 화면·잠금');
+
+  // 2) 퍼즐 레벨 1: 직선 발사 → 연쇄 콤보 → 클리어 → 1발(기준 이하)이면 ★★★
+  s = await state(page);
   assert.strictEqual(s.shotsLeft, 2);
   assert.strictEqual(s.cores, 6);
   await mouseDrag(page, { x: 270, y: 800 }, { x: 270, y: 400 });
   await waitState(page, 's => s.maxCombo >= 3');
   await waitState(page, 's => s.status === "clear"');
   const first = await state(page);
-  console.log(`  ✓ 퍼즐 연쇄 클리어 (score ${first.score}, maxCombo ${first.maxCombo})`);
+  assert.strictEqual(first.stars, 3);
+  assert.deepStrictEqual(first.progress, [3]);
+  console.log(`  ✓ 퍼즐 연쇄 클리어 ★${first.stars} (score ${first.score}, maxCombo ${first.maxCombo})`);
 
   // 3) 리셋 간 상태 독립성
   await page.click('#reset');
@@ -98,24 +105,47 @@ async function desktop(browser, url) {
   console.log('  ✓ 리셋 후 상태 독립·결정적 재현');
 
   // 4) 클리어 화면 탭 → 다음 레벨
-  const tap = await toPage(page, 270, 480);
-  await page.mouse.click(tap.x, tap.y);
+  await tapWorld(page, { x: 270, y: 480 });
   await waitState(page, 's => s.level === 1 && s.status === "playing"');
   console.log('  ✓ 클리어 후 다음 레벨 진입');
 
-  // 5) 펄스 모드 + 모션 감소 토글
+  // 5) 새로고침 후 진행 복원: 레벨 2가 열려 있음
+  await page.reload();
+  await waitState(page, 's => s.screen === "select" && s.frame > 10');
+  assert.deepStrictEqual((await state(page)).progress, [3], '별점이 저장되어 있어야 함');
+  await tapWorld(page, center(tileRect(1)));
+  await waitState(page, 's => s.screen === "play" && s.level === 1');
+  console.log('  ✓ 진행 저장·복원 (localStorage)');
+
+  // 6) 펄스 모드 + 모션 감소 토글: 레벨 2는 펄스 0개, 레벨 8은 펄스만으로 ★★★
   await page.click('#reducedMotion');
   await page.click('#tool');
   await waitState(page, 's => s.tool === "pulse" && s.reduced');
-  const p = await toPage(page, 270, 420);
-  await page.mouse.click(p.x, p.y);
-  s = await state(page);
-  assert.strictEqual(s.pulses, 0, '레벨 2는 펄스 0개 — 사용 불가');
-  await page.selectOption('#level', '3');
-  await waitState(page, 's => s.level === 3 && s.pulses === 1');
-  await page.mouse.click(p.x, p.y);
-  await waitState(page, 's => s.pulses === 0 && s.explosions > 0');
-  console.log('  ✓ 자성 펄스 군집·기폭, 모션 감소 토글');
+  await tapWorld(page, { x: 270, y: 420 });
+  assert.strictEqual((await state(page)).pulses, 0, '레벨 2는 펄스 0개 — 사용 불가');
+  await page.evaluate(() => localStorage.setItem('magnet-blast:progress', JSON.stringify({ stars: Array(7).fill(1) })));
+  await page.reload();
+  await waitState(page, 's => s.screen === "select" && s.frame > 10');
+  await tapWorld(page, center(tileRect(7)));
+  await waitState(page, 's => s.level === 7 && s.pulses === 1 && s.frame > 60');
+  await page.click('#tool');
+  await waitState(page, 's => s.tool === "pulse"');
+  await tapWorld(page, { x: 270, y: 380 });
+  await waitState(page, 's => s.status === "clear"');
+  assert.strictEqual((await state(page)).stars, 3, '기준 0발: 펄스만으로 클리어하면 ★★★');
+  console.log('  ✓ 자성 펄스 군집·기폭 (레벨 8 펄스만으로 ★★★), 모션 감소 토글');
+
+  // 7) 아케이드는 선택 화면의 보너스 버튼으로 진입
+  await page.click('#levels');
+  await waitState(page, 's => s.screen === "select"');
+  await tapWorld(page, center(arcadeRect()));
+  await waitState(page, 's => s.mode === "arcade" && s.rule === "color" && s.frame > 60');
+  await page.click('#tool');
+  await waitState(page, 's => s.tool === "fire"');
+  await mouseDrag(page, { x: 270, y: 700 }, { x: 230, y: 300 });
+  await waitState(page, 's => s.volleyActive && s.volleyFired === 3');
+  await waitState(page, 's => s.score > 0 && s.explosions > 0');
+  console.log('  ✓ 아케이드 보너스 모드 조준·발사·득점');
 
   await ctx.close();
   return errors;
@@ -146,6 +176,9 @@ async function mobile(browser, url) {
 
   // 터치 드래그(위로 쓸어올림)로 조준·발사, 페이지 스크롤 0 유지
   const cdp = await ctx.newCDPSession(page);
+  const t0 = center(tileRect(0));
+  await touchDrag(page, cdp, t0, t0); // 레벨 선택 화면에서 레벨 1 탭
+  await waitState(page, 's => s.screen === "play" && s.frame > 60');
   await touchDrag(page, cdp, { x: 270, y: 760 }, { x: 300, y: 200 });
   await waitState(page, 's => s.volleyActive || s.orbs > 0 || s.score > 0');
   await touchDrag(page, cdp, { x: 100, y: 300 }, { x: 100, y: 900 });
@@ -158,6 +191,7 @@ async function mobile(browser, url) {
 }
 
 (async () => {
+  ({ tileRect, arcadeRect } = await import('../src/levelSelect.js'));
   const server = await start(0);
   const url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch();

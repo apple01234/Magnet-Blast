@@ -9,10 +9,13 @@ export class Game {
   constructor(sound, feel) {
     this.sound = sound;
     this.feel = feel;
-    this.mode = 'arcade';
-    this.rule = 'color'; // 'color' = 동색 인력(직관형), 'physical' = 반대 극성 인력(정통)
+    this.mode = 'puzzle'; // 퍼즐이 기본, 아케이드는 보너스 모드
+    this.rule = 'physical'; // 'color' = 동색 인력(직관형), 'physical' = 반대 극성 인력(정통)
     this.levelIndex = 0;
+    this.screen = 'select'; // 퍼즐: 'select'(레벨 선택) | 'play'
     this.tool = 'fire';  // 'fire' | 'pulse'
+    this.progress = { stars: [] }; // 레벨별 최고 별점. 저장은 main.js 가 onProgress 로 맡는다
+    this.onProgress = null;
 
     this.grid = new SpatialHash(C.CELL_SIZE);
     this.near = [];
@@ -41,13 +44,31 @@ export class Game {
   setMode(mode) {
     this.mode = mode;
     this.rule = mode === 'arcade' ? 'color' : 'physical';
+    this.screen = mode === 'puzzle' ? 'select' : 'play';
     this.levelIndex = 0;
     this.reset();
   }
 
   setLevel(index) {
     this.levelIndex = ((index % LEVELS.length) + LEVELS.length) % LEVELS.length;
+    this.screen = 'play';
     this.reset();
+  }
+
+  // 레벨 n 은 앞 레벨을 한 번이라도 깨면 열린다.
+  unlocked(i) {
+    return i === 0 || (this.progress.stars[i - 1] || 0) > 0;
+  }
+
+  openSelect() {
+    if (this.mode !== 'puzzle') return;
+    this.aim.active = false;
+    this.screen = 'select';
+  }
+
+  // 별점: 기준 발수(par) 이하 ★★★, par+1 ★★, 그 외 클리어 ★
+  starsFor(used, par) {
+    return used <= par ? 3 : used <= par + 1 ? 2 : 1;
   }
 
   reset() {
@@ -65,6 +86,7 @@ export class Game {
     this.chainIdle = 0;
     this.chainBusy = false;
     this.status = 'playing';
+    this.lastStars = 0;
     this.time = 0;
     this.frame = 0;
     this.settle = 0;
@@ -97,7 +119,7 @@ export class Game {
       this.pulses = L.pulses;
       this.volleySize = L.volley;
       this.shotsLeft = L.shots;
-      for (const s of L.cores) this.addCore(s.t, s.x, s.y, s.p ?? 1, { linked: s.linked });
+      for (const s of L.cores) this.addCore(s.t, s.x, s.y, s.p ?? 1, { linked: s.linked, anchored: !s.free });
       for (const s of L.steel || []) this.steel.push({ ax: s[0], ay: s[1], bx: s[2], by: s[3], t: C.STEEL_THICK });
       for (const s of L.switches || []) this.switches.push({ x: s[0], y: s[1], r: C.SWITCH_R, cd: 0, flash: 0 });
     }
@@ -203,14 +225,19 @@ export class Game {
 
   // 클리어/실패 화면에서 탭
   advance() {
-    if (this.status === 'clear') this.setLevel(this.levelIndex + 1);
-    else if (this.status !== 'playing') this.reset();
+    if (this.status === 'clear') {
+      if (this.levelIndex === LEVELS.length - 1) this.openSelect();
+      else this.setLevel(this.levelIndex + 1);
+    } else if (this.status !== 'playing') {
+      this.reset();
+    }
   }
 
   // ---------- 고정 스텝 ----------
   step(dt) {
-    this.time += dt;
     this.frame++;
+    if (this.mode === 'puzzle' && this.screen === 'select') return;
+    this.time += dt;
     for (const c of this.cores) {
       c.px = c.x; c.py = c.y;
       if (c.flash > 0) c.flash -= dt;
@@ -644,6 +671,12 @@ export class Game {
     if (targets === 0) {
       this.score += this.shotsLeft * 500;
       this.status = 'clear';
+      this.lastStars = this.starsFor(this.level.shots - this.shotsLeft, this.level.par);
+      const prev = this.progress.stars[this.levelIndex] || 0;
+      if (this.lastStars > prev) {
+        this.progress.stars[this.levelIndex] = this.lastStars;
+        if (this.onProgress) this.onProgress(this.progress);
+      }
       this.sound.clear();
       return;
     }
@@ -728,7 +761,8 @@ export class Game {
   // E2E 테스트·디버깅용 스냅샷
   state() {
     return {
-      mode: this.mode, rule: this.rule, level: this.levelIndex, status: this.status,
+      mode: this.mode, rule: this.rule, level: this.levelIndex, status: this.status, screen: this.screen,
+      stars: this.lastStars, progress: this.progress.stars.slice(),
       score: this.score, combo: this.combo, maxCombo: this.maxCombo, explosions: this.explosions,
       shotsLeft: this.shotsLeft === Infinity ? -1 : this.shotsLeft,
       pulses: this.pulses, lives: this.lives, cores: this.cores.length, orbs: this.orbs.length,
