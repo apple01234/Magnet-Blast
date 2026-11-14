@@ -1,10 +1,9 @@
 {
   "name": "magnet-blast",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "마그넷 블라스트 (구 마그넷 도미노) — HTML5 Canvas 2D 자석 연쇄 폭발 아케이드·퍼즐",
+  "description": "마그넷 블라스트 — 8x8 블록 배치 퍼즐 + 8방향 룰렛 자석 + 파워 카드 (단일 index.html)",
   "scripts": {
-    "start": "node scripts/serve.cjs",
     "test:e2e": "node tests/e2e.cjs"
   },
   "devDependencies": {

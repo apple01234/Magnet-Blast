@@ -1,4 +1,2 @@
 node_modules/
 test-results/
-# EmacEArt 에셋: 라이선스상 재배포 금지 — scripts/bake-sprites.cjs 로 로컬에만 생성
-assets/emaceart/
