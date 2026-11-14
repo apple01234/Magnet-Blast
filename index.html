@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>마그넷 블라스트</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header id="hud">
+      <select id="mode" aria-label="게임 모드">
+        <option value="arcade">아케이드 블라스트</option>
+        <option value="puzzle">도미노 퍼즐</option>
+      </select>
+      <select id="level" aria-label="퍼즐 레벨" hidden></select>
+      <button id="tool" type="button">🎯 발사</button>
+      <button id="rule" type="button">극성: 동색 인력</button>
+      <button id="reset" type="button">↺ 리셋</button>
+      <label><input type="checkbox" id="reducedMotion"> 모션 감소</label>
+      <label><input type="checkbox" id="sound" checked> 사운드</label>
+    </header>
+    <main id="stage">
+      <canvas id="game" aria-label="마그넷 블라스트 게임 화면"></canvas>
+    </main>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
