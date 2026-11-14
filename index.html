@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1020">
 <title>마그넷 블라스트</title>
+<meta name="claude:viewport-fit-sides" content="cover">
 <style>
+  /* 한 화면 세로형 게임: 상단 점수 → 8x8 보드 → 트레이 → 카드 손패. 아케이드 화면처럼 어두운 단일 테마 */
   :root {
     --bg: #0e1020; --panel: #171a33; --cell: #1c2145; --line: #2b3160;
     --text: #eef0ff; --dim: #9aa0c8; --n: #ff4d5e; --s: #3d8bff; --gold: #ffc83d;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -18,10 +21,13 @@
     -webkit-tap-highlight-color: transparent;
   }
   #app {
-    height: 100%; height: 100dvh; max-width: 520px; margin: 0 auto;
+    height: 100%; max-width: 528px; margin: 0 auto;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    padding-block: 8px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   /* ---------- 상단 바 ---------- */
   #top { width: 100%; display: flex; align-items: center; gap: 10px; }
   #brand { font-weight: 900; font-size: 17px; line-height: 1.1; letter-spacing: -0.02em; }
@@ -47,6 +53,11 @@
   .banner.overload { color: var(--gold); font-size: 34px; text-shadow: 0 3px 0 #7a3e00, 0 0 26px #ff9d00; }
   .banner.combo { color: #d6c2ff; }
   .banner.info { font-size: 18px; color: #fff; background: rgba(10,12,30,0.8); padding: 8px 14px; border-radius: 10px; }
+  @media (prefers-reduced-motion: reduce) {
+    .banner { animation: fade 1.25s forwards; }
+    .card.new, #modal .box { animation: none; }
+  }
+  @keyframes fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes pop {
     0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
     18% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
@@ -401,10 +412,10 @@ let BS = 320, PAD = 6, CS = 38, TW = 320, TH = 110, DPR = 1;
 
 function layout() {
   DPR = Math.min(window.devicePixelRatio || 1, 3);
-  const app = $('app');
-  const w = Math.min(app.clientWidth - 24, 496);
+  const app = $('app'), cs = getComputedStyle(app);
+  const w = Math.min(app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), 496);
   const used = $('top').offsetHeight + $('chips').offsetHeight + $('handWrap').offsetHeight + 8 * 5 + 16;
-  const avail = window.innerHeight - used;
+  const avail = app.clientHeight - used;
   BS = Math.max(200, Math.floor(Math.min(w, avail / 1.34)));
   PAD = Math.round(BS * 0.018);
   CS = (BS - PAD * 2) / N;
@@ -1220,9 +1231,22 @@ window.__mb = {
   },
 };
 
-newGame();
-layout();
-requestAnimationFrame(frame);
+// 아티팩트 뷰어가 새 버전을 반영할 때 진행 중인 판을 이어서 보여 준다 (뷰어 밖에서는 hot 이 없음)
+function start(data) {
+  newGame();
+  if (data && Array.isArray(data.board) && !data.over) {
+    board = data.board.map((r) => r.map((b) => (b ? { ...b, ox: 0, oy: 0, scale: 1, flash: 0, dying: false } : null)));
+    tray = data.tray; hand = data.hand;
+    ({ score, combo, mult, multTurns, uid } = data);
+    renderStats();
+    renderHand();
+  }
+  layout();
+  requestAnimationFrame(frame);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ board, tray, hand, score, combo, mult, multTurns, uid, over }));
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data ? hot.data : {});
 })();
 </script>
 </body>
