@@ -2,13 +2,10 @@ import { FIXED_DT, MAX_FRAME_TIME, WORLD_W, WORLD_H } from './config.js';
 import { Sound } from './audio.js';
 import { Feel } from './feel.js';
 import { Game } from './game.js';
-import { Hud } from './hud.js';
+import { Renderer } from './renderer.js';
 import { LEVELS } from './levels.js';
-import { Renderer3D } from './three/renderer3d.js';
-import { loadModels } from './three/assets.js';
 
 const canvas = document.getElementById('game');
-const hudCanvas = document.getElementById('hud-canvas');
 const stage = document.getElementById('stage');
 const ui = {
   mode: document.getElementById('mode'),
@@ -23,21 +20,24 @@ const ui = {
 const sound = new Sound();
 const feel = new Feel();
 const game = new Game(sound, feel);
-const { models, count: modelCount } = await loadModels();
-const renderer = new Renderer3D(canvas, models);
-const hud = new Hud(hudCanvas, renderer);
+const renderer = new Renderer(canvas);
+
+// EmacEArt 모델을 구운 행성·바위 스프라이트 (scripts/bake-sprites.cjs). 저장소에는 없으며,
+// 없으면 404 한 번 뒤 도형으로 그린다. 게임 시작은 기다리지 않는다.
+const SPRITE_DIR = 'assets/emaceart/sprites/';
+let spriteCount = 0;
+fetch(SPRITE_DIR + 'sprites.json')
+  .then((res) => (res.ok ? res.json() : []))
+  .then((keys) => Promise.all(keys.map((k) => {
+    const img = new Image();
+    img.src = SPRITE_DIR + k + '.png';
+    return img.decode().then(() => { renderer.sprites[k] = img; spriteCount++; });
+  })))
+  .catch(() => {});
 
 // ---------- 리사이즈 ----------
-// #stage 좌우 16px, 상하 8px 여백을 제외한 영역에 540:960 비율로 맞춘다
-function resize() {
-  const scale = Math.min((stage.clientWidth - 32) / WORLD_W, (stage.clientHeight - 16) / WORLD_H);
-  const cssW = Math.max(1, Math.floor(WORLD_W * scale));
-  const cssH = Math.max(1, Math.round(cssW * WORLD_H / WORLD_W));
-  canvas.style.width = cssW + 'px';
-  canvas.style.height = cssH + 'px';
-  renderer.resize(cssW, cssH);
-  hud.resize(cssW, cssH);
-}
+// #stage 좌우 16px, 상하 8px 여백을 제외한 영역에 맞춘다
+const resize = () => renderer.resize(stage.clientWidth - 32, stage.clientHeight - 16);
 window.addEventListener('resize', resize);
 new ResizeObserver(resize).observe(stage);
 resize();
@@ -70,8 +70,10 @@ syncUi();
 window.addEventListener('pointerdown', () => sound.unlock(), true);
 window.addEventListener('keydown', () => sound.unlock(), true);
 
-// 화면 좌표 → 시뮬레이션 좌표 (3D 바닥 평면 레이캐스트)
-const toWorld = (e) => renderer.screenToWorld(e.clientX, e.clientY);
+function toWorld(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * WORLD_W, y: (e.clientY - r.top) / r.height * WORLD_H };
+}
 
 let activePointer = null;
 let pressKind = null; // 'aim' | 'pulse' | 'tap'
@@ -140,9 +142,7 @@ function frame() {
     }
   }
   feel.endFrame(now, ft);
-  const alpha = acc / FIXED_DT;
-  renderer.draw(game, alpha, feel);
-  hud.draw(game, alpha);
+  renderer.draw(game, acc / FIXED_DT, feel);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -150,6 +150,6 @@ requestAnimationFrame(frame);
 // E2E 테스트용 훅
 window.__game = {
   state: () => game.state(),
-  worldToClient: (x, y) => renderer.worldToClient(x, y),
-  models: modelCount,
+  world: { w: WORLD_W, h: WORLD_H },
+  sprites: () => spriteCount,
 };

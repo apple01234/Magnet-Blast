@@ -1,8 +1,7 @@
 # 마그넷 블라스트 (Magnet Blast, 구 마그넷 도미노)
 
-자석의 인력·척력으로 코어를 끌어모으고, 충격파 연쇄 폭발로 화면을 지우는 Three.js 3D 아케이드·퍼즐 게임입니다.
-물리는 2D 평면(540×960)에서 고정 타임스텝으로 계산하고, 화면은 그 평면을 기울어진 3D 바닥에 올려 그립니다.
-빌드 단계 없이 순수 JavaScript(ES 모듈), Three.js(CDN import map), Web Audio API를 사용합니다.
+자석의 인력·척력으로 코어를 끌어모으고, 충격파 연쇄 폭발로 화면을 지우는 HTML5 Canvas 2D 아케이드·퍼즐 게임입니다.
+빌드 단계 없이 순수 JavaScript(ES 모듈), Canvas 2D, Web Audio API만 사용합니다. 사운드는 전부 실시간 합성입니다.
 
 ## 실행
 
@@ -12,25 +11,26 @@ npm run test:e2e     # Playwright E2E (playwright 패키지 필요: npm i)
 ```
 
 ES 모듈은 `file://`에서 로드되지 않으므로 반드시 정적 서버로 엽니다. 어떤 정적 서버를 써도 됩니다.
-Three.js 0.170.0을 `cdn.jsdelivr.net`에서 불러오므로 처음 열 때 인터넷 연결이 필요합니다.
 
-## 3D 에셋 (EmacEArt, 저장소에 포함하지 않음)
+## 행성·바위 스프라이트 (선택, 저장소에 포함하지 않음)
 
-| 팩 | 쓰임 |
+EmacEArt 로우폴리 3D 모델을 위에서 내려다본 PNG 스프라이트로 미리 구워 코어와 스틸 벽 그림으로 씁니다. 게임은 실행 중 3D를 쓰지 않습니다.
+
+| 원본 팩 | 스프라이트 |
 | --- | --- |
-| CosmoKit Stylized Low Poly Planets | 코어: N극 = 화성, S극 = 해왕성, 블라스트 = 태양, 장갑 = 달, 젬 = 초록 지구, 분열·파편 = 금성, 보스 = 토성 |
-| Rocks and Stone | 스틸 반사벽 (둥근 바위를 선분을 따라 배치) |
-| Low Poly - Lava Plants | 아레나 바깥 배경 (용암 절벽·식물·웅덩이) |
+| CosmoKit Stylized Low Poly Planets | N극 = 화성, S극 = 해왕성, 블라스트 = 태양, 장갑 = 달, 젬 = 초록 지구, 분열·파편 = 금성, 보스 = 토성 |
+| Rocks and Stone | 스틸 반사벽 (바위 3종을 선분을 따라 배치) |
 
-EmacEArt 라이선스는 상업적 사용까지 허용하지만 **단독 파일 재배포는 금지**하므로, 모델 파일은 git에 넣지 않습니다(`assets/emaceart/`는 `.gitignore` 대상).
-구매한 번들에서 위 세 팩의 `Glb.zip`을 압축 해제한 뒤 아래 명령으로 필요한 21개 파일만 복사합니다.
+EmacEArt 라이선스는 상업적 사용까지 허용하지만 **단독 파일 재배포는 금지**하므로, 모델과 거기서 구운 스프라이트 모두 git에 넣지 않습니다(`assets/emaceart/`는 `.gitignore` 대상).
+구매한 번들에서 두 팩의 `Glb.zip`을 압축 해제한 뒤 아래 명령을 실행하면 `assets/emaceart/sprites/`에 PNG 11장이 생깁니다.
 
 ```bash
-node scripts/import-assets.cjs <압축 푼 폴더> [<폴더> ...]
+node scripts/bake-sprites.cjs <압축 푼 폴더> [<폴더> ...]
 ```
 
-에셋이 없으면 같은 자리에 절차적 로우폴리 도형(다면체 행성, 고리 달린 보스, 현무암 기둥)이 그려지고 게임은 그대로 동작합니다.
-어떤 파일을 어디에 쓰는지는 `src/three/manifest.js`에서 바꿀 수 있습니다.
+굽는 과정에서만 헤드리스 Chromium(Playwright)과 CDN의 Three.js를 쓰므로 인터넷 연결이 필요합니다.
+스프라이트가 없으면 같은 자리에 기존 도형이 그려지고 게임은 그대로 동작합니다.
+그림만 바뀌고 극성 링, `N`/`S` 글자, HP 호, 자력 화살표 같은 이중 부호화 표시는 그대로 유지됩니다.
 
 ## 조작
 
@@ -55,7 +55,7 @@ node scripts/import-assets.cjs <압축 푼 폴더> [<폴더> ...]
 상단의 "극성" 버튼으로 어느 모드에서든 규칙을 즉시 바꿀 수 있습니다.
 같은 색끼리 끌리는 직관형을 아케이드 기본값으로 둔 이유는, 실시간 조작에서는 플레이어가 동색 인력에 더 빨리 반응한다는 플레이테스트 교훈 때문입니다.
 
-**시각적 이중 부호화**: 모든 자성 코어에 `N`/`S` 글자, 극성 링(N = 빨강 실선, S = 파랑 점선), 순 자기력 방향 3D 화살표가 함께 그려지고, 강한 상호작용 쌍 사이에는 자력선(인력 = 초록 실선, 척력 = 주황 점선)이 표시됩니다. 행성 모델도 극성과 같은 색(화성 = N, 해왕성 = S)으로 골랐습니다. `N`/`S` 글자는 2D 오버레이에 그려 3D 모델에 가려지지 않습니다. 색을 구분하지 못해도 판별할 수 있습니다.
+**시각적 이중 부호화**: 모든 자성 코어에 `N`/`S` 글자, 극성 링(N = 빨강 실선, S = 파랑 점선), 순 자기력 방향 화살표가 함께 그려지고, 강한 상호작용 쌍 사이에는 자력선(인력 = 초록 실선, 척력 = 주황 점선)이 표시됩니다. 색을 구분하지 못해도 판별할 수 있습니다.
 
 ### 코어 종류
 
@@ -94,18 +94,12 @@ src/game.js              상태 + 고정 스텝 시뮬레이션 (오브, 연쇄,
 src/levels.js            퍼즐 레벨 데이터, 아케이드 생성 규칙, 시드 RNG
 src/audio.js             Web Audio 절차적 SFX, 콤보 5음계 피치
 src/feel.js              트라우마 셰이크 (Apply the Difference), 실시간 히트스톱
-src/three/renderer3d.js  Three.js 장면: 행성 코어·오브·충격파 링·인스턴스 파티클·자력선·조준선·배경,
-                         카메라 자동 맞춤(렌즈 시프트), 화면↔시뮬레이션 좌표 변환(레이캐스트)
-src/three/assets.js      GLTFLoader 로드, LOD·충돌 메시 제거, 크기 정규화
-src/three/manifest.js    에셋 파일 ↔ 게임 요소 매핑
-src/hud.js               2D 오버레이: 점수·상태, 코어 N/S 글자·HP, 점수 팝업
+src/renderer.js          Canvas 2D 렌더링, DPR 버퍼, 보간 렌더, 행성·바위 스프라이트(있을 때)
 src/main.js              고정 타임스텝 루프, Pointer Events 입력, UI
 scripts/serve.cjs        정적 서버
-scripts/import-assets.cjs  EmacEArt glb를 assets/emaceart/ 로 복사
-tests/e2e.cjs            Playwright E2E (데스크톱은 에셋 사용, 모바일은 에셋 요청을 막아 대체 도형 검증)
+scripts/bake-sprites.cjs EmacEArt glb → 투명 PNG 스프라이트 (개발 시점에만 실행)
+tests/e2e.cjs            Playwright E2E (모바일은 에셋 요청을 막아 도형 대체 경로 검증)
 ```
-
-`game.js`는 렌더러와 분리되어 있어 2D→3D 전환 때 물리·레벨·밸런스 코드는 바뀌지 않았습니다.
 
 `game.js`는 DOM에 의존하지 않으므로 Node에서 `import`해 헤드리스로 시뮬레이션하거나 밸런스를 탐색할 수 있습니다.
 
@@ -129,9 +123,7 @@ tests/e2e.cjs            Playwright E2E (데스크톱은 에셋 사용, 모바�
 ## 모바일
 
 - `html`, `body`, 게임 래퍼, 캔버스에 `touch-action: none`과 `overscroll-behavior: none`을 지정했습니다(`html`과 `body`에는 `overscroll-behavior`만). 마우스·터치·펜 입력은 Pointer Events와 `setPointerCapture`로 하나로 처리합니다.
-- 3D 캔버스와 HUD 오버레이는 540:960 비율 그대로 화면에 맞추고, 내부 버퍼에는 `devicePixelRatio`(최대 3)를 곱합니다.
-- 카메라는 수직에서 약 26° 기울어져 있고, 필드 폭이 화면을 꽉 채우는 거리로 자동으로 맞춰집니다. 원근 단축으로 남는 세로 공간은 렌즈 시프트로 위쪽에 모아 필드 너머 배경이 보이게 합니다.
-- 터치·클릭 좌표는 오브가 날아가는 높이의 평면에 레이캐스트해 시뮬레이션 좌표로 바꿉니다.
+- 캔버스는 540×960 논리 해상도를 비율 그대로 화면에 맞추고, 내부 버퍼에는 `devicePixelRatio`를 곱합니다.
 
 ## 튜닝 가이드
 

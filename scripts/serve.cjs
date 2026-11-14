@@ -10,7 +10,7 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
-  '.glb': 'model/gltf-binary',
+  '.png': 'image/png',
 };
 
 function start(port = 5173) {
