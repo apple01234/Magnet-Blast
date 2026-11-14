@@ -1,0 +1,10 @@
+마그넷 블라스트 — 외부 에셋 크레딧
+
+캐릭터 일러스트 (유나, 시온, 하루, 레오)
+  Sutemo — https://sutemo.itch.io
+  - Female Character Sprite for Visual Novel  (https://sutemo.itch.io/female-character)
+  - Male Character Sprite for Visual Novel    (https://sutemo.itch.io/male-character-sprite-for-visual-novel)
+  - Half-body Female Sprite                   (https://sutemo.itch.io/halfbodyfemalesutemo)
+  라이선스: 개인·상업 프로젝트 사용 가능, 스프라이트 단독 재판매 금지 (원작자 페이지 기준).
+  원본 PSD 레이어(머리·의상·표정)를 골라 합성하고 얼굴 부분을 잘라 320x320 WebP 로 변환해 사용했습니다.
+  캐릭터 이름과 성격 설정은 이 게임에서 붙인 것입니다.
