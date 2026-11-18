@@ -40,18 +40,6 @@ async function desktop(browser) {
   await page.goto(URL);
   await waitState(page, 's => s.tray.length === 3');
 
-  // 0) 첫 실행: 파트너 선택 창 → 유나 선택, 표정 이미지·대사
-  assert.ok(await page.isVisible('#charModal.on'), '첫 실행에 파트너 선택 창');
-  assert.strictEqual(await page.locator('.char').count(), 4);
-  await page.click('.char[data-k="yuna"]');
-  await waitState(page, 's => s.char === "yuna"');
-  assert.ok(!(await page.isVisible('#charModal.on')));
-  assert.ok((await page.getAttribute('#charImg', 'src')).includes('yuna-normal'));
-  assert.ok((await page.textContent('#bubble')).length > 0, '말풍선 대사');
-  const imgOk = await page.evaluate(() => new Promise((r) => { const i = document.getElementById('charImg'); if (i.complete) r(i.naturalWidth > 0); else { i.onload = () => r(true); i.onerror = () => r(false); } }));
-  assert.ok(imgOk, '캐릭터 이미지 로드');
-  console.log('  ✓ 파트너 선택 창·표정 이미지·대사');
-
   // 0-1) 시작 상태 + 자석 확률 스케일링 (30% → 최대 60%)
   let s = await state(page);
   assert.deepStrictEqual(s.board, Array(8).fill(EMPTY));
@@ -89,7 +77,12 @@ async function desktop(browser) {
   assert.strictEqual(s.board[7], EMPTY);
   assert.ok(s.score >= 101, `라인 점수 ${s.score}`);
   assert.strictEqual(s.combo, 1);
-  console.log(`  ✓ 라인 클리어 (score ${s.score})`);
+  assert.strictEqual(s.runStats.lines, 1, '누적 줄 수');
+  // 손맛 연출: 점수 집계 박스 라벨 → 카운터가 실제 점수까지 롤링
+  await page.waitForFunction(() => document.getElementById('tLabel').textContent.includes('줄 클리어'));
+  await waitState(page, 's => s.shownScore === s.score');
+  assert.strictEqual(await page.textContent('#score'), s.score.toLocaleString());
+  console.log(`  ✓ 라인 클리어 + 점수 집계·롤링 카운터 (score ${s.score})`);
 
   // 2-1) 자석 블록으로 줄을 완성하면 자석이 돌기 전에 줄부터 지운다
   await hook(page, 'restart');
@@ -112,6 +105,7 @@ async function desktop(browser) {
   assert.strictEqual(s.board[4], EMPTY, '3x3 범위 블록 파괴');
   assert.strictEqual(s.board[7], '.......#', '범위 밖 블록은 남음');
   assert.ok(s.score >= 300 + 3 * 20, `폭탄 점수 ${s.score}`);
+  assert.strictEqual(s.runStats.bombs, 1, '폭탄 누적');
   console.log(`  ✓ 인력 → 3x3 슈퍼 폭탄 (score ${s.score})`);
 
   // 4) 척력 + 도미노 밀어내기 + 보드 밖 파괴:
@@ -123,6 +117,7 @@ async function desktop(browser) {
   s = await state(page);
   assert.strictEqual(s.board[3], '...2..6#');
   assert.ok(s.score >= 150, `판 밖 파괴 점수 ${s.score}`);
+  assert.ok(s.runStats.shatter >= 1, '판 밖 파괴 누적');
   console.log('  ✓ 척력 → 도미노 밀어내기 → 판 밖 파괴');
 
   // 5) 대각선 상호작용: (2,2) N→남동, (3,3) N→북서 → N-N 대각 척력
@@ -150,7 +145,7 @@ async function desktop(browser) {
   await hook(page, 'restart');
   await hook(page, 'setBoard', ['......#.', '......#.', '####..#.', EMPTY, EMPTY, EMPTY, '......#.', '#.....#.']);
   await hook(page, 'giveCard', 'bomb');
-  await page.click('.card.bomb');
+  await page.click('.card.bomb', { force: true });
   await waitState(page, 's => s.select');
   await tapCell(page, 0, 2);
   await page.click('#axisCol');
@@ -167,7 +162,7 @@ async function desktop(browser) {
   await hook(page, 'restart');
   await hook(page, 'setBoard', ['0.......', EMPTY, EMPTY, '...n....', EMPTY, EMPTY, EMPTY, '.......4']);
   await hook(page, 'giveCard', 'magnet');
-  await page.click('.card.magnet');
+  await page.click('.card.magnet', { force: true });
   await idle(page);
   s = await state(page);
   assert.strictEqual(s.hand.length, 0);
@@ -183,7 +178,7 @@ async function desktop(browser) {
     await hook(page, 'setBoard', [EMPTY, '.#......', EMPTY, '...#....', '....#...', EMPTY, '......#.', EMPTY]);
     await hook(page, 'giveCard', 'joker');
     await hook(page, 'seed', seed);
-    await page.click('.card.joker');
+    await page.click('.card.joker', { force: true });
     await idle(page);
     s = await state(page);
     const blocks = s.board.join('').replace(/\./g, '').length;
@@ -196,7 +191,7 @@ async function desktop(browser) {
   console.log(`  ✓ 조커 카드 4종 버프 (${[...seen].join(', ')})`);
 
   // 8-1) 신규 카드 7종
-  const useCard = async (type) => { await hook(page, 'giveCard', type); await page.click(`.card.${type}`); };
+  const useCard = async (type) => { await hook(page, 'giveCard', type); await page.click(`.card.${type}`, { force: true }); };
   // 십자 폭탄: 고른 칸의 가로·세로줄
   await hook(page, 'restart');
   await hook(page, 'setBoard', ['...#....', '...#....', '...#....', '########', '...#....', '...#....', '...#..#.', '...#....']);
@@ -246,15 +241,6 @@ async function desktop(browser) {
   assert.strictEqual(s.hand.length, 0);
   console.log('  ✓ 신규 카드 7종 (십자 폭탄·망치·컬러 폭탄·중력·블록 회전·블록 교체·자력 해제)');
 
-  // 8-2) 파트너 변경: 하루는 카드 1장 들고 시작, 선택은 저장됨
-  await page.click('#charBtn');
-  await page.click('.char[data-k="haru"]');
-  await waitState(page, 's => s.char === "haru" && s.hand.length === 1');
-  await page.click('#charBtn');
-  await page.click('.char[data-k="yuna"]');
-  await waitState(page, 's => s.char === "yuna" && s.hand.length === 0');
-  console.log('  ✓ 파트너 변경 (하루: 카드 1장 들고 시작)');
-
   // 9) 게임 오버: 체커보드라 2x2가 들어갈 곳이 없고 카드도 없음
   await hook(page, 'restart');
   const checker = Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => ((x + y) % 2 ? '.' : '#')).join(''));
@@ -268,8 +254,7 @@ async function desktop(browser) {
   await page.reload();
   await waitState(page, 's => s.tray.length === 3');
   assert.strictEqual((await state(page)).best, finalScore, '최고 점수 localStorage 저장');
-  assert.ok((await state(page)).char === 'yuna' && !(await page.isVisible('#charModal.on')), '파트너 선택 저장');
-  console.log(`  ✓ 게임 오버 모달, 최고 점수·파트너 저장·복원 (${finalScore})`);
+  console.log(`  ✓ 게임 오버 모달, 최고 점수 저장·복원 (${finalScore})`);
 
   // 10) 게임 오버 → 다시 시작
   await hook(page, 'setBoard', checker);
@@ -292,8 +277,6 @@ async function mobile(browser) {
   watchErrors(page, errors);
   await page.goto(URL);
   await waitState(page, 's => s.tray.length === 3');
-  await page.tap('.char[data-k="leo"]');
-  await waitState(page, 's => s.char === "leo"');
   await hook(page, 'setTray', ['o20', 'dot0', 'dot0']);
 
   // 터치 드래그(손가락보다 위로 들어 올려 보여주는 오프셋 포함)로 배치

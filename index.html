@@ -3,14 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e1020">
+<meta name="theme-color" content="#0b0d1c">
 <title>마그넷 블라스트</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
 <style>
-  /* 한 화면 세로형 게임: 상단 점수 → 8x8 보드 → 트레이 → 카드 손패. 아케이드 화면처럼 어두운 단일 테마 */
+  /* 한 화면 세로형 게임: 점수 계산대(점수 × 배율) → 8x8 보드 → 트레이 → 카드 손패.
+     어두운 단일 테마. 흐르는 자기장 배경 위에서 숫자·블록·카드가 튀고 흔들리며 손맛을 만든다 */
   :root {
-    --bg: #0e1020; --panel: #171a33; --cell: #1c2145; --line: #2b3160;
-    --text: #eef0ff; --dim: #9aa0c8; --n: #ff4d5e; --s: #3d8bff; --gold: #ffc83d;
+    --bg: #0b0d1c; --panel: #151935; --cell: #1c2145; --line: #2b3160;
+    --text: #f2f0ff; --dim: #9aa0c8; --chip: #2f7bff; --mult: #ff3d55; --gold: #ffc83d;
+    --display: 'Black Han Sans', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -20,162 +25,178 @@
     overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
+  #bgfx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
   #app {
+    position: relative; z-index: 1;
     height: 100%; max-width: 528px; margin: 0 auto;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
     padding-block: 8px;
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
+  button { font: inherit; color: inherit; cursor: pointer; }
   button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-  /* ---------- 상단 바 ---------- */
-  #top { width: 100%; display: flex; align-items: center; gap: 10px; }
-  #brand { font-weight: 900; font-size: 17px; line-height: 1.1; letter-spacing: -0.02em; }
-  #brand span { display: block; font-size: 10px; font-weight: 600; color: var(--dim); letter-spacing: 0.08em; }
-  .stat { margin-left: auto; text-align: right; }
-  .stat + .stat { margin-left: 14px; }
-  .stat small { display: block; font-size: 10px; color: var(--dim); letter-spacing: 0.12em; }
-  .stat b { font-size: 22px; font-variant-numeric: tabular-nums; }
-  /* ---------- 파트너 캐릭터 ---------- */
-  #partner { width: 100%; display: flex; align-items: center; gap: 10px; }
-  #charBtn {
-    flex: none; width: 56px; height: 56px; padding: 0; border-radius: 50%; overflow: hidden;
-    border: 2px solid var(--line); background: var(--panel);
+
+  /* ---------- 점수 계산대 ---------- */
+  #hud { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: end; }
+  #brand { font-family: var(--display); font-size: 15px; letter-spacing: 0.02em; color: var(--dim); }
+  #bestBox { text-align: right; font-size: 11px; color: var(--dim); letter-spacing: 0.1em; }
+  #bestBox b { display: block; font-family: var(--display); font-size: 20px; color: var(--gold); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  #scoreBig {
+    grid-column: 1 / -1; font-family: var(--display); font-size: 46px; line-height: 1; letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,0.5);
+    transform-origin: left center; display: flex; align-items: baseline; gap: 10px;
   }
-  #charBtn img, .char img, #overFace { display: block; width: 100%; height: 100%; object-fit: cover; }
-  #partnerBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-  #bubble {
-    position: relative; align-self: flex-start; max-width: 100%; font-size: 13px; line-height: 1.35;
-    background: #f4f1ff; color: #1b1840; padding: 5px 10px; border-radius: 10px; font-weight: 700;
-    min-height: 26px;
+  #scoreBig small { font-family: inherit; font-size: 13px; color: var(--dim); letter-spacing: 0.14em; }
+  #scoreBig.bump { animation: bump 0.22s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes bump { 0% { transform: scale(1.12) rotate(-1.5deg); } 100% { transform: none; } }
+  #tally { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+  .tbox {
+    position: relative; min-width: 96px; padding: 4px 12px; border-radius: 10px; text-align: right;
+    font-family: var(--display); font-size: 26px; line-height: 1.15; font-variant-numeric: tabular-nums;
+    color: #fff; box-shadow: 0 4px 0 rgba(0,0,0,0.45), inset 0 2px 0 rgba(255,255,255,0.25);
+    transition: filter 0.2s;
   }
-  #bubble::before {
-    content: ""; position: absolute; left: -6px; top: 9px; border: 6px solid transparent;
-    border-right-color: #f4f1ff; border-left: 0;
+  #tBase { background: var(--chip); }
+  #tMult { background: var(--mult); min-width: 70px; }
+  #tally.idle .tbox { filter: saturate(0.25) brightness(0.55); }
+  .tx { font-family: var(--display); font-size: 22px; color: var(--mult); }
+  #tLabel { margin-left: auto; font-size: 12px; font-weight: 800; color: var(--dim); text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tbox.slam { animation: slam 0.32s cubic-bezier(.2,1.8,.4,1); }
+  @keyframes slam { 0% { transform: scale(1.55) rotate(-6deg); } 100% { transform: none; } }
+  .tbox.shake { animation: jiggle 0.3s linear; }
+  @keyframes jiggle { 0%,100% { transform: none; } 25% { transform: translate(-2px, 1px) rotate(-2deg); } 75% { transform: translate(2px, -1px) rotate(2deg); } }
+  /* 큰 점수에 붙는 불꽃 테두리 */
+  #tally.fire .tbox::after {
+    content: ""; position: absolute; inset: -6px -4px auto; height: 22px; border-radius: 10px 10px 0 0; z-index: -1;
+    background: radial-gradient(ellipse at 50% 100%, #ffd23f 0 30%, #ff7a1a 45%, transparent 70%);
+    filter: blur(2px); animation: flame 0.16s steps(2) infinite alternate; transform-origin: bottom;
   }
-  #bubble.pop { animation: bubble 0.28s ease-out; }
-  @keyframes bubble { from { transform: scale(0.9); opacity: 0.4; } to { transform: none; opacity: 1; } }
-  #chips { display: flex; gap: 6px; min-height: 20px; flex-wrap: wrap; }
-  .chip { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--dim); }
+  @keyframes flame { from { transform: scaleY(0.8) skewX(-6deg); } to { transform: scaleY(1.25) skewX(6deg); } }
+  #chips { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; min-height: 20px; }
+  .chip { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(21,25,53,0.85); border: 1px solid var(--line); color: var(--dim); }
   .chip.hot { color: #1a1300; background: var(--gold); border-color: var(--gold); font-weight: 800; }
   .chip.combo { color: #fff; background: #7a3cff; border-color: #9b6bff; font-weight: 800; }
+
   /* ---------- 보드 ---------- */
   #boardWrap { position: relative; }
   #board { display: block; touch-action: none; }
   #fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
   .banner {
     position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
-    font-weight: 900; font-size: 30px; white-space: nowrap; letter-spacing: 0.02em;
-    color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,0.45), 0 0 18px rgba(255,255,255,0.35);
-    animation: pop 1.25s cubic-bezier(.2,.9,.3,1.2) forwards;
+    font-family: var(--display); font-size: 34px; white-space: nowrap; letter-spacing: 0.02em; color: #fff;
+    -webkit-text-stroke: 2px rgba(10,8,30,0.85); paint-order: stroke fill;
+    text-shadow: 0 5px 0 rgba(0,0,0,0.45);
+    animation: pop 1.35s cubic-bezier(.2,.9,.3,1.2) forwards;
   }
-  .banner.overload { color: var(--gold); font-size: 34px; text-shadow: 0 3px 0 #7a3e00, 0 0 26px #ff9d00; }
-  .banner.combo { color: #d6c2ff; }
-  .banner.info { font-size: 18px; color: #fff; background: rgba(10,12,30,0.8); padding: 8px 14px; border-radius: 10px; }
-  @media (prefers-reduced-motion: reduce) {
-    .banner { animation: fade 1.25s forwards; }
-    .card.new, #modal .box { animation: none; }
+  .banner span { display: inline-block; animation: letter 0.42s cubic-bezier(.2,1.8,.4,1) both, wave 0.9s ease-in-out infinite; animation-delay: var(--d), calc(var(--d) + 0.42s); }
+  .banner.overload { color: var(--gold); font-size: 40px; }
+  .banner.combo { color: #d9c8ff; }
+  .banner.red { color: #ff8c9b; }
+  .banner.info { font-family: inherit; font-weight: 800; font-size: 17px; -webkit-text-stroke: 0; background: rgba(10,12,30,0.85); padding: 8px 14px; border-radius: 10px; }
+  .banner.info span { animation: none; }
+  @keyframes letter { from { transform: translateY(18px) scale(0.2) rotate(-25deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes wave { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes pop {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+    14% { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(-2deg); }
+    26% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+    80% { opacity: 1; transform: translate(-50%, -62%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -85%) scale(0.92); }
   }
   @keyframes fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
-  @keyframes pop {
-    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
-    18% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
-    30% { transform: translate(-50%, -50%) scale(1); }
-    78% { opacity: 1; transform: translate(-50%, -70%) scale(1); }
-    100% { opacity: 0; transform: translate(-50%, -95%) scale(0.95); }
-  }
-  /* ---------- 트레이 / 줄 선택 패널 ---------- */
+
+  /* ---------- 트레이 / 칸·줄 선택 패널 ---------- */
   #trayWrap { position: relative; }
   #tray { display: block; touch-action: none; }
   #select {
     position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
-    gap: 10px; background: rgba(23,26,51,0.96); border: 2px solid var(--gold); border-radius: 14px; text-align: center; padding: 8px;
+    gap: 10px; background: rgba(21,25,53,0.96); border: 2px solid var(--gold); border-radius: 14px; text-align: center; padding: 8px;
   }
   #select.on { display: flex; }
   #select p { margin: 0; font-weight: 800; }
   #select .row { display: flex; gap: 8px; }
-  button { font: inherit; color: inherit; cursor: pointer; }
   .seg, .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 8px 14px; font-weight: 700; }
   .seg[aria-pressed="true"] { background: var(--gold); color: #1a1300; border-color: var(--gold); }
-  /* ---------- 파워 카드 손패 ---------- */
+
+  /* ---------- 파워 카드 손패: 둥실 떠 있고, 마우스를 따라 3D로 기울고, 빛이 스친다 ---------- */
   #handWrap { width: 100%; }
-  #handTitle { font-size: 11px; color: var(--dim); letter-spacing: 0.1em; margin-bottom: 4px; }
-  #hand { display: flex; gap: 8px; min-height: 92px; align-items: flex-end; }
+  #handTitle { font-size: 11px; color: var(--dim); letter-spacing: 0.1em; margin-bottom: 14px; }
+  #hand { display: flex; gap: 8px; min-height: 96px; align-items: flex-end; perspective: 600px; }
+  .slot { animation: float 3.2s ease-in-out infinite; animation-delay: calc(var(--i) * -0.6s); }
+  @keyframes float { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-4px) rotate(1deg); } }
   .card {
-    position: relative; width: 62px; height: 90px; flex: none; padding: 0; border-radius: 10px;
-    border: 3px solid #fff; box-shadow: 0 4px 0 rgba(0,0,0,0.35);
-    transition: transform 0.12s; overflow: hidden;
+    position: relative; display: block; width: 62px; height: 90px; padding: 0; border-radius: 10px;
+    border: 3px solid #fff; box-shadow: 0 6px 0 rgba(0,0,0,0.35), 0 10px 18px rgba(0,0,0,0.35);
+    overflow: hidden; transform-style: preserve-3d;
+    transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0px)) scale(var(--sc, 1));
+    transition: transform 0.12s ease-out;
   }
-  .card:hover:not(:disabled) { transform: translateY(-6px) rotate(-2deg); }
-  .card:active:not(:disabled) { transform: translateY(-2px) scale(0.97); }
+  .card:hover:not(:disabled) { --lift: -8px; --sc: 1.08; }
+  .card:active:not(:disabled) { --sc: 0.96; }
+  .card::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.15s;
+    background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.55) 48%, transparent 62%);
+    background-size: 250% 100%; background-position: var(--mx, 50%) 0;
+  }
+  .card:hover:not(:disabled)::after { opacity: 1; }
   .card:disabled { filter: grayscale(0.6) brightness(0.7); cursor: default; }
   .card .oval {
     position: absolute; left: 50%; top: 44%; width: 46px; height: 64px; transform: translate(-50%, -50%) rotate(28deg);
     background: #fff; border-radius: 50%; display: grid; place-items: center;
   }
-  .card .oval i { font-style: normal; font-size: 24px; transform: rotate(-28deg); }
-  .card .corner { position: absolute; left: 4px; top: 2px; font-size: 12px; font-weight: 900; color: #fff; }
+  .card .oval i { font-style: normal; font-size: 24px; transform: rotate(-28deg); color: var(--ink); font-weight: 900; }
+  .card .corner { position: absolute; left: 4px; top: 2px; font-family: var(--display); font-size: 13px; color: #fff; }
   .card .name { position: absolute; left: 0; right: 0; bottom: 3px; font-size: 9px; font-weight: 800; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,0.5); }
   .card.red { background: #e8323c; --ink: #e8323c; }
   .card.yellow { background: #e9b10c; --ink: #b98500; }
   .card.green { background: #26a345; --ink: #1e8a3a; }
   .card.blue { background: #2a6fe8; --ink: #2a6fe8; }
   .card.black { background: #111; --ink: #111; }
-  .card .oval i { color: var(--ink); font-weight: 900; }
   .card.joker .oval { background: conic-gradient(#e8323c 0 25%, #ffd21f 0 50%, #2fb34a 0 75%, #2a6fe8 0); }
-  .card.new { animation: deal 0.45s cubic-bezier(.2,.9,.3,1.3); }
-  @keyframes deal { from { transform: translateY(40px) rotate(12deg) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  .card.new { animation: deal 0.5s cubic-bezier(.2,.9,.3,1.3); }
+  @keyframes deal { from { transform: translateY(60px) rotate(25deg) scale(0.4); opacity: 0; } to { opacity: 1; } }
+  .flycard { position: fixed; z-index: 25; pointer-events: none; transition: transform 0.5s cubic-bezier(.3,.7,.3,1), opacity 0.5s ease-in; }
   .empty-hand { font-size: 12px; color: var(--dim); padding: 0 0 8px; }
-  /* ---------- 드래그 레이어 / 모달 ---------- */
+
+  /* ---------- 드래그 레이어 / 게임 오버 ---------- */
   #drag { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
-  #modal {
-    position: fixed; inset: 0; z-index: 30; display: none; place-items: center; background: rgba(5,6,16,0.78);
-  }
+  #modal { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; background: rgba(5,6,16,0.8); padding: 16px; }
   #modal.on { display: grid; }
   #modal .box {
-    width: min(86vw, 340px); background: var(--panel); border: 2px solid var(--line); border-radius: 18px;
-    padding: 24px; text-align: center; animation: deal 0.4s ease-out;
+    width: min(88vw, 360px); background: var(--panel); border: 2px solid var(--line); border-radius: 18px;
+    padding: 22px; text-align: center; animation: deal 0.45s cubic-bezier(.2,.9,.3,1.3);
+    box-shadow: 0 10px 0 rgba(0,0,0,0.4);
   }
-  #modal h2 { margin: 0 0 6px; font-size: 30px; letter-spacing: 0.04em; }
-  #modal p { margin: 6px 0; color: var(--dim); }
-  #modal .big { font-size: 40px; font-weight: 900; color: #fff; }
+  #modal h2 { margin: 0 0 4px; font-family: var(--display); font-size: 38px; font-weight: 400; letter-spacing: 0.04em; color: var(--mult); -webkit-text-stroke: 2px #2a0710; paint-order: stroke fill; }
+  #modal .big { font-family: var(--display); font-size: 48px; color: #fff; font-variant-numeric: tabular-nums; }
   #modal .new-best { color: var(--gold); font-weight: 800; }
-  #restart { margin-top: 14px; background: var(--gold); color: #1a1300; border: 0; border-radius: 12px; padding: 12px 28px; font-size: 17px; font-weight: 900; }
-  #overFace { width: 96px; height: 96px; margin: 0 auto 8px; border-radius: 50%; border: 3px solid var(--line); background: var(--cell); }
-  .linkbtn { display: block; margin: 10px auto 0; background: none; border: 0; color: var(--dim); text-decoration: underline; font-size: 13px; }
-  /* ---------- 캐릭터 선택 ---------- */
-  #charModal { position: fixed; inset: 0; z-index: 31; display: none; place-items: center; background: rgba(5,6,16,0.84); padding: 16px; }
-  #charModal.on { display: grid; }
-  #charModal .box { width: min(92vw, 460px); max-height: 100%; overflow: auto; background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: 18px; }
-  #charModal h2 { margin: 0 0 4px; font-size: 22px; }
-  #charModal .sub { margin: 0 0 12px; color: var(--dim); font-size: 13px; }
-  #charList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .char {
-    display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 10px; border-radius: 14px;
-    background: var(--cell); border: 2px solid var(--line);
+  #modal p { margin: 4px 0; color: var(--dim); }
+  #overStats { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 14px 0 4px; text-align: left; font-size: 14px; }
+  #overStats dt { color: var(--dim); }
+  #overStats dd { margin: 0; font-family: var(--display); font-size: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+  #restart { margin-top: 14px; background: var(--gold); color: #1a1300; border: 0; border-radius: 12px; padding: 12px 28px; font-family: var(--display); font-size: 20px; box-shadow: 0 4px 0 #8a5d00; }
+  #restart:active { transform: translateY(3px); box-shadow: 0 1px 0 #8a5d00; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .banner { animation: fade 1.35s forwards; }
+    .banner span, .slot, .card.new, #modal .box, #scoreBig.bump, .tbox.slam, .tbox.shake { animation: none; }
   }
-  .char:hover, .char[aria-pressed="true"] { border-color: var(--gold); }
-  .char .face { width: 100%; aspect-ratio: 1; max-width: 100%; border-radius: 10px; overflow: hidden; background: #262c5c; }
-  .char b { font-size: 16px; }
-  .char small { color: var(--gold); font-weight: 800; font-size: 11px; }
-  .char span { color: var(--dim); font-size: 12px; line-height: 1.35; }
-  .credit { margin: 12px 0 0; font-size: 11px; color: var(--dim); }
 </style>
 </head>
 <body>
+<canvas id="bgfx" aria-hidden="true"></canvas>
 <div id="app">
-  <header id="top">
-    <div id="brand">마그넷 블라스트<span>MAGNET BLAST</span></div>
-    <div class="stat"><small>SCORE</small><b id="score">0</b></div>
-    <div class="stat"><small>BEST</small><b id="best">0</b></div>
-  </header>
-  <div id="partner">
-    <button id="charBtn" title="파트너 바꾸기" aria-label="파트너 바꾸기"><img id="charImg" alt=""></button>
-    <div id="partnerBody">
-      <div id="bubble" aria-live="polite"></div>
-      <div id="chips"></div>
+  <header id="hud">
+    <div id="brand">마그넷 블라스트</div>
+    <div id="bestBox">BEST<b id="best">0</b></div>
+    <div id="scoreBig"><span id="score">0</span><small>SCORE</small></div>
+    <div id="tally" class="idle" aria-live="polite">
+      <div class="tbox" id="tBase">0</div><span class="tx">×</span><div class="tbox" id="tMult">1</div>
+      <div id="tLabel">블록을 끌어다 놓으세요</div>
     </div>
-  </div>
+    <div id="chips"></div>
+  </header>
   <div id="boardWrap">
     <canvas id="board" aria-label="8x8 게임 보드"></canvas>
     <div id="fx"></div>
@@ -199,21 +220,17 @@
 <canvas id="drag"></canvas>
 <div id="modal" role="dialog" aria-modal="true" aria-labelledby="overTitle">
   <div class="box">
-    <img id="overFace" alt="">
     <h2 id="overTitle">GAME OVER</h2>
-    <p>점수</p>
     <div class="big" id="finalScore">0</div>
     <p id="finalBest">최고 기록 0</p>
+    <dl id="overStats">
+      <dt>지운 줄</dt><dd id="stLines">0</dd>
+      <dt>슈퍼 자석 폭탄</dt><dd id="stBombs">0</dd>
+      <dt>판 밖 파괴</dt><dd id="stShatter">0</dd>
+      <dt>최고 콤보</dt><dd id="stCombo">0</dd>
+      <dt>사용한 카드</dt><dd id="stCards">0</dd>
+    </dl>
     <button id="restart">다시 시작</button>
-    <button class="linkbtn" id="changeChar">파트너 바꾸고 시작</button>
-  </div>
-</div>
-<div id="charModal" role="dialog" aria-modal="true" aria-labelledby="charTitle">
-  <div class="box">
-    <h2 id="charTitle">파트너 선택</h2>
-    <p class="sub">함께할 파트너를 고르세요. 파트너마다 특기가 다릅니다.</p>
-    <div id="charList"></div>
-    <p class="credit">캐릭터 일러스트: Sutemo (sutemo.itch.io)</p>
   </div>
 </div>
 
@@ -250,67 +267,6 @@ const CARD_INFO = {
   magnet:  { name: '자력 전환 카드', short: '자력 전환', icon: '🧲', corner: '⇅', color: 'blue', weight: 0.8, desc: '모든 N/S를 뒤집고 자석을 다시 돌립니다' },
   demag:   { name: '자력 해제', short: '자력 해제', icon: '⊘', corner: '0', color: 'blue', weight: 0.8, desc: '판 위의 모든 자석·고정 극을 일반 블록으로 바꿉니다' },
 };
-
-// 파트너 캐릭터 (일러스트: Sutemo, assets/chars/<key>-<표정>.webp)
-const CHARS = {
-  yuna: {
-    name: '유나', title: '콤보 마스터', perk: '줄 클리어 콤보 배율 +1',
-    lines: {
-      start: ['오늘도 같이 블라스트하자! ♪', '줄 쫙쫙 지우는 거 보여줄게~'],
-      clear: ['앗싸! 한 줄 클리어~', '깔끔해! 이 느낌 좋아!'],
-      combo: ['콤보 이어진다! 멈추지 마~!', '꺄아, 콤보 콤보!'],
-      bomb: ['꺅?! 자석이 붙어버렸어!', '펑! 깜짝 놀랐잖아~'],
-      shatter: ['저 블록 날아갔어?!', '바깥으로 슝~!'],
-      overload: ['자력 폭주다아아!!', '이건 전설로 남겠어!'],
-      card: ['카드 받았다! 아껴 쓰자~', '새 카드! 어디 써볼까?'],
-      stuck: ['우으… 놓을 데가 없어…', '카드 쓰면 될 거야, 아마도…!'],
-      over: ['으앙… 다음엔 더 잘할 수 있어!', '조금만 더 하면 됐는데~'],
-    },
-  },
-  sion: {
-    name: '시온', title: '자력 감응', perk: '슈퍼 자석 폭탄 점수 +50%',
-    lines: {
-      start: ['…시작하지. 자석의 흐름은 내가 읽어 줄게.', '극이 마주 보면 반응해. 잊지 마.'],
-      clear: ['나쁘지 않네.', '계산대로야.'],
-      combo: ['흐름이 이어지고 있어. 좋아.', '후훗, 이 정도는 예상했어.'],
-      bomb: ['N과 S… 끌림은 막을 수 없지.', '자력 폭발, 아름답네.'],
-      shatter: ['밀려난 건 어쩔 수 없어.', '판 밖으로… 안녕.'],
-      overload: ['이 자력… 나조차 놀랐어.', '오버로드. 기록해 둘게.'],
-      card: ['카드가 왔어. 타이밍을 봐.', '쓸모 있겠네.'],
-      stuck: ['…막혔어. 카드를 써.', '공간이 없어. 생각해 봐.'],
-      over: ['…다음엔 내가 더 도울게.', '괜찮아. 다시 하면 돼.'],
-    },
-  },
-  haru: {
-    name: '하루', title: '카드 수집가', perk: '카드 1장 들고 시작, 1줄 클리어 카드 확률 50%',
-    lines: {
-      start: ['자, 카드 패는 내가 챙겼어!', '가자가자! 한 판 크게!'],
-      clear: ['좋아, 그렇게 하는 거야!', '줄 정리 완료!'],
-      combo: ['연속이다! 이대로 쭉!', '오오, 손이 풀렸네!'],
-      bomb: ['우왓, 터졌다!', '폭발이다! 비켜비켜!'],
-      shatter: ['날아갔어! 시원하다!', '밖으로 퍼엉!'],
-      overload: ['이거 완전 대박이잖아!!', '자석 축제다!'],
-      card: ['카드 겟! 컬렉션 추가~', '이 카드 마음에 들어!'],
-      stuck: ['꽉 찼어! 카드 찬스야!', '여기서 카드 한 장 어때?'],
-      over: ['에이, 아깝다! 한 판 더!', '다음 판엔 카드를 더 모으자!'],
-    },
-  },
-  leo: {
-    name: '레오', title: '파괴왕', perk: '판 밖 파괴 점수 2배',
-    lines: {
-      start: ['볼륨 올리고, 시작해 볼까!', '다 밀어내 버리자고!'],
-      clear: ['오케이, 한 줄 컷!', '깔끔하게 정리했네.'],
-      combo: ['콤보 타는 중! 리듬 좋다!', '이 비트 끊지 마!'],
-      bomb: ['쾅! 이 맛이지!', '폭탄 사운드 최고!'],
-      shatter: ['날려버렸다! 점수 두 배!', '판 밖으로 퇴장~!'],
-      overload: ['베이스 터진다! 오버로드!', '이건 앙코르 각이야!'],
-      card: ['카드 들어왔어. 아껴 둬.', '좋은 패 받았네!'],
-      stuck: ['음… 막혔네. 카드 하나 쓰자.', '자리가 없어! 카드 찬스!'],
-      over: ['괜찮아, 다음 트랙 가자.', '아쉽다… 한 판만 더!'],
-    },
-  },
-};
-const MOODS = ['normal', 'happy', 'shock', 'sad'];
 const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // =====================================================================
@@ -381,8 +337,11 @@ const SHAPE_LIST = Object.values(SHAPES);
 // 상태
 // =====================================================================
 let board, tray, hand, score, best, combo, mult, multTurns, busy, over, selectMode, uid;
-let shake = 0;
-let charKey = loadChar();
+// 손맛: 트라우마 셰이크(0~1), 히트스톱 종료 시각, 보드 펀치(스케일), 보드 섬광, 배경 맥동
+let trauma = 0, freezeUntil = 0, punch = 0, boardFlash = 0;
+const bgPulse = { a: 0, rgb: '255,200,61' };
+// 게임 오버 화면 통계
+let runStats = { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, cards: 0 };
 const particles = [], rings = [], floats = [], tweens = [];
 const evlog = []; // 테스트용 사건 기록 ('spin', 'clear')
 
@@ -391,13 +350,6 @@ function loadBest() {
 }
 function saveBest() {
   try { localStorage.setItem('magnetBlast.best', String(best)); } catch { /* 저장소 사용 불가 */ }
-}
-
-function loadChar() {
-  try { const k = localStorage.getItem('magnetBlast.char'); return CHARS[k] ? k : null; } catch { return null; }
-}
-function saveChar() {
-  try { localStorage.setItem('magnetBlast.char', charKey); } catch { /* 저장소 사용 불가 */ }
 }
 
 function magnetChance() {
@@ -525,6 +477,13 @@ const sfx = (() => {
       for (let i = 0; i < Math.min(3, lines + 1); i++) tone('triangle', PENTA[k + i], PENTA[k + i], 0.32, 0.14, i * 0.07);
     },
     card() { if (ready()) { tone('sine', 660, 990, 0.12, 0.14); tone('sine', 990, 1320, 0.16, 0.1, 0.08); } },
+    // 줄 클리어 때 블록 하나 터질 때마다 한 음씩 올라가는 발음
+    pluck(i) { if (ready()) { const f = 392 * Math.pow(2, Math.min(i, 24) / 12); tone('triangle', f, f * 1.01, 0.09, 0.09); tone('square', f * 2, f * 2, 0.03, 0.025); } },
+    // 계산대 숫자 세기 / 배율 박기
+    count(i) { if (ready()) tone('square', 880 + i * 70, 880 + i * 70, 0.02, 0.03); },
+    slam(m) { if (ready()) { tone('sawtooth', 110 + Math.min(m, 8) * 25, 55, 0.18, 0.18); noise(0.08, 0.2, 3000); } },
+    land() { if (ready()) { tone('sine', 180, 70, 0.12, 0.25); noise(0.05, 0.12, 900); } },
+    whoosh() { if (ready()) { noise(0.22, 0.18, 4000); tone('sine', 300, 900, 0.2, 0.06); } },
     over() { if (ready()) { tone('sawtooth', 330, 110, 0.9, 0.16); tone('triangle', 247, 82, 1.1, 0.14, 0.15); } },
   };
 })();
@@ -556,13 +515,15 @@ const easeOut = (p) => 1 - Math.pow(1 - p, 3);
 const $ = (id) => document.getElementById(id);
 const boardCv = $('board'), trayCv = $('tray'), dragCv = $('drag');
 const bctx = boardCv.getContext('2d'), tctx = trayCv.getContext('2d'), dctx = dragCv.getContext('2d');
+const bgCv = $('bgfx'), bgx = bgCv.getContext('2d');
+const BG_SCALE = 0.5; // 배경은 절반 해상도로 그려 부드럽게 늘린다
 let BS = 320, PAD = 6, CS = 38, TW = 320, TH = 110, DPR = 1;
 
 function layout() {
   DPR = Math.min(window.devicePixelRatio || 1, 3);
   const app = $('app'), cs = getComputedStyle(app);
   const w = Math.min(app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), 496);
-  const used = $('top').offsetHeight + $('partner').offsetHeight + $('handWrap').offsetHeight + 8 * 5 + 16;
+  const used = $('hud').offsetHeight + $('handWrap').offsetHeight + 8 * 4 + 16;
   const avail = app.clientHeight - used;
   BS = Math.max(200, Math.floor(Math.min(w, avail / 1.34)));
   PAD = Math.round(BS * 0.018);
@@ -572,6 +533,8 @@ function layout() {
   sizeCanvas(boardCv, bctx, BS, BS);
   sizeCanvas(trayCv, tctx, TW, TH);
   sizeCanvas(dragCv, dctx, window.innerWidth, window.innerHeight);
+  bgCv.width = Math.round(window.innerWidth * BG_SCALE);
+  bgCv.height = Math.round(window.innerHeight * BG_SCALE);
   $('trayWrap').style.width = TW + 'px';
   $('trayWrap').style.height = TH + 'px';
 }
@@ -590,43 +553,105 @@ const cellY = (y) => PAD + y * CS;
 // =====================================================================
 // 이펙트
 // =====================================================================
+// 파편: 회전하는 사각 조각 + 짧은 불티(spark). 화려하되 600개로 상한
 function burst(px, py, colors, count, speed = 1) {
+  if (REDUCED) count = Math.ceil(count / 3);
   for (let i = 0; i < count; i++) {
-    const a = Math.random() * Math.PI * 2, s = (60 + Math.random() * 260) * speed;
+    const a = Math.random() * Math.PI * 2, sp = (80 + Math.random() * 300) * speed;
+    const spark = i % 4 === 0;
     particles.push({
-      x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: 0, max: 0.5 + Math.random() * 0.5,
-      size: 2 + Math.random() * 4, color: colors[i % colors.length],
+      x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80, life: 0, max: spark ? 0.3 + Math.random() * 0.25 : 0.5 + Math.random() * 0.6,
+      size: spark ? 2 : 3 + Math.random() * 6, color: colors[i % colors.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 18, spark,
     });
   }
   if (particles.length > 600) particles.splice(0, particles.length - 600);
 }
 function ring(px, py, r, color) { rings.push({ x: px, y: py, r, t: 0, color }); }
-function floatText(px, py, text, color = '#fff', size = 18) { floats.push({ x: px, y: py, text, color, size, t: 0 }); }
-function addShake(a) { if (!REDUCED) shake = Math.min(14, shake + a); }
+function floatText(px, py, text, color = '#fff', size = 20) {
+  floats.push({ x: px, y: py, text, color, size, t: 0, rot: (Math.random() - 0.5) * 0.3 });
+}
+// 트라우마: 사건이 쌓일수록 흔들림이 제곱으로 커진다 (회전 포함)
+function addShake(a) { if (!REDUCED) trauma = Math.min(1, trauma + a / 18); }
+// 히트스톱: 큰 타격 순간 애니메이션을 아주 잠깐 멈춰 '쾅' 하는 무게를 만든다
+function hitstop(ms) { if (!REDUCED) freezeUntil = Math.max(freezeUntil, performance.now() + ms); }
+function flashBoard(a) { boardFlash = Math.max(boardFlash, a); }
+function punchBoard(a) { if (!REDUCED) punch = Math.max(punch, a); }
+function pulseBg(rgb, a) { bgPulse.rgb = rgb; bgPulse.a = Math.max(bgPulse.a, a); }
 
+// 배너: 글자마다 튀어 들어와 출렁인다
 function banner(text, cls = '') {
   const el = document.createElement('div');
   el.className = 'banner ' + cls;
-  el.textContent = text;
+  [...text].forEach((ch, i) => {
+    const sp = document.createElement('span');
+    sp.textContent = ch === ' ' ? ' ' : ch;
+    sp.style.setProperty('--d', `${i * 0.035}s`);
+    el.appendChild(sp);
+  });
   $('fx').appendChild(el);
-  setTimeout(() => el.remove(), 1300);
+  setTimeout(() => el.remove(), 1400);
 }
 
 // =====================================================================
 // 점수 / UI
 // =====================================================================
-function addScore(n, px, py, color) {
-  const pts = Math.round(n * mult);
+// 득점: 기본 점수 × 배율(콤보 등 × 카드 배수). 화면 위 계산대가 이 두 숫자를 세어 올린 뒤 곱한다
+function addScore(base, o = {}) {
+  const mul = (o.mul || 1) * mult;
+  const pts = Math.round(base * mul);
   score += pts;
-  if (px != null) floatText(px, py, '+' + pts, color);
+  if (o.x != null) floatText(o.x, o.y, '+' + pts.toLocaleString(), o.color || '#fff', pts >= 1000 ? 28 : pts >= 300 ? 23 : 19);
   if (score > best) { best = score; saveBest(); }
+  if (o.tally !== false) queueTally(Math.round(base), mul, o.label || '');
   renderStats();
   return pts;
 }
 
+// ---- 계산대 연출 (게임 진행과 별개로 순서대로 재생) ----
+const tallyQ = [];
+let tallyRunning = false, shownScore = 0;
+const uiAnims = [];
+function uiAnim(ms, fn) { return new Promise((resolve) => uiAnims.push({ t: 0, ms, fn, resolve })); }
+const fmt = (n) => Math.round(n).toLocaleString();
+function retrigger(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+function queueTally(base, mul, label) {
+  tallyQ.push({ base, mul, label });
+  if (!tallyRunning) runTally();
+}
+async function runTally() {
+  tallyRunning = true;
+  const box = $('tally'), tb = $('tBase'), tm = $('tMult');
+  while (tallyQ.length) {
+    const t = tallyQ.shift();
+    const fast = tallyQ.length > 1 ? 0.45 : 1; // 연쇄가 밀리면 빠르게 넘긴다
+    box.classList.remove('idle');
+    $('tLabel').textContent = t.label;
+    tm.textContent = '×' + (Math.round(t.mul * 10) / 10);
+    retrigger(tm, 'slam');
+    sfx.slam(t.mul);
+    let lastTick = -1;
+    await uiAnim(320 * fast, (p) => {
+      tb.textContent = fmt(t.base * easeOut(p));
+      const step = Math.floor(p * 8);
+      if (step !== lastTick) { lastTick = step; sfx.count(step); }
+    });
+    tb.textContent = fmt(t.base);
+    const total = t.base * t.mul;
+    box.classList.toggle('fire', total >= 1000);
+    if (total >= 300) { retrigger(tb, 'shake'); retrigger(tm, 'shake'); }
+    await uiAnim(260 * fast, () => {});
+  }
+  await uiAnim(500, () => {});
+  if (!tallyQ.length) {
+    box.classList.add('idle');
+    box.classList.remove('fire');
+    tallyRunning = false;
+  } else runTally();
+}
+
 function renderStats() {
-  $('score').textContent = score;
-  $('best').textContent = best;
+  $('best').textContent = best.toLocaleString();
   const chips = [`<span class="chip">🧲 자석 확률 ${Math.round(magnetChance() * 100)}%</span>`];
   if (mult > 1) chips.push(`<span class="chip hot">×${mult} 점수 · ${multTurns}턴</span>`);
   if (combo >= 2) chips.push(`<span class="chip combo">${combo}x COMBO</span>`);
@@ -642,8 +667,8 @@ function renderHand(newIndex = -1) {
   }
   el.innerHTML = hand.map((t, i) => {
     const c = CARD_INFO[t];
-    return `<button class="card ${t} ${c.color}${i === newIndex ? ' new' : ''}" data-i="${i}" title="${c.name}: ${c.desc}" aria-label="${c.name}: ${c.desc}">
-      <span class="corner">${c.corner}</span><span class="oval"><i>${c.icon}</i></span><span class="name">${c.short}</span></button>`;
+    return `<div class="slot" style="--i:${i}"><button class="card ${t} ${c.color}${i === newIndex ? ' new' : ''}" data-i="${i}" title="${c.name}: ${c.desc}" aria-label="${c.name}: ${c.desc}">
+      <span class="corner">${c.corner}</span><span class="oval"><i>${c.icon}</i></span><span class="name">${c.short}</span></button></div>`;
   }).join('');
   for (const b of el.querySelectorAll('.card')) b.disabled = busy || over || !!selectMode;
 }
@@ -761,13 +786,11 @@ async function superBombs(pairs, stats) {
     }
   });
   stats.attracts += pairs.length;
-  say('bomb', 'shock');
-  const bonus = charKey === 'sion' ? 1.5 : 1; // 시온 특기: 슈퍼 폭탄 +50%
-  await Promise.all(pairs.map((it) => explode(it.bx, it.by, 'SUPER BOMB', bonus)));
+  await Promise.all(pairs.map((it) => explode(it.bx, it.by, 'SUPER BOMB')));
 }
 
 // (cx, cy) 중심 3x3 폭발
-async function explode(cx, cy, label, bonus = 1) {
+async function explode(cx, cy, label) {
   const victims = [];
   for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
     if (inb(x, y) && board[y][x] && !board[y][x].dying) { board[y][x].dying = true; victims.push([x, y, board[y][x]]); }
@@ -775,15 +798,21 @@ async function explode(cx, cy, label, bonus = 1) {
   const px = cellX(cx) + CS / 2, py = cellY(cy) + CS / 2;
   sfx.boom();
   buzz();
-  addShake(12);
-  ring(px, py, CS * 1.9, '#ffb020');
-  ring(px, py, CS * 1.2, '#ffffff');
-  burst(px, py, ['#ffb020', '#ff4d5e', '#3d8bff', GOLD, '#ffffff'], 70, 1.3);
+  addShake(14);
+  hitstop(80);
+  flashBoard(0.55);
+  punchBoard(0.05);
+  pulseBg('255,80,60', 0.55);
+  if (label === 'SUPER BOMB') runStats.bombs++;
+  ring(px, py, CS * 2.2, '#ffb020');
+  ring(px, py, CS * 1.3, '#ffffff');
+  burst(px, py, ['#ffb020', '#ff4d5e', '#3d8bff', GOLD, '#ffffff'], 80, 1.4);
   await tween(260, (p) => {
     for (const [, , b] of victims) { b.flash = 1 - p; b.scale = 1 - easeOut(p); }
   });
   for (const [x, y, b] of victims) if (board[y][x] === b) board[y][x] = null;
-  addScore((SCORE.bomb + SCORE.bombBlock * victims.length) * bonus, px, py - 10, GOLD);
+  addScore(SCORE.bomb + SCORE.bombBlock * victims.length,
+    { x: px, y: py - 10, color: GOLD, label: label === 'JOKER BOMB' ? '조커 3×3 폭발' : `슈퍼 자석 폭탄 · ${victims.length}블록` });
   if (label) floatText(px, py + 16, label, '#ffb020', 14);
 }
 
@@ -821,9 +850,11 @@ async function commitPush(ch, stats) {
     sfx.shatter();
     addShake(8);
     burst(px, py, [b.color, '#ffffff', '#cfd6ff'], 34, 1.1);
-    addScore(SCORE.oob * (charKey === 'leo' ? 2 : 1), px, py, '#ff8a8a'); // 레오 특기: 판 밖 파괴 2배
-    floatText(px, py + 16, 'SHATTER!', '#ff8a8a', 13);
-    say('shatter', 'shock');
+    runStats.shatter++;
+    hitstop(40);
+    pulseBg('255,120,140', 0.3);
+    addScore(SCORE.oob, { x: px, y: py, color: '#ff8a8a', label: '판 밖 파괴' });
+    floatText(px, py + 18, 'SHATTER!', '#ff8a8a', 14);
   }
 }
 
@@ -842,26 +873,35 @@ async function clearLines(rows, cols, { scoring = 'combo' } = {}) {
   for (const y of rows) for (let x = 0; x < N; x++) if (board[y][x]) cells.set(y * N + x, [x, y]);
   for (const x of cols) for (let y = 0; y < N; y++) if (board[y][x]) cells.set(y * N + x, [x, y]);
   const lines = rows.length + cols.length;
+  const order = [...cells.values()].sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
   let gold = 0;
-  for (const [x, y] of cells.values()) {
-    const b = board[y][x];
-    if (b.gold) gold++;
-    burst(cellX(x) + CS / 2, cellY(y) + CS / 2, [b.color, '#ffb020', '#ffffff', b.mag ? '#ff4d5e' : '#3d8bff'], 6);
-  }
+  for (const [x, y] of order) if (board[y][x].gold) gold++;
   sfx.chime(lines, combo);
-  addShake(4 + lines * 2);
-  await tween(300, (p) => {
-    for (const [x, y] of cells.values()) {
+  addShake(4 + lines * 3);
+  if (lines >= 2) { hitstop(60); punchBoard(0.035); }
+  pulseBg('255,200,61', 0.25 + lines * 0.12);
+  const GAP = 26, POP = 90, SHRINK = 150;
+  const popped = new Set();
+  await tween(order.length * GAP + POP + SHRINK, (p) => {
+    const t = p * (order.length * GAP + POP + SHRINK);
+    order.forEach(([x, y], i) => {
       const b = board[y][x];
-      b.flash = p < 0.35 ? p / 0.35 : 1;
-      b.scale = p < 0.35 ? 1 : 1 - easeOut((p - 0.35) / 0.65);
-    }
+      const lt = t - i * GAP;
+      if (lt < 0) return;
+      if (!popped.has(i)) {
+        popped.add(i);
+        sfx.pluck(i + combo * 2);
+        burst(cellX(x) + CS / 2, cellY(y) + CS / 2, [b.color, '#ffffff', GOLD, b.mag ? '#ef5a68' : '#5b8fe0'], 9, 0.9);
+      }
+      if (lt < POP) { b.flash = 1; b.scale = 1 + 0.28 * Math.sin((lt / POP) * Math.PI / 2); b.rot = 0; }
+      else { const k = Math.min(1, (lt - POP) / SHRINK); b.flash = 1 - k; b.scale = 1.28 * (1 - easeOut(k)); b.rot = k * 0.8; }
+    });
   });
-  for (const [x, y] of cells.values()) board[y][x] = null;
+  for (const [x, y] of order) board[y][x] = null;
+  runStats.lines += lines;
   const cx = BS / 2, cy = (rows.length ? cellY(rows[0]) : BS / 2) + CS / 2;
-  const comboMult = Math.max(1, combo) + (charKey === 'yuna' ? 1 : 0); // 유나 특기: 콤보 배율 +1
-  const base = scoring === 'combo' ? SCORE.line * lines * lines * comboMult : SCORE.line * lines;
-  addScore(base + SCORE.gold * gold, cx, cy, '#ffffff');
+  const base = (scoring === 'combo' ? SCORE.line * lines * lines : SCORE.line * lines) + SCORE.gold * gold;
+  addScore(base, { x: cx, y: cy, color: '#ffffff', mul: scoring === 'combo' ? Math.max(1, combo) : 1, label: `${lines}줄 클리어${scoring === 'combo' && combo > 1 ? ` · 콤보 ${combo}` : ''}` });
   return lines;
 }
 
@@ -873,8 +913,8 @@ async function clearFullLines(stats) {
   stats.clears++;
   evlog.push('clear');
   const lines = await clearLines(rows, cols);
-  if (combo >= 2) { banner(`${combo}x COMBO!`, 'combo'); buzz(); say('combo', 'happy'); }
-  else say('clear', 'happy');
+  runStats.maxCombo = Math.max(runStats.maxCombo, combo);
+  if (combo >= 2) { banner(`${combo}x COMBO!`, 'combo'); buzz(); }
   awardCards(lines);
   renderStats();
   await spin(allMagnets());
@@ -891,8 +931,9 @@ async function cascade(stats) {
     stats.overloaded = true;
     banner('MAGNETIC OVERLOAD!', 'overload');
     buzz();
-    say('overload', 'happy');
-    addScore(SCORE.overload, BS / 2, BS / 2, GOLD);
+    hitstop(120);
+    pulseBg('255,200,61', 0.9);
+    addScore(SCORE.overload, { x: BS / 2, y: BS / 2, color: GOLD, label: 'MAGNETIC OVERLOAD' });
   }
 }
 
@@ -900,7 +941,7 @@ function awardCards(lines) {
   let n = 0;
   if (lines >= 2) n++;
   if (combo === 2 || (combo >= 4 && combo % 4 === 0)) n++;
-  if (!n && rand() < (charKey === 'haru' ? 0.5 : 0.3)) n++; // 하루 특기: 1줄 클리어 카드 확률 50%
+  if (!n && rand() < 0.3) n++;
   for (let i = 0; i < n; i++) addCard(randomCard());
 }
 
@@ -927,11 +968,11 @@ function placePiece(slot, gx, gy) {
       const b = newBlock(piece.color, piece.gold, c.d, c.fixed);
       board[gy + c.y][gx + c.x] = b;
       if (b.mag) placedMagnets.push(b);
-      b.scale = 0.6;
+      b.oy = -0.6;
     }
     sfx.drop();
-    addScore(SCORE.cell * piece.cells.length, cellX(gx + piece.w / 2), cellY(gy), '#cfd6ff');
-    await tween(120, (p) => { for (const c of piece.cells) board[gy + c.y][gx + c.x].scale = 0.6 + 0.4 * easeOut(p); });
+    addScore(SCORE.cell * piece.cells.length, { x: cellX(gx + piece.w / 2), y: cellY(gy), color: '#cfd6ff', tally: false });
+    await landPiece(piece.cells.map((c) => board[gy + c.y][gx + c.x]), gx, gy, piece);
     const stats = { clears: 0, attracts: 0, oob: 0 };
     // 놓아서 줄이 완성되면 자석이 돌기 전에 줄부터 지운다 (지운 뒤에는 남은 자석이 모두 회전)
     if (!(await clearFullLines(stats))) await spin(placedMagnets);
@@ -942,11 +983,34 @@ function placePiece(slot, gx, gy) {
   });
 }
 
+// 착지 연출: 칸마다 살짝 시차를 두고 떨어진 뒤 납작해졌다가 튕겨 오른다 (스쿼시·스트레치)
+async function landPiece(blocks, gx, gy, piece) {
+  const LAG = 22, FALL = 90, SQUASH = 170;
+  let landed = false;
+  await tween(blocks.length * LAG + FALL + SQUASH, (p) => {
+    const t = p * (blocks.length * LAG + FALL + SQUASH);
+    blocks.forEach((b, i) => {
+      const lt = t - i * LAG;
+      if (lt <= 0) { b.oy = -0.6; b.sx = 0.9; b.sy = 1.12; return; }
+      if (lt < FALL) { const k = lt / FALL; b.oy = -0.6 * (1 - k * k); b.sx = 0.92; b.sy = 1.1; return; }
+      if (!landed) {
+        landed = true;
+        sfx.land();
+        addShake(1.5);
+        for (const c of piece.cells) burst(cellX(gx + c.x) + CS / 2, cellY(gy + c.y) + CS * 0.9, ['rgba(255,255,255,0.7)', piece.color], 3, 0.35);
+      }
+      const k = Math.min(1, (lt - FALL) / SQUASH), w = Math.sin(k * Math.PI) * (1 - k * 0.5);
+      b.oy = 0; b.sx = 1 + 0.16 * w; b.sy = 1 - 0.2 * w;
+    });
+  });
+  for (const b of blocks) { b.oy = 0; b.sx = 1; b.sy = 1; }
+}
+
 // 놓을 자리가 없을 때: 카드가 있으면 안내, 없으면 게임 오버
 function checkStuck() {
   const left = tray.filter(Boolean);
   if (!left.length || left.some(canPlaceAnywhere)) return;
-  if (hand.length) { banner('놓을 자리가 없어요! 카드를 쓰세요', 'info'); say('stuck', 'sad', true); return; }
+  if (hand.length) { banner('놓을 자리가 없어요! 카드를 쓰세요', 'info'); return; }
   gameOver();
 }
 
@@ -956,11 +1020,20 @@ function gameOver() {
   $('finalScore').textContent = score;
   const isBest = score > 0 && score >= best;
   $('finalBest').innerHTML = isBest ? '<span class="new-best">🏆 새 최고 기록!</span>' : `최고 기록 ${best}`;
-  $('overFace').src = charKey ? faceSrc(charKey, isBest ? 'happy' : 'sad') : '';
-  $('overFace').hidden = !charKey;
-  say('over', isBest ? 'happy' : 'sad', true);
   $('modal').classList.add('on');
   renderHand();
+  pulseBg('255,61,85', 0.7);
+  // 통계가 차례로 세어 올라간다
+  const rows = [['stLines', runStats.lines], ['stBombs', runStats.bombs], ['stShatter', runStats.shatter], ['stCombo', runStats.maxCombo], ['stCards', runStats.cards]];
+  rows.forEach(([id]) => { $(id).textContent = '0'; });
+  $('finalScore').textContent = '0';
+  (async () => {
+    await uiAnim(600, (p) => { $('finalScore').textContent = fmt(score * easeOut(p)); });
+    for (const [id, v] of rows) {
+      await uiAnim(220, (p) => { $(id).textContent = fmt(v * p); });
+      sfx.count(3);
+    }
+  })();
 }
 
 function newGame() {
@@ -971,76 +1044,18 @@ function newGame() {
   particles.length = rings.length = floats.length = evlog.length = 0;
   best = loadBest();
   refillTray();
-  if (charKey === 'haru') hand.push(randomCard()); // 하루 특기: 카드 1장 들고 시작
   $('modal').classList.remove('on');
   closeSelect();
   renderStats();
   renderHand();
-  renderPartner();
-  say('start', 'normal', true);
+  runStats = { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, cards: 0 };
+  shownScore = 0;
+  tallyQ.length = 0;
+  $('tally').classList.add('idle');
+  $('tBase').textContent = '0';
+  $('tMult').textContent = '×1';
+  $('tLabel').textContent = '블록을 끌어다 놓으세요';
 }
-
-// =====================================================================
-// 파트너 캐릭터: 표정·대사·선택
-// =====================================================================
-const faceSrc = (k, mood) => `assets/chars/${k}-${mood}.webp`;
-let sayAt = 0, moodTimer = 0;
-
-function setMood(mood) {
-  if (!charKey) return;
-  $('charImg').src = faceSrc(charKey, mood);
-  clearTimeout(moodTimer);
-  if (mood !== 'normal' && !over) moodTimer = setTimeout(() => { $('charImg').src = faceSrc(charKey, 'normal'); }, 1600);
-}
-
-// 사건에 맞춰 대사와 표정을 바꾼다. 연달아 터지는 사건은 0.7초 안에는 표정만 바꾼다.
-// (대사 선택은 게임 시드와 무관한 Math.random 을 써서 판 진행 결과에 영향을 주지 않는다)
-function say(event, mood = 'normal', force = false) {
-  const c = CHARS[charKey];
-  if (!c) return;
-  const now = performance.now();
-  setMood(mood);
-  if (!force && now - sayAt < 700) return;
-  sayAt = now;
-  const list = c.lines[event];
-  const el = $('bubble');
-  el.textContent = list[Math.floor(Math.random() * list.length)];
-  el.classList.remove('pop');
-  void el.offsetWidth;
-  el.classList.add('pop');
-}
-
-function renderPartner() {
-  const img = $('charImg');
-  if (charKey) { img.src = faceSrc(charKey, 'normal'); img.alt = CHARS[charKey].name; }
-  else { img.removeAttribute('src'); $('bubble').textContent = '파트너를 골라 주세요'; }
-}
-
-function openCharModal() {
-  const list = $('charList');
-  list.innerHTML = Object.entries(CHARS).map(([k, c]) => `
-    <button class="char" data-k="${k}" aria-pressed="${k === charKey}">
-      <div class="face"><img src="${faceSrc(k, 'normal')}" alt=""></div>
-      <b>${c.name}</b><small>${c.title}</small><span>${c.perk}</span>
-    </button>`).join('');
-  $('charModal').querySelector('.sub').textContent = score > 0 && !over
-    ? '파트너를 바꾸면 새 게임이 시작됩니다.'
-    : '함께할 파트너를 고르세요. 파트너마다 특기가 다릅니다.';
-  $('charModal').classList.add('on');
-}
-
-$('charList').addEventListener('click', (e) => {
-  const b = e.target.closest('.char');
-  if (!b) return;
-  charKey = b.dataset.k;
-  saveChar();
-  $('charModal').classList.remove('on');
-  for (const m of MOODS) new Image().src = faceSrc(charKey, m); // 표정 미리 불러오기
-  newGame();
-  layout();
-});
-$('charBtn').addEventListener('click', () => { if (!busy) openCharModal(); });
-$('changeChar').addEventListener('click', () => { $('modal').classList.remove('on'); openCharModal(); });
 
 // =====================================================================
 // 파워 카드 10종
@@ -1050,10 +1065,30 @@ function useCard(i) {
   const type = hand[i];
   sfx.card();
   if (CARD_INFO[type].pick) { openSelect(i, type); return; }
+  flyCard(i);
   hand.splice(i, 1);
   renderHand();
-  say('card', 'happy');
   runBusy(CARD_EFFECTS[type]);
+}
+
+// 사용한 카드가 보드 쪽으로 날아오르며 회전하고 사라진다
+function flyCard(i) {
+  runStats.cards++;
+  sfx.whoosh();
+  const el = $('hand').querySelectorAll('.card')[i];
+  if (!el) return;
+  const r = el.getBoundingClientRect(), br = boardCv.getBoundingClientRect();
+  const ghost = el.cloneNode(true);
+  ghost.classList.remove('new');
+  ghost.classList.add('flycard');
+  Object.assign(ghost.style, { left: r.left + 'px', top: r.top + 'px', margin: 0 });
+  document.body.appendChild(ghost);
+  const dx = br.left + br.width / 2 - (r.left + r.width / 2), dy = br.top + br.height / 2 - (r.top + r.height / 2);
+  requestAnimationFrame(() => {
+    ghost.style.transform = `translate(${dx}px, ${dy}px) rotate(${Math.random() < 0.5 ? -200 : 200}deg) scale(1.6)`;
+    ghost.style.opacity = '0';
+  });
+  setTimeout(() => ghost.remove(), 560);
 }
 
 const CARD_EFFECTS = {
@@ -1132,7 +1167,7 @@ async function magnetizer() {
 }
 
 // 블록 몇 개를 부수는 연출 (망치·컬러 폭탄)
-async function smash(cells, pts) {
+async function smash(cells, pts, label) {
   const blocks = cells.map(([x, y]) => [x, y, board[y][x]]);
   sfx.shatter();
   addShake(6);
@@ -1140,7 +1175,7 @@ async function smash(cells, pts) {
   await tween(240, (p) => { for (const [, , b] of blocks) { b.flash = 1 - p; b.scale = 1 - easeOut(p); } });
   for (const [x, y, b] of blocks) if (board[y][x] === b) board[y][x] = null;
   const [x0, y0] = cells[0];
-  addScore(pts, cellX(x0) + CS / 2, cellY(y0), '#ffffff');
+  addScore(pts, { x: cellX(x0) + CS / 2, y: cellY(y0), color: '#ffffff', label });
 }
 
 // 칸·줄을 고르는 카드: 보드 정리 폭탄(줄 2개), 십자 폭탄·망치·컬러 폭탄(칸 1개)
@@ -1177,9 +1212,9 @@ function selectLineAt(x, y) {
   updateSelectUi();
   if (s.lines.length < 2) return;
   const { cardIndex, lines } = s;
+  flyCard(cardIndex);
   hand.splice(cardIndex, 1);
   closeSelect();
-  say('card', 'happy');
   runBusy(async () => {
     banner('보드 정리 폭탄!', 'overload');
     sfx.boom();
@@ -1194,9 +1229,9 @@ function selectCellAt(x, y) {
   const { cardIndex, type } = selectMode;
   const target = board[y][x];
   if (type !== 'cross' && !target) { banner('블록이 있는 칸을 고르세요', 'info'); return; }
+  flyCard(cardIndex);
   hand.splice(cardIndex, 1);
   closeSelect();
-  say('card', 'happy');
   runBusy(async () => {
     if (type === 'cross') {
       banner('십자 폭탄!', 'overload');
@@ -1207,7 +1242,7 @@ function selectCellAt(x, y) {
       await spin(allMagnets());
     } else if (type === 'hammer') {
       banner('망치!', 'combo');
-      await smash([[x, y]], SCORE.hammer);
+      await smash([[x, y]], SCORE.hammer, '망치');
     } else {
       const same = [];
       for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
@@ -1215,7 +1250,7 @@ function selectCellAt(x, y) {
         if (b && b.color === target.color && b.gold === target.gold) same.push([xx, yy]);
       }
       banner(`컬러 폭탄! ${same.length}개`, 'overload');
-      await smash(same, SCORE.colorBlock * same.length);
+      await smash(same, SCORE.colorBlock * same.length, `컬러 폭탄 · ${same.length}블록`);
     }
     await cascade({ clears: 0, attracts: 0, oob: 0 });
   });
@@ -1228,6 +1263,20 @@ $('hand').addEventListener('click', (e) => {
   if (card && !card.disabled) useCard(Number(card.dataset.i));
 });
 $('restart').addEventListener('click', () => { newGame(); layout(); });
+// 카드가 마우스를 따라 3D로 기울고, 빛줄기가 따라 움직인다
+$('hand').addEventListener('pointermove', (e) => {
+  const card = e.target.closest('.card');
+  if (!card || REDUCED) return;
+  const r = card.getBoundingClientRect();
+  const u = (e.clientX - r.left) / r.width - 0.5, v = (e.clientY - r.top) / r.height - 0.5;
+  card.style.setProperty('--ry', `${u * 28}deg`);
+  card.style.setProperty('--rx', `${-v * 28}deg`);
+  card.style.setProperty('--mx', `${(u + 0.5) * 100}%`);
+});
+$('hand').addEventListener('pointerout', (e) => {
+  const card = e.target.closest('.card');
+  if (card) { card.style.removeProperty('--rx'); card.style.removeProperty('--ry'); }
+});
 
 // =====================================================================
 // 입력: 트레이 → 보드 드래그 앤 드롭 (Pointer Events)
@@ -1254,15 +1303,19 @@ trayCv.addEventListener('pointerdown', (e) => {
   const slot = traySlotAt(e.clientX);
   if (!tray[slot]) return;
   trayCv.setPointerCapture(e.pointerId);
-  drag = { id: e.pointerId, slot, piece: tray[slot], x: e.clientX, y: e.clientY, lift: e.pointerType === 'mouse' ? 0 : CS * 1.6 };
+  drag = { id: e.pointerId, slot, piece: tray[slot], x: e.clientX, y: e.clientY, lift: e.pointerType === 'mouse' ? 0 : CS * 1.6, vx: 0, tilt: 0, grow: 0 };
   sfx.pick();
 });
 trayCv.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   e.preventDefault();
+  drag.vx = drag.vx * 0.6 + (e.clientX - drag.x) * 0.4;
   drag.x = e.clientX;
   drag.y = e.clientY;
 });
+let trayHover = -1;
+trayCv.addEventListener('pointermove', (e) => { if (!drag && e.pointerType === 'mouse') trayHover = traySlotAt(e.clientX); });
+trayCv.addEventListener('pointerleave', () => { trayHover = -1; });
 trayCv.addEventListener('pointerup', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   e.preventDefault();
@@ -1310,24 +1363,28 @@ function drawBlock(ctx, px, py, s, b, alpha = 1) {
   ctx.save();
   ctx.globalAlpha = alpha;
   const cx = px + s / 2, cy = py + s / 2;
-  ctx.translate(cx, cy);
-  ctx.scale(sc, sc);
-  const h = s / 2 - s * 0.05, r = s * 0.16;
-  if (b.gold) {
-    const g = ctx.createLinearGradient(-h, -h, h, h);
-    g.addColorStop(0, '#fff3b0'); g.addColorStop(0.5, GOLD); g.addColorStop(1, '#d9820b');
-    ctx.fillStyle = g;
-  } else {
-    ctx.fillStyle = b.color;
-  }
-  rrect(ctx, -h, -h, h * 2, h * 2, r);
+  // 스쿼시는 바닥을 기준으로: 납작해질 때 아래가 고정되도록 중심을 내린다
+  const sy = b.sy ?? 1, sx = b.sx ?? 1;
+  ctx.translate(cx, cy + (1 - sy) * s * 0.45);
+  if (b.rot) ctx.rotate(b.rot);
+  ctx.scale(sc * sx, sc * sy);
+  const h = s / 2 - s * 0.05, r = s * 0.18, base = b.gold ? GOLD : b.color;
+  // 아래 두께(어두운 판) → 윗면 그라데이션 → 광택 → 외곽선: 손에 잡힐 듯한 타일
+  ctx.fillStyle = shade(base, -0.45);
+  rrect(ctx, -h, -h + s * 0.07, h * 2, h * 2, r);
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.28)';
-  rrect(ctx, -h + s * 0.06, -h + s * 0.06, h * 2 - s * 0.12, s * 0.16, r * 0.6);
+  const g = ctx.createLinearGradient(0, -h, 0, h);
+  if (b.gold) { g.addColorStop(0, '#fff3b0'); g.addColorStop(0.5, GOLD); g.addColorStop(1, '#d9820b'); }
+  else { g.addColorStop(0, shade(base, 0.22)); g.addColorStop(1, shade(base, -0.08)); }
+  ctx.fillStyle = g;
+  rrect(ctx, -h, -h, h * 2, h * 2 - s * 0.06, r);
   ctx.fill();
-  ctx.strokeStyle = shade(b.gold ? GOLD : b.color, -0.35);
-  ctx.lineWidth = Math.max(1, s * 0.05);
-  rrect(ctx, -h, -h, h * 2, h * 2, r);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  rrect(ctx, -h + s * 0.08, -h + s * 0.06, h * 1.3, s * 0.12, s * 0.06);
+  ctx.fill();
+  ctx.strokeStyle = shade(base, -0.5);
+  ctx.lineWidth = Math.max(1, s * 0.045);
+  rrect(ctx, -h, -h, h * 2, h * 2 - s * 0.06 + s * 0.07, r);
   ctx.stroke();
   if (b.gold) {
     ctx.fillStyle = '#7a4a00';
@@ -1394,8 +1451,14 @@ function drawBoard() {
   const ctx = bctx;
   ctx.clearRect(0, 0, BS, BS);
   ctx.save();
-  if (shake > 0.2) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-  ctx.fillStyle = '#12152e';
+  const sh = trauma * trauma;
+  if (sh > 0.001 || punch > 0.001) {
+    ctx.translate(BS / 2 + (Math.random() - 0.5) * 22 * sh, BS / 2 + (Math.random() - 0.5) * 22 * sh);
+    ctx.rotate((Math.random() - 0.5) * 0.05 * sh);
+    ctx.scale(1 + punch, 1 + punch);
+    ctx.translate(-BS / 2, -BS / 2);
+  }
+  ctx.fillStyle = 'rgba(14,16,38,0.92)';
   rrect(ctx, 0, 0, BS, BS, PAD * 2);
   ctx.fill();
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -1442,6 +1505,12 @@ function drawBoard() {
     if (b) drawBlock(ctx, cellX(x + b.ox), cellY(y + b.oy), CS, b);
   }
 
+  if (boardFlash > 0.01) {
+    ctx.fillStyle = `rgba(255,255,255,${boardFlash})`;
+    rrect(ctx, 0, 0, BS, BS, PAD * 2);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'lighter';
   for (const r of rings) {
     const k = r.t / 0.45;
     ctx.strokeStyle = r.color;
@@ -1455,19 +1524,41 @@ function drawBoard() {
   for (const p of particles) {
     ctx.globalAlpha = 1 - p.life / p.max;
     ctx.fillStyle = p.color;
-    ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    if (p.spark) {
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03);
+      ctx.stroke();
+      continue;
+    }
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+    ctx.restore();
   }
+  ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const f of floats) {
-    ctx.globalAlpha = Math.min(1, 2 * (1 - f.t));
-    ctx.font = `900 ${f.size}px system-ui`;
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-    ctx.strokeText(f.text, f.x, f.y - f.t * 30);
+    // 튀어나왔다가(오버슈트) 살짝 기운 채 떠오른다
+    const pop = f.t < 0.12 ? 0.4 + (f.t / 0.12) * 0.85 : 1.25 - Math.min(0.25, (f.t - 0.12) * 1.2);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, 2.2 * (1 - f.t));
+    ctx.translate(f.x, f.y - easeOut(f.t) * 34);
+    ctx.rotate(f.rot * (1 - f.t));
+    ctx.scale(pop, pop);
+    ctx.font = `${f.size}px ${DISPLAY_FONT}`;
+    ctx.lineWidth = 5;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(10,8,30,0.85)';
+    ctx.strokeText(f.text, 0, 0);
     ctx.fillStyle = f.color;
-    ctx.fillText(f.text, f.x, f.y - f.t * 30);
+    ctx.fillText(f.text, 0, 0);
+    ctx.restore();
   }
   ctx.globalAlpha = 1;
   ctx.restore();
@@ -1486,8 +1577,10 @@ function drawTray() {
   for (let i = 0; i < 3; i++) {
     const p = tray[i];
     if (!p || (drag && drag.slot === i)) continue;
-    const s = pieceCellSize(p);
-    const ox = (TW / 3) * i + (TW / 3 - p.w * s) / 2, oy = (TH - p.h * s) / 2;
+    const hover = trayHover === i ? 1.12 : 1;
+    const s = pieceCellSize(p) * hover;
+    const bob = REDUCED ? 0 : Math.sin(clock / 520 + i * 2.1) * 3;
+    const ox = (TW / 3) * i + (TW / 3 - p.w * s) / 2, oy = (TH - p.h * s) / 2 + bob;
     const alpha = canPlaceAnywhere(p) ? 1 : 0.32;
     for (const c of p.cells) {
       drawBlock(ctx, ox + c.x * s, oy + c.y * s, s,
@@ -1501,31 +1594,103 @@ function drawDrag() {
   ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   if (!drag) return;
   const p = drag.piece;
-  const left = drag.x - (p.w * CS) / 2, top = drag.y - (p.h * CS) / 2 - drag.lift;
+  drag.tilt += (Math.max(-0.35, Math.min(0.35, drag.vx * 0.02)) - drag.tilt) * 0.25;
+  drag.vx *= 0.85;
+  drag.grow += (1 - drag.grow) * 0.25;
+  const cx = drag.x, cy = drag.y - drag.lift, sc = 1 + 0.08 * drag.grow;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(REDUCED ? 0 : drag.tilt);
+  ctx.scale(sc, sc);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
   for (const c of p.cells) {
-    drawBlock(ctx, left + c.x * CS, top + c.y * CS, CS,
-      { color: p.color, gold: p.gold, fixed: c.fixed, mag: c.d == null ? null : { angle: c.d * Math.PI / 4 }, scale: 1, flash: 0 }, 0.92);
+    rrect(ctx, (c.x - p.w / 2) * CS + CS * 0.12, (c.y - p.h / 2) * CS + CS * 0.28, CS * 0.9, CS * 0.9, CS * 0.18);
+    ctx.fill();
+  }
+  for (const c of p.cells) {
+    drawBlock(ctx, (c.x - p.w / 2) * CS, (c.y - p.h / 2) * CS, CS,
+      { color: p.color, gold: p.gold, fixed: c.fixed, mag: c.d == null ? null : { angle: c.d * Math.PI / 4 }, scale: 1, flash: 0 }, 0.95);
+  }
+  ctx.restore();
+}
+
+// 배경: 천천히 흐르는 자기장 선 + 사건마다 번지는 색 맥동
+const DISPLAY_FONT = "'Black Han Sans', 'Apple SD Gothic Neo', system-ui, sans-serif";
+function drawBg() {
+  const w = bgCv.width, h = bgCv.height, t = clock / 1000;
+  bgx.fillStyle = '#0b0d1c';
+  bgx.fillRect(0, 0, w, h);
+  const g = bgx.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.42, Math.max(w, h) * 0.75);
+  g.addColorStop(0, '#1b1640');
+  g.addColorStop(1, '#0b0d1c');
+  bgx.fillStyle = g;
+  bgx.fillRect(0, 0, w, h);
+  const LINES = 18, speed = REDUCED ? 0 : 1;
+  bgx.lineWidth = Math.max(1, w / 400);
+  for (let k = 0; k < LINES; k++) {
+    const base = (k + 0.5) / LINES * h, amp = h * (0.03 + 0.025 * Math.sin(k * 1.7));
+    bgx.strokeStyle = k % 3 === 0 ? 'rgba(239,90,104,0.13)' : k % 3 === 1 ? 'rgba(91,143,224,0.13)' : 'rgba(150,120,255,0.09)';
+    bgx.beginPath();
+    for (let x = -10; x <= w + 10; x += 12) {
+      const y = base + Math.sin(x / w * 5 + t * 0.35 * speed + k * 0.8) * amp + Math.sin(x / w * 11 - t * 0.2 * speed + k) * amp * 0.35;
+      if (x < 0) bgx.moveTo(x, y); else bgx.lineTo(x, y);
+    }
+    bgx.stroke();
+  }
+  if (bgPulse.a > 0.01) {
+    const pg = bgx.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h * 0.45, Math.max(w, h) * 0.7);
+    pg.addColorStop(0, `rgba(${bgPulse.rgb},${bgPulse.a * 0.55})`);
+    pg.addColorStop(1, `rgba(${bgPulse.rgb},0)`);
+    bgx.fillStyle = pg;
+    bgx.fillRect(0, 0, w, h);
   }
 }
 
-let last = performance.now();
+// 큰 점수를 굴러가듯 따라잡는 숫자 (자릿수가 바뀌면 통통 튄다)
+function updateScoreDisplay() {
+  if (shownScore === score) return;
+  const gap = score - shownScore;
+  shownScore += gap > 0 ? Math.max(1, Math.ceil(gap * 0.12)) : gap;
+  if (shownScore > score) shownScore = score;
+  $('score').textContent = shownScore.toLocaleString();
+  if (!REDUCED && gap > 3) retrigger($('scoreBig'), 'bump');
+}
+
+let last = performance.now(), clock = 0;
 function frame(now) {
-  const dt = Math.min(50, now - last);
+  const real = Math.min(50, now - last);
   last = now;
+  // 히트스톱 중에는 게임 시간이 멈춘다 (화면·UI는 계속 그린다)
+  const dt = now < freezeUntil ? 0 : real;
+  clock += dt;
   updateTweens(dt);
+  for (let i = uiAnims.length - 1; i >= 0; i--) {
+    const a = uiAnims[i];
+    a.t += real;
+    const k = Math.min(1, a.t / a.ms);
+    a.fn(k);
+    if (k >= 1) { uiAnims.splice(i, 1); a.resolve(); }
+  }
   const s = dt / 1000;
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life += s;
     if (p.life >= p.max) { particles.splice(i, 1); continue; }
-    p.vy += 520 * s;
+    p.vy += 620 * s;
     p.vx *= 0.985;
     p.x += p.vx * s;
     p.y += p.vy * s;
+    p.rot += p.vr * s;
   }
   for (let i = rings.length - 1; i >= 0; i--) if ((rings[i].t += s) >= 0.45) rings.splice(i, 1);
   for (let i = floats.length - 1; i >= 0; i--) if ((floats[i].t += s / 1.1) >= 1) floats.splice(i, 1);
-  shake *= Math.pow(0.0015, s);
+  const rs = real / 1000;
+  trauma = Math.max(0, trauma - rs * 1.6);
+  punch *= Math.pow(0.0004, rs);
+  boardFlash *= Math.pow(0.0005, rs);
+  bgPulse.a *= Math.pow(0.08, rs);
+  updateScoreDisplay();
+  drawBg();
   drawBoard();
   drawTray();
   drawDrag();
@@ -1541,7 +1706,7 @@ window.__mb = {
     tray: tray.map((p) => (p ? p.key : null)), traySize: tray.map((p) => (p ? [p.w, p.h] : null)),
     board: board.map((r) => r.map((b) => (!b ? '.' : b.gold ? 'G' : b.fixed ? b.fixed.toLowerCase()
       : b.mag ? String(b.mag.d) : b.color === COLORS[4] ? 'B' : '#')).join('')),
-    magnetChance: magnetChance(), anims: tweens.length, char: charKey, log: evlog.slice(),
+    magnetChance: magnetChance(), anims: tweens.length, log: evlog.slice(), shownScore, runStats: { ...runStats },
   }),
   seed(n) { rng = mulberry32(n); },
   restart() { newGame(); layout(); },
@@ -1561,7 +1726,7 @@ window.__mb = {
       return p;
     });
   },
-  setScore(n) { score = n; renderStats(); },
+  setScore(n) { score = n; shownScore = n; $('score').textContent = n.toLocaleString(); renderStats(); },
   giveCard(t) { addCard(t); },
   // 회전 없이 현재 배치 그대로 자력·라인 판정만 실행
   resolve() { return runBusy(() => cascade({ clears: 0, attracts: 0, oob: 0 })); },
@@ -1592,7 +1757,6 @@ function start(data) {
   }
   layout();
   requestAnimationFrame(frame);
-  if (!charKey) openCharModal();
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ board, tray, hand, score, combo, mult, multTurns, uid, over }));
