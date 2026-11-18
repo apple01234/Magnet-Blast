@@ -74,7 +74,20 @@ npm run cap:sync   # 빌드해서 android/ios 에 복사
 
 **웹 / itch.io**: `npm run itch` 로 만든 zip을 HTML 게임으로 올리면 됩니다. 세로 화면이라 540×960 정도가 맞습니다. 경로가 전부 상대 경로라 다른 정적 호스팅에도 `dist/` 를 그대로 올리면 됩니다.
 
-**Android**: `npm run cap:sync` → `npx cap open android` → Android Studio에서 서명된 AAB 생성.
+**Android**: `npm run android:release` 하나로 웹 빌드 → Capacitor 동기화 → 서명된 APK·AAB까지 만듭니다.
+
+- 결과물: `android/app/build/outputs/apk/release/app-release.apk` (폰에 바로 설치), `android/app/build/outputs/bundle/release/app-release.aab` (Play Console 업로드용)
+- 필요한 것: JDK 21, Android SDK (platform 36, build-tools 36). `android/local.properties` 에 `sdk.dir=SDK경로`
+- 서명: `android/keystore.properties` 에 키 파일 경로와 비밀번호를 적어 둡니다. 이 파일과 `.jks` 키 파일은 git 에 올리지 않습니다. 키를 잃어버리면 같은 앱으로 업데이트를 올릴 수 없으니 두 파일을 꼭 따로 백업해 두세요. Play Console에서는 "Play 앱 서명"을 켜고 이 키를 업로드 키로 씁니다
+- 형식:
+  ```
+  storeFile=../release/magnet-blast-upload.jks
+  storePassword=...
+  keyAlias=magnetblast
+  keyPassword=...
+  ```
+- 다음 버전을 올릴 때는 `android/app/build.gradle` 의 `versionCode` 를 1씩 올립니다
+- 안드로이드 뒤로 가기: 게임 중에는 일시정지, 다른 화면에서는 타이틀로, 타이틀에서는 앱을 내립니다
 
 **iOS**: Mac 필요. `npm run cap:sync` → `cd ios/App && pod install` → `npx cap open ios`. 결제 플러그인 때문에 SPM 대신 CocoaPods로 만들었습니다.
 
@@ -84,7 +97,8 @@ npm run cap:sync   # 빌드해서 android/ios 에 복사
 - AdMob 앱 ID: `android/app/src/main/AndroidManifest.xml`, `ios/App/App/Info.plist`
 - 인앱 상품 `remove_ads`, `coins_1000` 를 스토어에 같은 ID로 등록
 - 앱 ID `com.magnetblast.game` (`capacitor.config.ts`, `android/app/build.gradle`). 한 번 올리면 못 바꿉니다
-- 개인정보처리방침 URL (광고 SDK 때문에 필요)
+- 개인정보 처리방침: `public/privacy.html` 의 `[CONTACT EMAIL]` 을 바꿔서 웹에 올리고(GitHub Pages, itch.io 페이지 등), 그 주소를 `src/config.ts` 의 `PRIVACY_URL` 과 스토어 등록 화면에 넣습니다. 넣으면 설정 창에 버튼이 생깁니다
+- 유럽 사용자 동의: AdMob 콘솔 → 개인정보 보호 및 메시지에서 GDPR 메시지를 만들어 두면 앱이 첫 실행 때 동의 창을 띄웁니다 (코드는 이미 들어 있음). iOS 추적 허용 창도 같은 곳에서 켭니다
 
 ## 코드
 
@@ -96,7 +110,7 @@ src/ui.ts           버튼, 창, 알림 등 공용 UI. 색은 테마에서 받�
 src/textures.ts     블록·카드·로고 텍스처를 캔버스로 그림
 src/audio.ts        효과음, 음악, 진동
 src/monetization.ts 광고, 인앱 결제
-src/config.ts       광고 ID, 상품 ID, 경제 수치
+src/config.ts       광고 ID, 상품 ID, 경제 수치, 개인정보 처리방침 주소
 src/i18n/           번역 (언어당 파일 하나)
 tests/e2e.cjs       Playwright
 ```

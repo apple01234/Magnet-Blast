@@ -24,6 +24,7 @@ export const zh: Dict = {
   'set.tutorial': '重玩教程',
   'set.restore': '恢复购买',
   'set.credits': '制作名单',
+  'set.privacy': '隐私政策',
   'set.language': '语言',
 
   'cred.title': '制作名单',

@@ -10,10 +10,12 @@
     "preview": "vite preview",
     "test:e2e": "node tests/e2e.cjs",
     "itch": "npm run build && node scripts/zip-itch.cjs",
-    "cap:sync": "npm run build && cap sync"
+    "cap:sync": "npm run build && cap sync",
+    "android:release": "npm run cap:sync && cd android && ./gradlew assembleRelease bundleRelease"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.4.2",
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.2",
     "@capacitor/haptics": "^8.0.2",
     "cordova-plugin-purchase": "^13.20.0",

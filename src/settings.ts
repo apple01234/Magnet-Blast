@@ -3,37 +3,37 @@ import Phaser from 'phaser';
 import { profile, save } from './save';
 import { audio } from './audio';
 import { iap } from './monetization';
+import { PRIVACY_URL } from './config';
 import { t, LANGS, lang, setLang } from './i18n';
 import { modal, text, button, slider, toggle, C, BODY } from './ui';
 
 export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => void; onClose?: () => void; onLanguage?: () => void } = {}) {
-  const m = modal(scene, 600, 840, 200);
+  // 아래쪽 버튼 목록. 개수에 맞춰 창 높이를 정한다
+  const items: [string, string, () => void, string?][] = [];
+  if (opts.onLanguage) items.push(['langBtn', `${t('set.language')}: ${lang().name}`, () => { m.close(); openLanguage(scene, opts.onLanguage!); }, 'globe']);
+  if (opts.onTutorial) items.push(['', t('set.tutorial'), () => { m.close(); opts.onTutorial!(); }, 'k-question']);
+  if (iap.available()) items.push(['', t('set.restore'), () => { iap.restore(); }]);
+  items.push(['', t('set.credits'), () => openCredits(scene), 'k-information']);
+  if (PRIVACY_URL) items.push(['privacy', t('set.privacy'), () => { window.open(PRIVACY_URL, '_blank'); }]);
+  const H = 520 + items.length * 86 + 120, T = -H / 2;
+  const m = modal(scene, 600, H, 200);
   const b = m.box;
-  b.add(text(scene, 0, -350, t('set.title'), 52, C.text, { maxW: 520 }));
+  b.add(text(scene, 0, T + 70, t('set.title'), 52, C.text, { maxW: 520 }));
   const row = (y: number, label: string) => b.add(text(scene, -250, y, label, 26, C.text, { origin: [0, 0.5], maxW: 230 }));
-  row(-250, t('set.music'));
-  b.add(slider(scene, -10, -250, 240, profile.settings.bgm, (v) => { profile.settings.bgm = v; audio.updateVolumes(); save(); }));
-  row(-170, t('set.sfx'));
-  b.add(slider(scene, -10, -170, 240, profile.settings.sfx, (v) => { profile.settings.sfx = v; save(); audio.play('pluck', 6); }));
-  row(-90, t('set.vibrate'));
-  b.add(toggle(scene, 200, -90, profile.settings.vibrate, (v) => { profile.settings.vibrate = v; save(); if (v) audio.buzz(); }));
-  row(-10, t('set.reduceMotion'));
-  b.add(toggle(scene, 200, -10, profile.settings.reduceMotion, (v) => { profile.settings.reduceMotion = v; save(); }));
-  let y = 80;
-  if (opts.onLanguage) {
-    b.add(button(scene, 0, y, 420, 66, `${t('set.language')}: ${lang().name}`, () => { m.close(); openLanguage(scene, opts.onLanguage!); }, { color: C.card, icon: 'globe', size: 26 }).setName('langBtn'));
-    y += 86;
-  }
-  if (opts.onTutorial) {
-    b.add(button(scene, 0, y, 420, 66, t('set.tutorial'), () => { m.close(); opts.onTutorial!(); }, { color: C.card, icon: 'k-question', size: 26 }));
-    y += 86;
-  }
-  if (iap.available()) {
-    b.add(button(scene, 0, y, 420, 66, t('set.restore'), () => { iap.restore(); }, { color: C.card, size: 26 }));
-    y += 86;
-  }
-  b.add(button(scene, 0, y, 420, 66, t('set.credits'), () => openCredits(scene), { color: C.card, icon: 'k-information', size: 26 }));
-  b.add(button(scene, 0, 356, 240, 72, t('common.close'), () => { m.close(); opts.onClose?.(); }, { color: C.strong, sound: 'back' }));
+  row(T + 170, t('set.music'));
+  b.add(slider(scene, -10, T + 170, 240, profile.settings.bgm, (v) => { profile.settings.bgm = v; audio.updateVolumes(); save(); }));
+  row(T + 250, t('set.sfx'));
+  b.add(slider(scene, -10, T + 250, 240, profile.settings.sfx, (v) => { profile.settings.sfx = v; save(); audio.play('pluck', 6); }));
+  row(T + 330, t('set.vibrate'));
+  b.add(toggle(scene, 200, T + 330, profile.settings.vibrate, (v) => { profile.settings.vibrate = v; save(); if (v) audio.buzz(); }));
+  row(T + 410, t('set.reduceMotion'));
+  b.add(toggle(scene, 200, T + 410, profile.settings.reduceMotion, (v) => { profile.settings.reduceMotion = v; save(); }));
+  items.forEach(([name, label, fn, icon], i) => {
+    const btn = button(scene, 0, T + 500 + i * 86, 420, 66, label, fn, { color: C.card, icon, size: 26 });
+    if (name) btn.setName(name);
+    b.add(btn);
+  });
+  b.add(button(scene, 0, H / 2 - 64, 240, 72, t('common.close'), () => { m.close(); opts.onClose?.(); }, { color: C.strong, sound: 'back' }));
   return m;
 }
 

@@ -25,6 +25,7 @@ export const ar: Dict = {
   'set.tutorial': 'إعادة الشرح',
   'set.restore': 'استعادة المشتريات',
   'set.credits': 'الفريق',
+  'set.privacy': 'سياسة الخصوصية',
   'set.language': 'اللغة',
 
   'cred.title': 'الفريق',

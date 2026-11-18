@@ -1,5 +1,6 @@
 // 진입점: 글꼴 로드 → Phaser 게임 생성. 테스트용 window.__mb 훅도 여기서 연다
 import Phaser from 'phaser';
+import { Capacitor } from '@capacitor/core';
 import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
 import { GameScene } from './scenes/GameScene';
@@ -32,7 +33,18 @@ async function start() {
     scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene],
   });
   audio.init(game);
+  if (Capacitor.getPlatform() === 'android') handleBackButton(game);
   exposeTestHooks(game);
+}
+
+// 안드로이드 뒤로 가기: 게임 중이면 일시정지, 다른 화면이면 타이틀로, 타이틀에서는 앱을 내린다
+function handleBackButton(game: Phaser.Game) {
+  import('@capacitor/app').then(({ App }) => App.addListener('backButton', () => {
+    const keys = game.scene.getScenes(true).map((s) => s.scene.key);
+    if (keys.includes('Game')) { (game.scene.getScene('Game') as GameScene).autoPause(); return; }
+    if (keys.includes('Title')) { App.minimizeApp(); return; }
+    for (const s of game.scene.getScenes(true)) s.scene.start('Title');
+  })).catch(() => {});
 }
 
 // 테스트·디버그 훅 (게임 진행에는 쓰이지 않음)

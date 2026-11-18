@@ -12,6 +12,10 @@ export const ADMOB = {
   testing: true, // 실제 ID로 바꾼 뒤 false
 };
 
+// 개인정보 처리방침 주소. 광고를 넣었으면 스토어 등록 화면과 게임 안(설정) 둘 다에 있어야 한다.
+// public/privacy.html 을 올린 주소를 넣으면 설정 창에 버튼이 생긴다 (비워 두면 버튼 없음)
+export const PRIVACY_URL = '';
+
 // 스토어(Google Play Console / App Store Connect)에 같은 ID로 인앱 상품을 등록해야 한다
 export const IAP_PRODUCTS = {
   removeAds: { id: 'remove_ads', type: 'non-consumable', fallbackPrice: '$2.99' },

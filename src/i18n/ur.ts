@@ -24,6 +24,7 @@ export const ur: Dict = {
   'set.tutorial': 'ٹیوٹوریل دوبارہ',
   'set.restore': 'خریداری بحال کریں',
   'set.credits': 'کریڈٹس',
+  'set.privacy': 'پرائیویسی پالیسی',
   'set.language': 'زبان',
 
   'cred.title': 'کریڈٹس',

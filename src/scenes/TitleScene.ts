@@ -94,7 +94,7 @@ export class TitleScene extends Phaser.Scene {
     ach.setName('achievements');
     root.add([shop, ach]);
     const redraw = () => this.scene.restart();
-    root.add(button(this, 650, 1200, 76, 70, '', () => openSettings(this, { onTutorial: () => this.startGame('tutorial'), onLanguage: redraw }), { color: C.card, icon: 'k-gear', iconOnly: true }));
+    root.add(button(this, 650, 1200, 76, 70, '', () => openSettings(this, { onTutorial: () => this.startGame('tutorial'), onLanguage: redraw }), { color: C.card, icon: 'k-gear', iconOnly: true }).setName('settings'));
     root.add(button(this, 525, 1200, 150, 70, lang().code.toUpperCase(), () => openLanguage(this, redraw), { color: C.card, icon: 'globe', size: 22 }).setName('langOpen'));
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
     if (!profile.langChosen) openLanguage(this, redraw);

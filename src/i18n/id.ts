@@ -24,6 +24,7 @@ export const id: Dict = {
   'set.tutorial': 'Ulangi tutorial',
   'set.restore': 'Pulihkan pembelian',
   'set.credits': 'Kredit',
+  'set.privacy': 'Kebijakan privasi',
   'set.language': 'Bahasa',
 
   'cred.title': 'Kredit',

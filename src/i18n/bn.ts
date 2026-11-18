@@ -24,6 +24,7 @@ export const bn: Dict = {
   'set.tutorial': 'টিউটোরিয়াল আবার',
   'set.restore': 'কেনাকাটা ফিরিয়ে আনো',
   'set.credits': 'ক্রেডিট',
+  'set.privacy': 'গোপনীয়তা নীতি',
   'set.language': 'ভাষা',
 
   'cred.title': 'ক্রেডিট',

@@ -309,7 +309,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.events.once('shutdown', () => this.game.events.off('blur', this.autoPause, this));
   }
 
-  private autoPause() { if (!this.paused && !this.overModal && this.mode !== 'tutorial') this.openPause(); }
+  autoPause() { if (!this.paused && !this.overModal && this.mode !== 'tutorial') this.openPause(); }
 
   // 드래그 중 블록 좌상단 → 보드 칸 좌표
   private dropCell(d: Drag) {

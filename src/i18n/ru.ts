@@ -24,6 +24,7 @@ export const ru: Dict = {
   'set.tutorial': 'Пройти обучение заново',
   'set.restore': 'Восстановить покупки',
   'set.credits': 'Авторы',
+  'set.privacy': 'Политика конфиденциальности',
   'set.language': 'Язык',
 
   'cred.title': 'Авторы',

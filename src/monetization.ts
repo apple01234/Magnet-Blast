@@ -15,8 +15,14 @@ function initAds() {
     adsReady = (async () => {
       if (!native) return false;
       try {
-        const { AdMob } = await import('@capacitor-community/admob');
+        const { AdMob, AdmobConsentStatus } = await import('@capacitor-community/admob');
         await AdMob.initialize({ initializeForTesting: ADMOB.testing });
+        // 유럽 등 동의가 필요한 지역이면 광고를 부르기 전에 Google 동의 창(UMP)을 띄운다.
+        // iOS 추적 허용 창(ATT)도 AdMob 콘솔에서 켜 두면 이 흐름 안에서 같이 뜬다
+        try {
+          const info = await AdMob.requestConsentInfo();
+          if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) await AdMob.showConsentForm();
+        } catch { /* 동의 정보를 못 받으면 SDK 기본 동작(비개인화)으로 둔다 */ }
         return true;
       } catch { return false; }
     })();

@@ -24,6 +24,7 @@ export const ko: Dict = {
   'set.tutorial': '튜토리얼 다시 하기',
   'set.restore': '구매 복원',
   'set.credits': '만든 사람들',
+  'set.privacy': '개인정보 처리방침',
   'set.language': '언어',
 
   'cred.title': '만든 사람들',

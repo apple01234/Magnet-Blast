@@ -23,6 +23,7 @@ export const en = {
   'set.tutorial': 'Replay tutorial',
   'set.restore': 'Restore purchases',
   'set.credits': 'Credits',
+  'set.privacy': 'Privacy policy',
   'set.language': 'Language',
 
   'cred.title': 'Credits',

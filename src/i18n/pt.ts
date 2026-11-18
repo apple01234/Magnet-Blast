@@ -25,6 +25,7 @@ export const pt: Dict = {
   'set.tutorial': 'Rever tutorial',
   'set.restore': 'Restaurar compras',
   'set.credits': 'Créditos',
+  'set.privacy': 'Política de privacidade',
   'set.language': 'Idioma',
 
   'cred.title': 'Créditos',

@@ -24,6 +24,7 @@ export const fr: Dict = {
   'set.tutorial': 'Revoir le tutoriel',
   'set.restore': 'Restaurer les achats',
   'set.credits': 'Crédits',
+  'set.privacy': 'Politique de confidentialité',
   'set.language': 'Langue',
 
   'cred.title': 'Crédits',

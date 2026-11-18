@@ -25,6 +25,7 @@ export const hi: Dict = {
   'set.tutorial': 'ट्यूटोरियल फिर से',
   'set.restore': 'खरीदारी वापस लाएँ',
   'set.credits': 'क्रेडिट्स',
+  'set.privacy': 'गोपनीयता नीति',
   'set.language': 'भाषा',
 
   'cred.title': 'क्रेडिट्स',

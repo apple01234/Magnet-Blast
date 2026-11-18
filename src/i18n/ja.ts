@@ -24,6 +24,7 @@ export const ja: Dict = {
   'set.tutorial': 'チュートリアルをもう一度',
   'set.restore': '購入を復元',
   'set.credits': 'クレジット',
+  'set.privacy': 'プライバシーポリシー',
   'set.language': '言語',
 
   'cred.title': 'クレジット',
