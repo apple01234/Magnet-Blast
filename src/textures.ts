@@ -113,6 +113,22 @@ export function ensureSkin(scene: Phaser.Scene, skinId: string) {
     });
   }
 }
+// 테마 바탕색으로 종이 결 텍스처를 만든다 (밝은 바탕은 갈색 얼룩, 어두운 바탕은 밝은 먼지)
+export function ensurePaper(scene: Phaser.Scene, color: number) {
+  const key = `paper-${color.toString(16)}`;
+  canvasTex(scene, key, 256, 256, (ctx) => {
+    ctx.fillStyle = '#' + color.toString(16).padStart(6, '0'); ctx.fillRect(0, 0, 256, 256);
+    const dark = 0.299 * (color >> 16) + 0.587 * ((color >> 8) & 255) + 0.114 * (color & 255) < 128;
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 2600; i++) {
+      const v = (rnd() < 0.5) !== dark ? '120,105,80' : '255,255,245';
+      ctx.fillStyle = `rgba(${v},${(dark ? 0.02 : 0.04) + rnd() * 0.07})`;
+      ctx.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1 + rnd() * 2);
+    }
+  });
+  return key;
+}
 export const blockKey = (skinId: string, color: number, gold: boolean) => `blk-${skinById(skinId).id}-${gold ? 'gold' : color}`;
 
 export function makeBaseTextures(scene: Phaser.Scene) {
@@ -153,17 +169,6 @@ export function makeBaseTextures(scene: Phaser.Scene) {
     ctx.fillStyle = 'rgba(31,29,26,0.55)'; rrect(ctx, -h, -h, h * 2, h * 2, s * 0.14); ctx.fill();
   });
   canvasTex(scene, 'shard', 16, 16, (ctx) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 16, 16); });
-  // 종이 결
-  canvasTex(scene, 'paper', 256, 256, (ctx) => {
-    ctx.fillStyle = '#f2ead8'; ctx.fillRect(0, 0, 256, 256);
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 2600; i++) {
-      const v = rnd() < 0.5 ? '120,105,80' : '255,255,245';
-      ctx.fillStyle = `rgba(${v},${0.04 + rnd() * 0.08})`;
-      ctx.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1 + rnd() * 2);
-    }
-  });
   // 충격파 고리 (얇은 원)
   canvasTex(scene, 'ring', 128, 128, (ctx) => {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 9;

@@ -1,6 +1,7 @@
-// 배경: 종이 결 + 옅은 모눈 + 천천히 흔들리는 자기력선 두 줄. 큰 사건 때 색이 잠깐 번진다
+// 배경: 종이 결, 옅은 모눈, 천천히 흔들리는 자기력선 두 줄. 큰 사건 때 색이 잠깐 번진다
 import Phaser from 'phaser';
 import { reduced, C } from './ui';
+import { ensurePaper } from './textures';
 
 export class Backdrop {
   private paper: Phaser.GameObjects.TileSprite;
@@ -11,7 +12,7 @@ export class Backdrop {
   pulseA = 0;
 
   constructor(scene: Phaser.Scene) {
-    this.paper = scene.add.tileSprite(0, 0, 16, 16, 'paper').setOrigin(0).setDepth(-10);
+    this.paper = scene.add.tileSprite(0, 0, 16, 16, ensurePaper(scene, C.paper)).setOrigin(0).setDepth(-10);
     this.grid = scene.add.graphics().setDepth(-9);
     this.lines = scene.add.graphics().setDepth(-9);
     this.wash = scene.add.rectangle(0, 0, 16, 16, C.yellow, 0).setOrigin(0).setDepth(-8);
@@ -21,7 +22,7 @@ export class Backdrop {
     this.w = vw; this.h = vh;
     this.paper.setSize(vw, vh);
     this.wash.setSize(vw, vh);
-    this.grid.clear().lineStyle(1, C.ink, 0.06);
+    this.grid.clear().lineStyle(1, C.grid, 0.07);
     for (let x = 0; x < vw; x += 40) this.grid.lineBetween(x, 0, x, vh);
     for (let y = 0; y < vh; y += 40) this.grid.lineBetween(0, y, vw, y);
   }

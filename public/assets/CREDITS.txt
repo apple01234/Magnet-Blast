@@ -26,7 +26,7 @@
 
 [아이콘] CC BY 3.0 — 출처 표기 필요
 - game-icons.net (https://game-icons.net) → icons/gi-*.svg (검은 배경 사각형만 제거)
-  Lorc: unlit-bomb, flat-hammer, falling-boulder, cycle, magnet, magnet-blast,
+  Lorc: unlit-bomb, flat-hammer, falling-boulder, cycle, magnet,
         lightning-dissipation, trophy, cross-mark
   Delapouite: paint-bucket, card-joker, clockwise-rotation, two-coins, calendar
   라이선스: https://creativecommons.org/licenses/by/3.0/

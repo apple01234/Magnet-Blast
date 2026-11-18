@@ -376,9 +376,20 @@ async function desktop(browser) {
   await clickButton(page, 'skin-pastel');
   prof = await hook(page, 'profile');
   assert.ok(prof.skins.includes('pastel') && prof.skin === 'pastel' && prof.coins === 300 + 50, '스킨 구매 (200코인 차감 + 업적 50)');
+  let th = await hook(page, 'theme');
+  assert.strictEqual(th.id, 'pastel', '스킨을 사면 화면 테마도 바뀜');
+  const pastelPaper = th.paper;
   await clickButton(page, 'skin-classic');
   assert.strictEqual((await hook(page, 'profile')).skin, 'classic', '스킨 교체');
-  console.log('  ✓ 상점 스킨 구매·장착');
+  th = await hook(page, 'theme');
+  assert.ok(th.id === 'classic' && th.paper !== pastelPaper, '테마 되돌리기');
+  // 새로고침해도 고른 스킨의 테마로 시작
+  await clickButton(page, 'skin-pastel');
+  await page.reload();
+  await waitFn(page, "mb => mb.scenes().includes('Title')", 20000);
+  assert.strictEqual((await hook(page, 'theme')).id, 'pastel', '테마 저장');
+  await hook(page, 'setSkin', 'classic');
+  console.log('  ✓ 상점 스킨 구매·장착, 스킨에 따라 화면 테마 변경·저장');
 
   // 14) 화면을 오가도 배경음악은 한 곡만
   for (const [k, d] of [['Title'], ['Game', { mode: 'normal' }], ['Title'], ['Shop'], ['Game', { mode: 'daily' }], ['Title']]) {

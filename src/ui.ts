@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { audio } from './audio';
 import { profile } from './save';
+import { skinById } from './skins';
 
 export const DW = 720, DH = 1280; // 설계 해상도
 // 고해상도 화면에서만 1.5배로 그린다
@@ -9,24 +10,37 @@ export const ZOOM = typeof window !== 'undefined' && (window.devicePixelRatio ||
 export const FONT = '"Black Han Sans", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 export const BODY = 'system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 
+// 색 토큰. 지금 쓰는 스킨의 테마로 채워진다 (applyTheme). 씬은 create 때 이 값을 읽는다
 export const C = {
-  paper: 0xf2ead8, paper2: 0xe4d9c0, card: 0xfaf4e6,
-  ink: 0x1f1d1a,
-  red: 0xe5452f, blue: 0x2b59c3, yellow: 0xf5bf2a, green: 0x2e9e5b,
-  plate: 0x2a2724,
-  text: '#1f1d1a', dim: '#7a7062', light: '#faf4e6',
-  redS: '#e5452f', blueS: '#2b59c3', yellowS: '#f5bf2a',
+  paper: 0, paper2: 0, card: 0, ink: 0, plate: 0, cellA: 0, cellB: 0, rivet: 0, grid: 0,
+  red: 0, blue: 0, yellow: 0, green: 0, strong: 0,
+  text: '', dim: '', light: '', inkS: '', redS: '', blueS: '', yellowS: '',
+  themeId: '',
 };
+export function applyTheme(skinId: string) {
+  const sk = skinById(skinId);
+  Object.assign(C, sk.theme, { themeId: sk.id });
+  // 진한 버튼 색: 밝은 테마는 잉크, 어두운 테마는 패널색 (잉크가 바탕에 묻히므로)
+  C.strong = isLight(hex(C.paper)) ? C.ink : C.card;
+  C.inkS = hex(C.ink); C.redS = hex(C.red); C.blueS = hex(C.blue); C.yellowS = hex(C.yellow);
+  if (typeof document !== 'undefined') {
+    document.body.style.background = hex(C.paper); // 넓은 화면에서 캔버스 바깥 여백
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', hex(C.paper));
+  }
+}
 export const reduced = () => profile.settings.reduceMotion;
 export const fmt = (n: number) => Math.round(n).toLocaleString();
 export const easeOut = (p: number) => 1 - Math.pow(1 - p, 3);
-export const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+export function hex(n: number) { return '#' + n.toString(16).padStart(6, '0'); }
 
-// 밝은 바탕이면 잉크 글자, 어두운 바탕이면 종이색 글자
+// 밝은 바탕이면 진한 글자, 어두운 바탕이면 밝은 글자
 export function inkOn(fill: number) {
   const r = fill >> 16, g = (fill >> 8) & 255, b = fill & 255;
-  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? C.text : C.light;
+  if (0.299 * r + 0.587 * g + 0.114 * b <= 150) return C.light;
+  // 어두운 테마는 기본 글자색이 밝으므로, 밝은 바탕 위에는 테두리색(거의 검정)을 쓴다
+  return isLight(C.text) ? C.inkS : C.text;
 }
+function isLight(css: string) { const n = parseInt(css.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150; }
 
 export function setupView(scene: Phaser.Scene, onResize: (ox: number, oy: number, vw: number, vh: number) => void) {
   const cam = scene.cameras.main;
@@ -144,9 +158,10 @@ export function toast(scene: Phaser.Scene, title: string, sub = '', icon = 'k-tr
   const vw = scene.scale.width / ZOOM;
   const c = scene.add.container(vw / 2, -70).setDepth(500).setAngle(-1.5);
   c.add(inkBox(scene.add.graphics(), -240, -42, 480, 84, C.yellow, { shadow: 6 }));
-  c.add(scene.add.image(-196, 0, icon).setDisplaySize(46, 46).setTint(C.ink));
-  c.add(text(scene, -160, sub ? -15 : 0, title, 26, C.text, { origin: [0, 0.5] }));
-  if (sub) c.add(text(scene, -160, 17, sub, 18, C.text, { font: BODY, bold: true, origin: [0, 0.5] }));
+  const fg = inkOn(C.yellow);
+  c.add(scene.add.image(-196, 0, icon).setDisplaySize(46, 46).setTint(parseInt(fg.slice(1), 16)));
+  c.add(text(scene, -160, sub ? -15 : 0, title, 26, fg, { origin: [0, 0.5] }));
+  if (sub) c.add(text(scene, -160, 17, sub, 18, fg, { font: BODY, bold: true, origin: [0, 0.5] }));
   scene.tweens.add({ targets: c, y: 74, duration: 360, ease: 'Back.Out', hold: 2000, yoyo: true, onComplete: () => c.destroy() });
   return c;
 }
@@ -203,8 +218,8 @@ export function coinPill(scene: Phaser.Scene, x: number, y: number, amount: numb
   const c = scene.add.container(x, y);
   c.add(inkBox(scene.add.graphics(), -80, -22, 160, 44, C.card, { r: 22, shadow: 4, line: 3 }));
   c.add(scene.add.circle(-56, 0, 15, C.yellow).setStrokeStyle(3, C.ink));
-  c.add(text(scene, -56, 0, 'C', 16, C.text));
-  const t = text(scene, 14, 0, fmt(amount), 24, C.text);
+  c.add(text(scene, -56, 0, 'C', 16, inkOn(C.yellow)));
+  const t = text(scene, 14, 0, fmt(amount), 24, inkOn(C.card));
   c.add(t);
   return Object.assign(c, { set(n: number) { t.setText(fmt(n)); } });
 }

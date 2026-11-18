@@ -28,7 +28,7 @@ export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => voi
     y += 88;
   }
   b.add(button(scene, 0, y, 400, 66, '만든 사람들', () => openCredits(scene), { color: C.card, icon: 'k-information', size: 26 }));
-  b.add(button(scene, 0, 316, 240, 72, '닫기', () => { m.close(); opts.onClose?.(); }, { color: C.ink, sound: 'back' }));
+  b.add(button(scene, 0, 316, 240, 72, '닫기', () => { m.close(); opts.onClose?.(); }, { color: C.strong, sound: 'back' }));
   return m;
 }
 
@@ -47,6 +47,6 @@ export function openCredits(scene: Phaser.Scene) {
     '에셋은 OpenGameArt.org, game-icons.net 에서 받았습니다.',
   ];
   m.box.add(text(scene, 0, -20, lines.join('\n'), 22, C.text, { font: BODY, bold: true, wrap: 560, lineSpacing: 14 }));
-  m.box.add(button(scene, 0, 360, 240, 72, '닫기', () => m.close(), { color: C.ink, sound: 'back' }));
+  m.box.add(button(scene, 0, 360, 240, 72, '닫기', () => m.close(), { color: C.strong, sound: 'back' }));
   return m;
 }

@@ -7,7 +7,7 @@ import { ShopScene } from './scenes/ShopScene';
 import { AchievementsScene } from './scenes/AchievementsScene';
 import { audio } from './audio';
 import { profile, save } from './save';
-import { DW, DH, ZOOM } from './ui';
+import { DW, DH, ZOOM, C, applyTheme } from './ui';
 import type { Mode } from './logic';
 import type { CardType } from './data';
 
@@ -54,6 +54,9 @@ function exposeTestHooks(game: Phaser.Game) {
     // 재생 중인 배경음악 키 목록 (겹침 검사용)
     bgm: () => game.sound.getAllPlaying().map((s) => s.key).filter((k) => k.startsWith('bgm_')),
     setProfile: (p: Partial<typeof profile>) => { Object.assign(profile, p); save(); },
+    // 스킨(테마) 바로 바꾸기. 다음에 여는 씬부터 적용
+    theme: () => ({ id: C.themeId, paper: C.paper, plate: C.plate }),
+    setSkin: (id: string) => { profile.skin = id; if (!profile.skins.includes(id)) profile.skins.push(id); save(); applyTheme(id); },
     state: () => {
       const g = gm(), s = sc();
       return {

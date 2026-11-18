@@ -179,10 +179,10 @@ export class GameScene extends Phaser.Scene implements Fx {
     // 어두운 철판 + 모서리 리벳
     const bg = inkBox(this.add.graphics(), -BS / 2, -BS / 2, BS, BS, C.plate, { r: 14, shadow: 9, line: 5 });
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      bg.fillStyle((x + y) % 2 ? 0x34302b : 0x312d28);
+      bg.fillStyle((x + y) % 2 ? C.cellA : C.cellB);
       bg.fillRoundedRect(this.cellX(x) + 3, this.cellY(y) + 3, CS - 6, CS - 6, 6);
     }
-    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bg.fillStyle(0x8d8478).fillCircle(sx * (BS / 2 - 6), sy * (BS / 2 - 6), 3);
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bg.fillStyle(C.rivet).fillCircle(sx * (BS / 2 - 6), sy * (BS / 2 - 6), 3);
     this.preview = this.add.graphics();
     this.blockLayer = this.add.container(0, 0);
     this.flashRect = this.add.graphics();
@@ -209,10 +209,10 @@ export class GameScene extends Phaser.Scene implements Fx {
     const g = inkBox(this.add.graphics(), -TW / 2, -TH / 2, TW, TH, C.yellow, { r: 12 });
     // 패널 뒤 트레이를 누르지 못하게 막는다
     const blocker = this.add.zone(0, 0, TW, TH).setInteractive();
-    this.selectMsg = text(this, 0, -38, '', 26, C.text, { wrap: TW - 40 });
+    this.selectMsg = text(this, 0, -38, '', 26, inkOn(C.yellow), { wrap: TW - 40 });
     const row = button(this, -200, 34, 170, 62, '가로줄', () => this.g.setSelectAxis('row'), { color: C.card, size: 24 }).setName('axisRow');
     const col = button(this, -10, 34, 170, 62, '세로줄', () => this.g.setSelectAxis('col'), { color: C.card, size: 24 }).setName('axisCol');
-    const cancel = button(this, 190, 34, 150, 62, '취소', () => this.g.cancelSelect(), { color: C.ink, size: 24, sound: 'back' }).setName('selectCancel');
+    const cancel = button(this, 190, 34, 150, 62, '취소', () => this.g.cancelSelect(), { color: C.strong, size: 24, sound: 'back' }).setName('selectCancel');
     this.axisBtns = [row, col];
     c.add([blocker, g, this.selectMsg, row, col, cancel]);
     this.selectPanel = c;
@@ -361,7 +361,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     }
   }
   floatText(cx: number, cy: number, str: string, color: number, size: number) {
-    const t = text(this, this.bx(cx), this.by(cy), str, size, hex(color), { stroke: C.text, strokeW: Math.max(5, size * 0.18) });
+    const t = text(this, this.bx(cx), this.by(cy), str, size, hex(color), { stroke: C.inkS, strokeW: Math.max(5, size * 0.18) });
     this.textLayer.add(t);
     this.floats.push({ obj: t, t: 0, rot: (Math.random() - 0.5) * 0.3, x: t.x, y: t.y });
   }
@@ -370,13 +370,13 @@ export class GameScene extends Phaser.Scene implements Fx {
     const c = this.add.container(0, -BS / 2 + BS * 0.42);
     this.textLayer.add(c);
     if (kind === 'info') {
-      const t = text(this, 0, 0, str, 28, C.text);
+      const t = text(this, 0, 0, str, 28, inkOn(C.yellow));
       const g = inkBox(this.add.graphics(), -t.width / 2 - 20, -t.height / 2 - 8, t.width + 40, t.height + 16, C.yellow, { shadow: 5 });
       c.add([g, t]);
     } else {
       const size = kind === 'overload' ? 64 : 56;
       const color = kind === 'overload' ? C.yellowS : kind === 'red' ? C.redS : C.light;
-      const letters = [...str].map((ch) => text(this, 0, 0, ch, size, color, { stroke: C.text, strokeW: 9, shadow: 5 }));
+      const letters = [...str].map((ch) => text(this, 0, 0, ch, size, color, { stroke: C.inkS, strokeW: 9, shadow: 5 }));
       const total = letters.reduce((s, l) => s + l.width - 4, 0);
       let x = -total / 2;
       letters.forEach((l, i) => {
@@ -519,8 +519,8 @@ export class GameScene extends Phaser.Scene implements Fx {
       const c = this.add.container(x, HAND_Y);
       const face = this.add.image(0, 0, `card-${info.color}`).setScale(CARD_SC);
       const icon = this.add.image(-3, -8, info.icon).setDisplaySize(44, 44).setTint(C.ink);
-      const corner = text(this, -27, -45, info.corner, 20, C.light, { stroke: C.text, strokeW: 5 });
-      const name = text(this, -3, 43, info.short, 16, C.light, { stroke: C.text, strokeW: 5 });
+      const corner = text(this, -27, -45, info.corner, 20, '#faf4e6', { stroke: '#1f1d1a', strokeW: 5 });
+      const name = text(this, -3, 43, info.short, 16, '#faf4e6', { stroke: '#1f1d1a', strokeW: 5 });
       const shine = this.add.image(0, 0, 'card-shine').setScale(CARD_SC).setAlpha(0);
       c.add([face, icon, corner, name, shine]);
       c.setSize(92, 130).setInteractive({ useHandCursor: true });
@@ -618,7 +618,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.overModal = m;
     const b = m.box;
     const finished = daily && g.piecesLeft <= 0;
-    b.add(text(this, 0, T + 70, finished ? '오늘의 판 끝!' : 'GAME OVER', 64, finished ? C.blueS : C.redS, { stroke: C.text, strokeW: 9, shadow: 5 }));
+    b.add(text(this, 0, T + 70, finished ? '오늘의 판 끝!' : 'GAME OVER', 64, finished ? C.blueS : C.redS, { stroke: C.inkS, strokeW: 9, shadow: 5 }));
     const big = text(this, 0, T + 160, '0', 88, C.text);
     b.add(big);
     b.add(text(this, 0, T + 232, newBest ? '최고 기록 경신!' : `${daily ? '오늘 최고' : '최고'} ${fmt(daily ? dailyToday().best : profile.best)}`, newBest ? 32 : 24, newBest ? C.redS : C.dim, { font: newBest ? FONT : BODY, bold: !newBest }));
@@ -633,7 +633,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     // 코인 보상
     const coinRow = this.add.container(0, T + 540);
     coinRow.add(this.add.circle(-80, 0, 20, C.yellow).setStrokeStyle(4, C.ink));
-    coinRow.add(text(this, -80, 0, 'C', 20, C.text));
+    coinRow.add(text(this, -80, 0, 'C', 20, inkOn(C.yellow)));
     const coinText = text(this, -46, 0, `+${coins}`, 40, C.text, { origin: [0, 0.5] });
     coinRow.add(coinText);
     if (bonus) coinRow.add(text(this, 0, 38, `오늘의 판 보너스 ${bonus} 포함`, 18, C.dim, { font: BODY, bold: true }));
@@ -649,7 +649,7 @@ export class GameScene extends Phaser.Scene implements Fx {
           audio.sample('jingle_reward', 0.8);
           dbl.destroy();
         } else dbl.setEnabled(true);
-      }, { color: C.ink, icon: 'k-video', size: 26 });
+      }, { color: C.strong, icon: 'k-video', size: 26 });
       b.add(dbl);
       y += 92;
     }

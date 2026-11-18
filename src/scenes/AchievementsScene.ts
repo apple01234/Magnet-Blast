@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { profile } from '../save';
 import { ACHIEVEMENTS } from '../achievements';
 import { Backdrop } from '../backdrop';
-import { DW, C, BODY, text, button, inkBox, fmt, setupView } from '../ui';
+import { DW, C, BODY, text, button, inkBox, inkOn, fmt, setupView } from '../ui';
 
 export class AchievementsScene extends Phaser.Scene {
   private backdrop!: Backdrop;
@@ -22,10 +22,10 @@ export class AchievementsScene extends Phaser.Scene {
       const y = 200 + i * 76;
       const got = !!profile.achievements[a.id];
       r.add(inkBox(this.add.graphics(), 40, y - 30, DW - 84, 62, got ? C.yellow : C.card, { shadow: 4, line: 3 }));
-      r.add(this.add.image(80, y, got ? 'k-trophy' : 'k-locked').setDisplaySize(36, 36).setTint(got ? C.ink : 0xb3a994));
-      r.add(text(this, 114, y - 11, a.name, 23, got ? C.text : C.dim, { origin: [0, 0.5] }));
-      r.add(text(this, 114, y + 15, a.desc, 17, C.dim, { origin: [0, 0.5], font: BODY, bold: true }));
-      r.add(text(this, DW - 62, y, got ? '완료' : `+${a.reward}`, 22, got ? C.text : C.redS, { origin: [1, 0.5] }));
+      r.add(this.add.image(80, y, got ? 'k-trophy' : 'k-locked').setDisplaySize(36, 36).setTint(got ? parseInt(inkOn(C.yellow).slice(1), 16) : parseInt(C.dim.slice(1), 16)));
+      r.add(text(this, 114, y - 11, a.name, 23, got ? inkOn(C.yellow) : C.dim, { origin: [0, 0.5] }));
+      r.add(text(this, 114, y + 15, a.desc, 17, got ? inkOn(C.yellow) : C.dim, { origin: [0, 0.5], font: BODY, bold: true }));
+      r.add(text(this, DW - 62, y, got ? '완료' : `+${a.reward}`, 22, got ? inkOn(C.yellow) : C.redS, { origin: [1, 0.5] }));
     });
   }
 
