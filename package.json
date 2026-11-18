@@ -1,12 +1,29 @@
 {
   "name": "magnet-blast",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "마그넷 블라스트 — 8x8 블록 배치 퍼즐 + 8방향 룰렛 자석 + 파워 카드 (단일 index.html)",
+  "type": "module",
+  "description": "마그넷 블라스트 — 8x8 블록 배치 퍼즐 + 8방향 룰렛 자석 + 파워 카드 (Phaser 3)",
   "scripts": {
-    "test:e2e": "node tests/e2e.cjs"
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test:e2e": "node tests/e2e.cjs",
+    "itch": "npm run build && node scripts/zip-itch.cjs",
+    "cap:sync": "npm run build && cap sync"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^8.4.2",
+    "@capacitor/core": "^8.6.2",
+    "@capacitor/haptics": "^8.0.2",
+    "cordova-plugin-purchase": "^13.20.0",
+    "phaser": "^3.90.0"
   },
   "devDependencies": {
-    "playwright": "^1.48.0"
+    "@capacitor/android": "^8.6.2",
+    "@capacitor/cli": "^8.6.2",
+    "@capacitor/ios": "^8.6.2",
+    "typescript": "5.9",
+    "vite": "^8.3.8"
   }
 }
