@@ -100,7 +100,7 @@ export class TitleScene extends Phaser.Scene {
     if (!profile.langChosen) openLanguage(this, redraw);
     root.add(text(this, 40, 1204, 'v1.0', 16, C.dim, { origin: [0, 0.5], font: BODY }));
 
-    audio.music('bgm_title');
+    audio.music('title');
     ads.init();
     iap.init().catch(() => {});
   }

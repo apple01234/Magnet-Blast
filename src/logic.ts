@@ -1,7 +1,7 @@
 // 마그넷 블라스트 규칙 + 턴 진행 (렌더링과 분리).
 // 연출은 Fx 인터페이스로 요청만 하고, 화면 쪽(GameScene)이 그린다. 좌표는 모두 '칸' 단위.
 import {
-  N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, SCORE, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
+  N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, SCORE, CHAIN_STEP, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
   CARD_INFO, SHAPES, SHAPE_LIST, type CardType,
 } from './data';
 import { mulberry32 } from './rng';
@@ -16,9 +16,9 @@ export interface Block {
 export interface PieceCell { x: number; y: number; d: number | null; fixed: Pole | null }
 export interface Piece { key: string; w: number; h: number; gold: boolean; color: number; cells: PieceCell[] }
 export type Mode = 'normal' | 'daily' | 'tutorial';
-export interface RunStats { lines: number; bombs: number; shatter: number; maxCombo: number; cards: number; overloads: number; turns: number }
+export interface RunStats { lines: number; bombs: number; shatter: number; maxCombo: number; maxChain: number; cards: number; overloads: number; turns: number }
 export interface SelectMode { cardIndex: number; type: CardType; kind: 'lines' | 'cell'; axis: 'row' | 'col'; lines: { axis: 'row' | 'col'; idx: number }[] }
-interface TurnStats { clears: number; attracts: number; oob: number; overloaded?: boolean }
+interface TurnStats { clears: number; attracts: number; oob: number; chain: number; overloaded?: boolean }
 
 export type SoundName = 'pick' | 'drop' | 'back' | 'tick' | 'snap' | 'boom' | 'push' | 'shatter' | 'chime' | 'card' | 'pluck' | 'land' | 'whoosh' | 'over';
 export type BannerKind = '' | 'overload' | 'combo' | 'red' | 'info';
@@ -69,7 +69,7 @@ export class MagnetGame {
 
   constructor(private fx: Fx) {}
 
-  static emptyStats(): RunStats { return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, cards: 0, overloads: 0, turns: 0 }; }
+  static emptyStats(): RunStats { return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, maxChain: 0, cards: 0, overloads: 0, turns: 0 }; }
 
   // 난수
   seed(n: number) { this.rng = mulberry32(n); }
@@ -268,11 +268,12 @@ export class MagnetGame {
       }
     });
     stats.attracts += pairs.length;
-    await Promise.all(pairs.map((it) => this.explode(it.bx, it.by, 'SUPER BOMB')));
+    await Promise.all(pairs.map((it) => this.explode(it.bx, it.by, 'SUPER BOMB', stats)));
   }
 
   // (cx, cy) 중심 3x3 폭발
-  async explode(cx: number, cy: number, label: string) {
+  // stats 가 있으면 자석 연쇄로 친다 (조커 폭탄 카드는 없음)
+  async explode(cx: number, cy: number, label: string, stats?: TurnStats) {
     const victims: [number, number, Block][] = [];
     for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
       const b = inb(x, y) ? this.board[y][x] : null;
@@ -296,9 +297,21 @@ export class MagnetGame {
       for (const [, , b] of victims) { b.flash = 1 - p; b.scale = 1 - easeOut(p); }
     });
     for (const [x, y, b] of victims) if (this.board[y][x] === b) this.board[y][x] = null;
+    const link = this.chainStep(stats);
     this.addScore(SCORE.bomb + SCORE.bombBlock * victims.length,
-      { x: px, y: py - 0.15, color: GOLD_HEX, label: label === 'JOKER BOMB' ? t('g.jokerBomb') : t('g.bomb', { n: victims.length }) });
+      { x: px, y: py - 0.15, color: GOLD_HEX, mul: link.mul, label: link.tag(label === 'JOKER BOMB' ? t('g.jokerBomb') : t('g.bomb', { n: victims.length })) });
     fx.floatText(px, py + 0.25, label === 'SUPER BOMB' ? t('g.superBomb') : t('g.jokerBomb'), 0xffb020, 28);
+  }
+
+  // 자석 연쇄: 한 턴 안에서 자력으로 난 득점(인력 폭탄·장외)마다 한 단계씩 오른다. 줄 지우기를 사이에 두어도 이어진다.
+  // 줄 콤보(줄 수² × 콤보)와 달리 배율이 1 + 0.5·(단계−1) 로 완만하게 오른다: 1, 1.5, 2, 2.5 …
+  private chainStep(stats?: TurnStats) {
+    if (!stats) return { mul: 1, tag: (s: string) => s };
+    const n = ++stats.chain;
+    if (n < 2) return { mul: 1, tag: (s: string) => s };
+    this.runStats.maxChain = Math.max(this.runStats.maxChain, n);
+    this.fx.banner(t('g.chain', { n }), 'combo');
+    return { mul: 1 + CHAIN_STEP * (n - 1), tag: (s: string) => t('g.chainTag', { label: s, n }) };
   }
 
   // 척력: 마주 본 두 블록이 서로 반대 방향으로 한 칸씩 밀린다 (뒤에 이어진 블록까지 도미노)
@@ -338,7 +351,8 @@ export class MagnetGame {
       this.runStats.shatter++;
       this.fx.hitstop(40);
       this.fx.pulse(0xff788c, 0.3);
-      this.addScore(SCORE.oob, { x: px, y: py, color: 0xff8a8a, label: t('g.out') });
+      const link = this.chainStep(stats);
+      this.addScore(SCORE.oob, { x: px, y: py, color: 0xff8a8a, mul: link.mul, label: link.tag(t('g.out')) });
       this.fx.floatText(px, py + 0.3, t('g.outFloat'), 0xff8a8a, 28);
     }
   }
@@ -408,7 +422,7 @@ export class MagnetGame {
   }
 
   // 자력 판정 → 라인 클리어 → 남은 자석 재회전 → … (연쇄)
-  async cascade(stats: TurnStats = { clears: 0, attracts: 0, oob: 0 }) {
+  async cascade(stats: TurnStats = { clears: 0, attracts: 0, oob: 0, chain: 0 }) {
     for (let i = 0; i < MAX_CASCADE; i++) {
       await this.resolveMagnets(stats);
       if (!(await this.clearFullLines(stats))) break;
@@ -476,7 +490,7 @@ export class MagnetGame {
       // 앞 턴의 폭발 등으로 이미 사라진 블록은 빼고 돌린다
       const alive = new Set(this.board.flat());
       const placedMagnets = placed.filter((b) => b.mag && alive.has(b));
-      const stats: TurnStats = { clears: 0, attracts: 0, oob: 0 };
+      const stats: TurnStats = { clears: 0, attracts: 0, oob: 0, chain: 0 };
       // 놓아서 줄이 완성되면 자석이 돌기 전에 줄부터 지운다 (지운 뒤에는 남은 자석이 모두 회전)
       if (!(await this.clearFullLines(stats))) await this.spin(placedMagnets);
       await this.cascade(stats);

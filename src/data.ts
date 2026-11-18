@@ -9,6 +9,7 @@ export const GOLD = '#ffc83d';
 export const MAG = { base: 0.3, max: 0.6, scoreFor2x: 4000 };
 export const FIXED_SHARE = 0.7; // 특수 칸 중 N/S 고정 극이 차지하는 몫. 나머지가 회전 자석
 export const SCORE = { cell: 1, line: 100, bomb: 300, bombBlock: 20, oob: 150, gold: 50, overload: 2000, hammer: 50, colorBlock: 30 };
+export const CHAIN_STEP = 0.5; // 자석 연쇄 n단계 득점 배율 = 1 + 0.5·(n−1)
 export const HAND_MAX = 5;
 export const MAX_CASCADE = 10; // 라인 클리어 → 재회전 → 자력 판정 연쇄 상한
 export const MAX_PASSES = 6; // 한 번의 자력 판정에서 반복 상한

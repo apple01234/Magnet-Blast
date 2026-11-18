@@ -111,7 +111,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     setupView(this, (ox, oy, vw, vh) => { this.root.setPosition(ox, oy); this.backdrop.resize(vw, vh); });
     this.bindInput();
     this.startRun(this.mode);
-    audio.music('bgm_game');
+    audio.music('game');
     (window as unknown as { __mbScene?: GameScene }).__mbScene = this;
     this.events.once('shutdown', () => { this.tutorial?.destroy(); this.tutorial = null; });
   }
@@ -627,16 +627,16 @@ export class GameScene extends Phaser.Scene implements Fx {
     const big = text(this, 0, T + 160, '0', 88, C.text);
     b.add(big);
     b.add(text(this, 0, T + 232, newBest ? t('over.newBest') : t(daily ? 'over.dailyBest' : 'over.best', { n: fmt(daily ? dailyToday().best : profile.best) }), newBest ? 32 : 24, newBest ? C.redS : C.dim, { font: newBest ? FONT : BODY, bold: !newBest }));
-    const rows: [string, number][] = [[t('over.lines'), g.runStats.lines], [t('over.bombs'), g.runStats.bombs], [t('over.out'), g.runStats.shatter], [t('over.combo'), g.runStats.maxCombo], [t('over.cards'), g.runStats.cards]];
+    const rows: [string, number][] = [[t('over.lines'), g.runStats.lines], [t('over.bombs'), g.runStats.bombs], [t('over.out'), g.runStats.shatter], [t('over.combo'), g.runStats.maxCombo], [t('over.chain'), g.runStats.maxChain], [t('over.cards'), g.runStats.cards]];
     const vals = rows.map(([label], i) => {
-      const y = T + 300 + i * 44;
+      const y = T + 292 + i * 40;
       b.add(text(this, -230, y, label, 24, C.dim, { origin: [0, 0.5], font: BODY, bold: true }));
       const v = text(this, 230, y, '0', 30, C.text, { origin: [1, 0.5] });
       b.add(v);
       return v;
     });
     // 코인 보상
-    const coinRow = this.add.container(0, T + 540);
+    const coinRow = this.add.container(0, T + 548);
     coinRow.add(this.add.circle(-80, 0, 20, C.yellow).setStrokeStyle(4, C.ink));
     coinRow.add(text(this, -80, 0, 'C', 20, inkOn(C.yellow)));
     const coinText = text(this, -46, 0, `+${coins}`, 40, C.text, { origin: [0, 0.5] });
@@ -938,5 +938,5 @@ function graphemes(s: string): string[] {
 }
 
 function MagnetGameStatsZero() {
-  return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, cards: 0, overloads: 0, turns: 0, coins: 0, counted: false };
+  return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, maxChain: 0, cards: 0, overloads: 0, turns: 0, coins: 0, counted: false };
 }

@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { Capacitor } from '@capacitor/core';
 import { profile } from './save';
+import { skinById } from './skins';
 import type { SoundName } from './logic';
 
 export const SAMPLE_KEYS = [
@@ -9,8 +10,14 @@ export const SAMPLE_KEYS = [
   'jingle_achieve', 'jingle_best', 'jingle_over', 'jingle_reward',
 ] as const;
 export type SampleKey = typeof SAMPLE_KEYS[number];
-export const BGM_KEYS = ['bgm_title', 'bgm_game'] as const;
-export type BgmKey = typeof BGM_KEYS[number];
+// 배경음악은 스킨마다 타이틀용·게임용 두 곡. 파일 이름은 bgm_<스킨>_<title|game>.mp3
+export type BgmKind = 'title' | 'game';
+export const bgmKey = (skinId: string, kind: BgmKind) => `bgm_${skinId}_${kind}`;
+const bgmUrl = (key: string) => `assets/audio/${key}.mp3`;
+// 스킨마다 음색이 다르다. 합성음은 파형·음 높이·음계를, 샘플은 재생 속도를 바꾼다
+const voice = () => skinById(profile.skin).voice;
+const MAJOR = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+const MINOR = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
 
 // Web Audio 합성 (음정·리듬이 바뀌는 소리)
 const synth = (() => {
@@ -38,6 +45,13 @@ const synth = (() => {
     return profile.settings.sfx > 0;
   };
   function tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
+    const v = voice();
+    f0 *= v.pitch; f1 *= v.pitch;
+    // 보석 스킨: 배음이 어긋난 맑은 종소리를 살짝 겹친다
+    if (v.bell && vol > 0.06) toneRaw('sine', f0 * 2.76, f1 * 2.76, dur * 1.6, vol * 0.3, delay);
+    toneRaw(type, f0, f1, dur, vol, delay);
+  }
+  function toneRaw(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay: number) {
     const t = ac!.currentTime + delay;
     const o = ac!.createOscillator(), g = ac!.createGain();
     o.type = type;
@@ -60,12 +74,12 @@ const synth = (() => {
     src.connect(f); f.connect(g); g.connect(master!);
     src.start(t); src.stop(t + dur + 0.02);
   }
-  const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+  const lead = () => voice().wave; // 음이 있는 소리에 쓰는 파형
   return {
     unlock: ensure,
-    pick() { if (ready()) tone('triangle', 520, 780, 0.07, 0.12); },
+    pick() { if (ready()) tone(lead(), 520, 780, 0.07, 0.12); },
     drop() { if (ready()) tone('sine', 330, 160, 0.1, 0.16); },
-    back() { if (ready()) tone('triangle', 420, 260, 0.08, 0.1); },
+    back() { if (ready()) tone(lead(), 420, 260, 0.08, 0.1); },
     tick() {
       if (!ready()) return;
       const now = performance.now();
@@ -76,13 +90,14 @@ const synth = (() => {
     snap() { if (ready()) { tone('square', 1500, 2600, 0.05, 0.1); noise(0.04, 0.12, 6000, 0.02); } },
     boom() { if (ready()) { noise(0.6, 0.5, 2600); tone('sine', 130, 38, 0.55, 0.55); tone('sawtooth', 70, 30, 0.4, 0.18); } },
     push() { if (ready()) noise(0.14, 0.18, 1100); },
-    shatter() { if (ready()) tone('triangle', 1500, 260, 0.18, 0.1); },
+    shatter() { if (ready()) tone(lead(), 1500, 260, 0.18, 0.1); },
     chime(lines: number, comboN: number) {
       if (!ready()) return;
-      const k = Math.min(PENTA.length - 3, Math.max(0, comboN - 1));
-      for (let i = 0; i < Math.min(3, lines + 1); i++) tone('triangle', PENTA[k + i], PENTA[k + i], 0.32, 0.14, i * 0.07);
+      const sc = voice().minor ? MINOR : MAJOR;
+      const k = Math.min(sc.length - 3, Math.max(0, comboN - 1));
+      for (let i = 0; i < Math.min(3, lines + 1); i++) tone(lead(), sc[k + i], sc[k + i], 0.32, 0.14, i * 0.07);
     },
-    pluck(i: number) { if (ready()) { const f = 392 * Math.pow(2, Math.min(i, 24) / 12); tone('triangle', f, f * 1.01, 0.09, 0.09); tone('square', f * 2, f * 2, 0.03, 0.025); } },
+    pluck(i: number) { if (ready()) { const f = 392 * Math.pow(2, Math.min(i, 24) / 12); tone(lead(), f, f * 1.01, 0.09, 0.09); tone('square', f * 2, f * 2, 0.03, 0.025); } },
     count(i: number) { if (ready()) tone('square', 880 + i * 70, 880 + i * 70, 0.02, 0.03); },
     slam(m: number) { if (ready()) { tone('sawtooth', 110 + Math.min(m, 8) * 25, 55, 0.18, 0.18); noise(0.08, 0.2, 3000); } },
     land() { if (ready()) { tone('sine', 180, 70, 0.12, 0.25); noise(0.05, 0.12, 900); } },
@@ -102,7 +117,24 @@ function fadeOutAndDestroy(snd: Phaser.Sound.WebAudioSound, ms = 400) {
 // 공개 API
 let game: Phaser.Game | null = null;
 let bgm: Phaser.Sound.BaseSound | null = null;
-let bgmKey: BgmKey | null = null;
+let bgmNow: string | null = null;
+const fetching = new Set<string>();
+
+// 아직 안 받은 곡은 내려받아 디코드한다. 씬 로더를 쓰지 않아서 씬이 바뀌어도 끊기지 않는다
+function fetchBgm(key: string) {
+  const sm = game!.sound as Phaser.Sound.WebAudioSoundManager;
+  if (fetching.has(key) || typeof sm.decodeAudio !== 'function') return;
+  fetching.add(key);
+  const done = (k: string) => {
+    if (k !== key) return;
+    sm.off(Phaser.Sound.Events.DECODED, done);
+    fetching.delete(key);
+    if (bgmNow === key) { bgmNow = null; audio.musicKey(key); }
+  };
+  sm.on(Phaser.Sound.Events.DECODED, done);
+  fetch(bgmUrl(key)).then((r) => r.arrayBuffer()).then((buf) => sm.decodeAudio(key, buf))
+    .catch(() => { sm.off(Phaser.Sound.Events.DECODED, done); fetching.delete(key); });
+}
 
 export const audio = {
   init(g: Phaser.Game) {
@@ -114,7 +146,7 @@ export const audio = {
   sample(key: SampleKey, vol = 1, rate = 1) {
     if (!game || profile.settings.sfx <= 0 || game.sound.locked) return;
     if (!game.cache.audio.exists(key)) return;
-    game.sound.play(key, { volume: vol * profile.settings.sfx, rate });
+    game.sound.play(key, { volume: vol * profile.settings.sfx, rate: rate * voice().rate });
   },
   // 게임 로직이 요청하는 소리
   play(name: SoundName, a = 0, b = 0) {
@@ -138,14 +170,18 @@ export const audio = {
   count: (i: number) => synth.count(i),
   slam: (m: number) => synth.slam(m),
   ui(kind: 'click' | 'back' | 'toggle' | 'error' | 'buy' = 'click') { this.sample(`ui_${kind}` as SampleKey, 0.8); },
-  music(key: BgmKey | null) {
-    if (!game || bgmKey === key) return;
+  // 지금 스킨의 타이틀/게임 곡을 튼다. 스킨을 바꾼 뒤 다시 부르면 그 스킨 곡으로 넘어간다
+  music(kind: BgmKind | null) { this.musicKey(kind && bgmKey(profile.skin, kind)); },
+  musicKind(): BgmKind | null { return bgmNow ? (bgmNow.endsWith('_game') ? 'game' : 'title') : null; },
+  musicKey(key: string | null) {
+    if (!game || bgmNow === key) return;
     const prev = bgm;
-    bgmKey = key;
+    bgmNow = key;
     bgm = null;
     // 페이드는 씬과 상관없이 돌린다. 씬 트윈에 걸면 씬이 닫힐 때 같이 취소돼 이전 곡이 계속 남는다
     if (prev) fadeOutAndDestroy(prev as Phaser.Sound.WebAudioSound);
-    if (!key || !game.cache.audio.exists(key)) return;
+    if (!key) return;
+    if (!game.cache.audio.exists(key)) { fetchBgm(key); return; }
     bgm = game.sound.add(key, { loop: true, volume: 0.45 * profile.settings.bgm });
     bgm.play();
   },

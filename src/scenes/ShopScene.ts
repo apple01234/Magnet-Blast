@@ -91,6 +91,7 @@ export class ShopScene extends Phaser.Scene {
     save();
     // 테마가 바뀌었으니 화면을 새 색으로 다시 그린다
     applyTheme(skin.id);
+    audio.music(audio.musicKind()); // 지금 듣던 곡 자리(타이틀/게임)에 새 스킨 곡을 튼다
     this.scene.restart({ notices });
   }
 

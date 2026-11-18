@@ -181,6 +181,16 @@ async function desktop(browser) {
   assert.ok(s.runStats.shatter >= 1);
   console.log('  ✓ 척력 → 도미노 밀어내기 → 판 밖 파괴');
 
+  // 4-1) 자석 연쇄: 한 턴에 자력 득점이 이어지면 두 번째부터 ×1.5, ×2 …
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, '.22.....', EMPTY, EMPTY, EMPTY, EMPTY, '....22..', EMPTY]);
+  await hook(page, 'resolve');
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.runStats.maxChain, 2, `연쇄 ${s.runStats.maxChain}`);
+  assert.strictEqual(s.score, 340 + 340 * 1.5, `연쇄 점수 ${s.score}`);
+  console.log(`  ✓ 자석 연쇄 배율 (score ${s.score})`);
+
   // 5) 대각선 척력
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, EMPTY, '..3.....', '...7....', EMPTY, EMPTY, EMPTY, EMPTY]);
@@ -400,8 +410,18 @@ async function desktop(browser) {
     await page.waitForTimeout(700);
   }
   const playing = await hook(page, 'bgm');
-  assert.deepStrictEqual(playing, ['bgm_title'], `재생 중인 배경음악 ${playing}`);
+  assert.deepStrictEqual(playing, ['bgm_classic_title'], `재생 중인 배경음악 ${playing}`);
   console.log('  ✓ 화면 전환 후 배경음악 1곡만 재생');
+  // 스킨을 바꾸면 그 스킨 곡으로 바뀐다 (처음 듣는 곡은 그때 내려받음)
+  await hook(page, 'setSkin', 'neon');
+  await hook(page, 'go', 'Title');
+  await waitFn(page, "mb => mb.bgm().join() === 'bgm_neon_title'", 15000);
+  await hook(page, 'go', 'Game', { mode: 'normal' });
+  await waitFn(page, "mb => mb.bgm().join() === 'bgm_neon_game'", 15000);
+  await hook(page, 'setSkin', 'classic');
+  await hook(page, 'go', 'Title');
+  await waitFn(page, "mb => mb.bgm().join() === 'bgm_classic_title'", 15000);
+  console.log('  ✓ 스킨마다 배경음악이 바뀜');
 
   // 15) 언어: 기본은 영어, 처음 켜면 선택창, 고른 언어로 바뀌고 새로고침해도 유지
   assert.strictEqual(await hook(page, 'lang'), 'en', '기본 영어');

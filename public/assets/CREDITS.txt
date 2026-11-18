@@ -2,10 +2,20 @@
 ================================================
 
 [음악] CC0 1.0 (퍼블릭 도메인)
-- "Chill Out Theme"  — Komiku (Loyalty Freak Music)  → audio/bgm_title.mp3
-  https://opengameart.org/content/chill-out-theme
-- "Get Ready"        — Komiku (Loyalty Freak Music)  → audio/bgm_game.mp3
-  https://opengameart.org/content/get-ready
+스킨마다 타이틀·게임 곡이 따로 있다. 모두 Komiku (Loyalty Freak Music) 곡, OpenGameArt 에서 받음
+- classic: "Chill Out Theme" / "Get Ready"          → audio/bgm_classic_title, bgm_classic_game
+  https://opengameart.org/content/chill-out-theme , https://opengameart.org/content/get-ready
+- pastel:  "Friends, 2018" / "Remember the time we use to play"
+  https://opengameart.org/content/friends-2018 , https://opengameart.org/content/remember-the-time-we-use-to-play
+- neon:    "Welcome to the machine" / "Mystery Go Brrrr" (Komiku "Ambiant Truth" 에 드럼을 얹은 루프)
+  https://opengameart.org/content/welcome-to-the-machine , https://opengameart.org/content/mystery-go-brrrr
+- candy:   "Dreaming of you" / "Balance"
+  https://opengameart.org/content/dreaming-of-you , https://opengameart.org/content/balance-0
+- metal:   "Filthy" / "Fight, run, breath deeply"
+  https://opengameart.org/content/filthy , https://opengameart.org/content/fight-run-breath-deeply
+- gem:     "Frozen Jungle" / "The Wind"
+  https://opengameart.org/content/frozen-jungle , https://opengameart.org/content/the-wind
+  (모노 64kbps, -16 LUFS 로 맞춤. 2분 40초가 넘는 곡은 2분 30초에서 페이드아웃)
 
 [효과음] CC0 1.0
 - Interface Sounds — Kenney (www.kenney.nl)        → ui_click, ui_back, ui_toggle, ui_error, ui_buy, drop
