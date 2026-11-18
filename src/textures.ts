@@ -208,5 +208,15 @@ export function makeBaseTextures(scene: Phaser.Scene) {
     g.addColorStop(0.3, 'rgba(255,255,255,0)'); g.addColorStop(0.48, 'rgba(255,255,255,0.55)'); g.addColorStop(0.62, 'rgba(255,255,255,0)');
     ctx.fillStyle = g; rrect(ctx, 16, 16, 136, 212, 8); ctx.fill();
   });
+  // 언어 버튼용 지구본 아이콘 (흰색, 버튼에서 색을 입힌다)
+  canvasTex(scene, 'globe', 128, 128, (ctx) => {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.arc(64, 64, 52, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(64, 64, 22, 52, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(12, 64); ctx.lineTo(116, 64); ctx.stroke();
+    ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(22, 38); ctx.quadraticCurveTo(64, 46, 106, 38); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(22, 90); ctx.quadraticCurveTo(64, 82, 106, 90); ctx.stroke();
+  });
   ensureSkin(scene, 'classic');
 }

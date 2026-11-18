@@ -2,7 +2,7 @@
 // (앱에서도 WebView localStorage 가 유지됨)
 import { todayKey } from './rng';
 
-export interface Settings { bgm: number; sfx: number; vibrate: boolean; reduceMotion: boolean }
+export interface Settings { bgm: number; sfx: number; vibrate: boolean; reduceMotion: boolean; lang: string }
 export interface Totals { games: number; lines: number; bombs: number; shatter: number; cards: number; overloads: number }
 export interface Profile {
   v: 1;
@@ -16,6 +16,7 @@ export interface Profile {
   daily: { date: string; best: number; plays: number; rewarded: boolean };
   streak: { last: string; count: number };
   tutorialDone: boolean;
+  langChosen: boolean; // 처음 켰을 때 언어 선택창을 한 번 보여 줬는지
   removeAds: boolean;
   gamesSinceAd: number;
 }
@@ -26,12 +27,12 @@ const prefersReduced = typeof window !== 'undefined' && !!window.matchMedia && w
 function fresh(): Profile {
   return {
     v: 1, best: 0, coins: 0, skins: ['classic'], skin: 'classic',
-    settings: { bgm: 0.6, sfx: 0.8, vibrate: true, reduceMotion: prefersReduced },
+    settings: { bgm: 0.6, sfx: 0.8, vibrate: true, reduceMotion: prefersReduced, lang: 'en' },
     achievements: {},
     totals: { games: 0, lines: 0, bombs: 0, shatter: 0, cards: 0, overloads: 0 },
     daily: { date: '', best: 0, plays: 0, rewarded: false },
     streak: { last: '', count: 0 },
-    tutorialDone: false, removeAds: false, gamesSinceAd: 0,
+    tutorialDone: false, langChosen: false, removeAds: false, gamesSinceAd: 0,
   };
 }
 

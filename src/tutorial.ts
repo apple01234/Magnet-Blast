@@ -5,10 +5,11 @@ import { profile, save } from './save';
 import { audio } from './audio';
 import { text, button, inkBox, C, BODY, DW } from './ui';
 import type { PieceCell } from './logic';
+import { t, lang, type Key } from './i18n';
 
 interface Step {
-  title: string;
-  body: string;
+  title: Key; // 번역 키
+  body: Key;
   board?: string[];
   tray?: (string | null)[];
   specs?: Partial<PieceCell>[][];
@@ -19,17 +20,17 @@ interface Step {
 
 const E = '........';
 const STEPS: Step[] = [
-  { title: '줄을 채우면 사라져요', body: '아래 블록을 반짝이는 칸으로 끌어 놓아 보세요.',
+  { title: 'tut.1t', body: 'tut.1b',
     board: [E, E, E, E, E, E, E, '#######.'], tray: ['dot0', null, null], target: [7, 7], done: (s) => s.g.evlog.includes('clear') },
-  { title: 'N + S = 펑', body: '빨간 N 옆에 파란 S를 붙이면 둘레 3x3이 터져요.',
+  { title: 'tut.2t', body: 'tut.2b',
     board: [E, E, E, '..#.#...', '...n....', '..##....', E, E], tray: ['dot0', null, null], specs: [[{ fixed: 'S' }]], target: [4, 4], done: (s) => s.g.runStats.bombs >= 1 },
-  { title: '같은 극은 밀어내요', body: 'N 옆에 N을 두면 서로 한 칸씩 밀려요.\n판 밖으로 떨어진 블록은 보너스 점수.',
+  { title: 'tut.3t', body: 'tut.3b',
     board: [E, E, E, '.......n', E, E, E, E], tray: ['dot0', null, null], specs: [[{ fixed: 'N' }]], target: [6, 3], done: (s) => s.g.runStats.shatter >= 1 },
-  { title: '바늘 자석은 돌아요', body: '바늘이 그려진 칸은 놓는 순간 빙글 돌아요.\n어디를 가리킬지는 운! 아무 데나 놓아 보세요.',
+  { title: 'tut.4t', body: 'tut.4b',
     board: [E, E, E, E, E, E, E, E], tray: ['i20', null, null], specs: [[{ d: 2 }, { d: 6 }]], done: (s) => s.g.runStats.turns >= 4 },
-  { title: '카드', body: '줄을 지우다 보면 카드가 생겨요.\n망치를 눌러 보고, 부술 블록을 찍으세요.',
+  { title: 'tut.5t', body: 'tut.5b',
     board: [E, E, '...#....', '..###...', '...#....', E, E, E], tray: [null, null, null], card: true, done: (s) => s.g.runStats.cards >= 1 },
-  { title: '끝!', body: '놓을 데도 없고 카드도 없으면 게임 오버예요.\n자석끼리 연달아 터뜨리면 점수가 확 뛰어요.' },
+  { title: 'tut.6t', body: 'tut.6b' },
 ];
 
 export class Tutorial {
@@ -45,10 +46,12 @@ export class Tutorial {
     const g = inkBox(s.add.graphics(), -330, -100, 660, 196, C.card, { r: 12 });
     c.add(s.add.zone(0, 0, 660, 200).setInteractive());
     c.add(g);
-    this.title = text(s, -300, -62, '', 32, C.redS, { origin: [0, 0.5] });
-    this.body = text(s, -300, 10, '', 21, C.text, { origin: [0, 0.5], font: BODY, bold: true, wrap: 600, align: 'left', lineSpacing: 6 });
-    const skip = button(s, 250, -64, 130, 46, '건너뛰기', () => this.finish(), { color: C.paper2, size: 18, sound: 'back' }).setName('tutSkip');
-    this.next = button(s, 230, 62, 170, 54, '다음', () => this.advance(), { color: C.red, size: 24 }).setName('tutNext');
+    // 오른쪽에서 왼쪽으로 쓰는 언어는 오른쪽 정렬
+    const rtl = !!lang().rtl, ox = rtl ? 300 : -300;
+    this.title = text(s, rtl ? 300 : -300, -62, '', 32, C.redS, { origin: [rtl ? 1 : 0, 0.5], maxW: 400 });
+    this.body = text(s, ox, 10, '', 21, C.text, { origin: [rtl ? 1 : 0, 0.5], font: BODY, bold: true, wrap: 600, align: rtl ? 'right' : 'left', lineSpacing: 6 });
+    const skip = button(s, rtl ? -250 : 250, -64, 130, 46, t('tut.skip'), () => this.finish(), { color: C.paper2, size: 18, sound: 'back' }).setName('tutSkip');
+    this.next = button(s, rtl ? -230 : 230, 62, 170, 54, t('tut.next'), () => this.advance(), { color: C.red, size: 24 }).setName('tutNext');
     c.add([this.title, this.body, skip, this.next]);
     s.root.add(c);
     this.panel = c;
@@ -61,11 +64,11 @@ export class Tutorial {
     this.i++;
     if (this.i >= STEPS.length) { this.finish(); return; }
     const st = this.step, s = this.s;
-    this.title.setText(st.title);
-    this.body.setText(st.body);
+    this.title.setText(t(st.title));
+    this.body.setText(t(st.body));
     const last = this.i === STEPS.length - 1;
     this.waitingNext = !st.done;
-    this.next.setVisible(this.waitingNext).setLabel(last ? '시작' : '다음');
+    this.next.setVisible(this.waitingNext).setLabel(last ? t('tut.go') : t('tut.next'));
     if (st.board) s.setBoardRows(st.board);
     if (st.tray) s.setTrayKeys(st.tray, st.specs);
     if (st.card) { s.g.hand = []; s.g.addCard('hammer'); }

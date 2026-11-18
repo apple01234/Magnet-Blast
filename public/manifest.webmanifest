@@ -1,6 +1,6 @@
 {
-  "name": "마그넷 블라스트",
-  "short_name": "마그넷 블라스트",
+  "name": "Magnet Blast",
+  "short_name": "Magnet Blast",
   "start_url": "./",
   "display": "fullscreen",
   "orientation": "portrait",

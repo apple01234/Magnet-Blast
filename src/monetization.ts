@@ -3,6 +3,7 @@
 import { Capacitor } from '@capacitor/core';
 import { ADMOB, IAP_PRODUCTS, ECONOMY } from './config';
 import { profile, save, addCoins } from './save';
+import { t } from './i18n';
 
 const native = Capacitor.isNativePlatform();
 const platform = Capacitor.getPlatform(); // 'android' | 'ios' | 'web'
@@ -31,7 +32,7 @@ function fakeAd(label: string): Promise<boolean> {
     const el = document.createElement('div');
     el.id = 'fake-ad';
     el.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#000d;color:#fff;font:700 20px system-ui;text-align:center';
-    el.textContent = `테스트 광고 (${label})`;
+    el.textContent = t('ad.test', { label });
     document.body.appendChild(el);
     setTimeout(() => { el.remove(); resolve(true); }, 2000);
   });
@@ -40,7 +41,7 @@ function fakeAd(label: string): Promise<boolean> {
 export const ads = {
   init: initAds,
   rewardedAvailable: () => native || fakeAds,
-  async showRewarded(label = '보상'): Promise<boolean> {
+  async showRewarded(label = ''): Promise<boolean> {
     if (!native) return fakeAds ? fakeAd(label) : false;
     if (!(await initAds())) return false;
     try {

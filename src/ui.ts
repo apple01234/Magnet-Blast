@@ -3,12 +3,15 @@ import Phaser from 'phaser';
 import { audio } from './audio';
 import { profile } from './save';
 import { skinById } from './skins';
+import { lang, LANGS } from './i18n';
 
 export const DW = 720, DH = 1280; // 설계 해상도
 // 고해상도 화면에서만 1.5배로 그린다
 export const ZOOM = typeof window !== 'undefined' && (window.devicePixelRatio || 1) >= 1.5 ? 1.5 : 1;
-export const FONT = '"Black Han Sans", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
-export const BODY = 'system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+// 글꼴 표시자. 실제 글꼴은 text() 가 현재 언어에 맞춰 고른다 (언어별 문자·굵기가 다름)
+export const FONT = 'display';
+export const BODY = 'body';
+const BODY_STACK = 'system-ui, -apple-system, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans", sans-serif';
 
 // 색 토큰. 지금 쓰는 스킨의 테마로 채워진다 (applyTheme). 씬은 create 때 이 값을 읽는다
 export const C = {
@@ -29,7 +32,7 @@ export function applyTheme(skinId: string) {
   }
 }
 export const reduced = () => profile.settings.reduceMotion;
-export const fmt = (n: number) => Math.round(n).toLocaleString();
+export const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 export const easeOut = (p: number) => 1 - Math.pow(1 - p, 3);
 export function hex(n: number) { return '#' + n.toString(16).padStart(6, '0'); }
 
@@ -55,11 +58,27 @@ export function setupView(scene: Phaser.Scene, onResize: (ox: number, oy: number
   apply();
 }
 
-export interface TextOpts { font?: string; stroke?: string; strokeW?: number; origin?: [number, number]; wrap?: number; align?: string; bold?: boolean; shadow?: boolean | number; lineSpacing?: number }
+// font: FONT(제목용) | BODY(본문) | 'lang:<code>' (그 언어의 제목 글꼴, 언어 선택창용)
+// maxW: 이보다 넓으면 글자 크기를 줄여 맞춘다 (번역 문구 길이가 언어마다 달라서)
+export interface TextOpts { font?: string; stroke?: string; strokeW?: number; origin?: [number, number]; wrap?: number; align?: string; bold?: boolean; shadow?: boolean | number; lineSpacing?: number; maxW?: number }
+function fontFor(o: TextOpts) {
+  const f = o.font ?? FONT;
+  const L = f.startsWith('lang:') ? (LANGS.find((l) => l.code === f.slice(5)) ?? lang()) : lang();
+  if (f === BODY) return { family: BODY_STACK, style: o.bold ? 'bold' : '' };
+  return { family: L.display, style: L.weight };
+}
+export function fitText(t: Phaser.GameObjects.Text, maxW: number, size: number) {
+  let s = size;
+  t.setFontSize(s);
+  while (t.width > maxW && s > 10) { s = Math.floor(s * 0.92); t.setFontSize(s); }
+  return t;
+}
 export function text(scene: Phaser.Scene, x: number, y: number, str: string, size: number, color = C.text, o: TextOpts = {}) {
+  const F = fontFor(o);
   const t = scene.add.text(x, y, str, {
-    fontFamily: o.font ?? FONT, fontSize: `${size}px`, color, align: o.align ?? 'center',
-    fontStyle: o.bold ? '800' : undefined,
+    fontFamily: F.family, fontSize: `${size}px`, color, align: o.align ?? 'center',
+    // rtl 옵션은 쓰지 않는다: Phaser 4 에서 켜면 글자가 캔버스 밖에 그려진다. 아랍 문자 방향·연결은 브라우저가 처리
+    fontStyle: F.style || undefined,
     stroke: o.stroke, strokeThickness: o.strokeW ?? (o.stroke ? Math.max(3, size * 0.12) : 0),
     wordWrap: o.wrap ? { width: o.wrap, useAdvancedWrap: true } : undefined,
     lineSpacing: o.lineSpacing ?? 0,
@@ -69,6 +88,7 @@ export function text(scene: Phaser.Scene, x: number, y: number, str: string, siz
   // 번지지 않은 잉크 그림자
   if (o.shadow) { const d = typeof o.shadow === 'number' ? o.shadow : Math.max(2, Math.round(size * 0.06)); t.setShadow(d, d, hex(C.ink), 0, true, true); }
   t.setOrigin(...(o.origin ?? [0.5, 0.5]));
+  if (o.maxW) { fitText(t, o.maxW, size); t.setData('fit', [o.maxW, size]); }
   return t;
 }
 
@@ -115,7 +135,8 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
   }
   c.label = null;
   if (!o.iconOnly) {
-    c.label = text(scene, lx, 0, label, o.size ?? Math.round(h * 0.42), fg, { font: o.font });
+    const size = o.size ?? Math.round(h * 0.42);
+    c.label = text(scene, lx, 0, label, size, fg, { font: o.font, maxW: w - (o.icon ? h * 0.9 : 0) - 20 });
     inner.add(c.label);
   }
   c.setSize(w + SH, h + SH);
@@ -131,7 +152,10 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
     onClick();
   });
   c.setEnabled = (on: boolean) => { enabled = on; c.setAlpha(on ? 1 : 0.45); return c; };
-  c.setLabel = (s: string) => { c.label?.setText(s); return c; };
+  c.setLabel = (s: string) => {
+    if (c.label) { c.label.setText(s); const f = c.label.getData('fit'); if (f) fitText(c.label, f[0], f[1]); }
+    return c;
+  };
   return c;
 }
 
@@ -160,8 +184,8 @@ export function toast(scene: Phaser.Scene, title: string, sub = '', icon = 'k-tr
   c.add(inkBox(scene.add.graphics(), -240, -42, 480, 84, C.yellow, { shadow: 6 }));
   const fg = inkOn(C.yellow);
   c.add(scene.add.image(-196, 0, icon).setDisplaySize(46, 46).setTint(parseInt(fg.slice(1), 16)));
-  c.add(text(scene, -160, sub ? -15 : 0, title, 26, fg, { origin: [0, 0.5] }));
-  if (sub) c.add(text(scene, -160, 17, sub, 18, fg, { font: BODY, bold: true, origin: [0, 0.5] }));
+  c.add(text(scene, -160, sub ? -15 : 0, title, 26, fg, { origin: [0, 0.5], maxW: 380 }));
+  if (sub) c.add(text(scene, -160, 17, sub, 18, fg, { font: BODY, bold: true, origin: [0, 0.5], maxW: 380 }));
   scene.tweens.add({ targets: c, y: 74, duration: 360, ease: 'Back.Out', hold: 2000, yoyo: true, onComplete: () => c.destroy() });
   return c;
 }

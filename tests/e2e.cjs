@@ -38,7 +38,10 @@ const plain = (row) => row.replace(/B/g, '#'); // 색과 무관한 비교용
 async function openGame(page, { tutorialDone = true } = {}) {
   await page.goto(URL);
   await waitFn(page, "mb => mb.scenes().includes('Title')", 20000);
-  if (tutorialDone) await hook(page, 'setProfile', { tutorialDone: true });
+  // 처음 켜면 언어 선택창이 뜬다. 테스트는 기본(영어) 그대로 닫고 시작
+  await hook(page, 'setProfile', { langChosen: true, ...(tutorialDone ? { tutorialDone: true } : {}) });
+  await hook(page, 'go', 'Title');
+  await page.waitForTimeout(300);
 }
 
 async function desktop(browser) {
@@ -107,7 +110,7 @@ async function desktop(browser) {
   assert.ok(s.score >= 101, `라인 점수 ${s.score}`);
   assert.strictEqual(s.combo, 1);
   assert.strictEqual(s.runStats.lines, 1);
-  await waitState(page, 's => s.tally === "1줄"');
+  await waitState(page, 's => s.tally === "LINES x1"');
   await waitState(page, 's => s.shownScore === s.score');
   assert.ok((await hook(page, 'profile')).achievements.first_line, '업적: 첫 줄');
   console.log(`  ✓ 라인 클리어 + 점수 집계·롤링 카운터 + 업적 (score ${s.score})`);
@@ -399,6 +402,37 @@ async function desktop(browser) {
   const playing = await hook(page, 'bgm');
   assert.deepStrictEqual(playing, ['bgm_title'], `재생 중인 배경음악 ${playing}`);
   console.log('  ✓ 화면 전환 후 배경음악 1곡만 재생');
+
+  // 15) 언어: 기본은 영어, 처음 켜면 선택창, 고른 언어로 바뀌고 새로고침해도 유지
+  assert.strictEqual(await hook(page, 'lang'), 'en', '기본 영어');
+  await hook(page, 'setProfile', { langChosen: false });
+  await hook(page, 'go', 'Title');
+  await clickButton(page, 'lang-ja');
+  await waitFn(page, "mb => mb.lang() === 'ja' && mb.scenes().includes('Title')");
+  assert.strictEqual((await hook(page, 'profile')).settings.lang, 'ja');
+  await page.reload();
+  await waitFn(page, "mb => mb.scenes().includes('Title')", 20000);
+  assert.strictEqual(await hook(page, 'lang'), 'ja', '언어 저장');
+  // 13개 언어를 차례로 고르며 게임 화면을 띄워 런타임 오류가 없는지
+  const codes = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'id', 'ur', 'ru', 'ja', 'ko'];
+  for (const code of codes) {
+    await hook(page, 'go', 'Title');
+    await clickButton(page, 'langOpen');
+    await clickButton(page, `lang-${code}`);
+    await waitFn(page, `mb => mb.lang() === '${code}'`);
+    await hook(page, 'start', 'normal');
+    await waitState(page, 's => s.tray.length === 3');
+    await hook(page, 'giveCard', 'joker');
+    await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '...22...', EMPTY, EMPTY, EMPTY, '#######.']);
+    await hook(page, 'resolve');
+    await idle(page);
+  }
+  assert.strictEqual(await hook(page, 'lang'), 'ko');
+  await hook(page, 'go', 'Title');
+  await clickButton(page, 'langOpen');
+  await clickButton(page, 'lang-en');
+  await waitFn(page, "mb => mb.lang() === 'en'");
+  console.log(`  ✓ 기본 영어, 언어 선택·저장, ${codes.length}개 언어 화면 오류 없음`);
 
   await ctx.close();
   return errors;

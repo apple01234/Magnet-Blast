@@ -14,8 +14,8 @@ export const ADMOB = {
 
 // 스토어(Google Play Console / App Store Connect)에 같은 ID로 인앱 상품을 등록해야 한다
 export const IAP_PRODUCTS = {
-  removeAds: { id: 'remove_ads', type: 'non-consumable', label: '광고 제거', fallbackPrice: '₩3,900' },
-  coins1000: { id: 'coins_1000', type: 'consumable', label: '코인 1,000개', fallbackPrice: '₩1,200', coins: 1000 },
+  removeAds: { id: 'remove_ads', type: 'non-consumable', fallbackPrice: '$2.99' },
+  coins1000: { id: 'coins_1000', type: 'consumable', fallbackPrice: '$0.99', coins: 1000 },
 } as const;
 
 export const ECONOMY = {

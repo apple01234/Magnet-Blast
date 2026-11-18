@@ -4,6 +4,7 @@ import { SAMPLE_KEYS, BGM_KEYS } from '../audio';
 import { makeBaseTextures, ensureSkin } from '../textures';
 import { profile } from '../save';
 import { ZOOM, DW, C, applyTheme } from '../ui';
+import { setLang } from '../i18n';
 
 const FX = ['spark_04', 'star_06', 'circle_05', 'light_02', 'flare_01', 'smoke_04', 'magic_02', 'trace_01'];
 const K_ICONS = ['gear', 'pause', 'home', 'musicOn', 'musicOff', 'audioOn', 'audioOff', 'star', 'locked', 'checkmark', 'trophy', 'shoppingCart', 'question', 'video', 'return', 'information', 'cross', 'medal1', 'right', 'left'];
@@ -14,6 +15,7 @@ export class BootScene extends Phaser.Scene {
 
   preload() {
     applyTheme(profile.skin);
+    setLang(profile.settings.lang);
     this.cameras.main.setZoom(ZOOM).setOrigin(0, 0);
     const vw = this.scale.width / ZOOM, vh = this.scale.height / ZOOM;
     const bar = this.add.graphics();

@@ -5,9 +5,10 @@ import { audio } from '../audio';
 import { ads, iap } from '../monetization';
 import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
 import { Backdrop } from '../backdrop';
-import { openSettings } from '../settings';
+import { openSettings, openLanguage } from '../settings';
 import { ACHIEVEMENTS } from '../achievements';
 import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView } from '../ui';
+import { t, lang } from '../i18n';
 
 // 말굽자석 로고: 잉크 외곽선, 어긋난 그림자, 빨강(N)/파랑(S) 끝
 function drawMagnet(scene: Phaser.Scene, s: number) {
@@ -71,28 +72,32 @@ export class TitleScene extends Phaser.Scene {
         this.tweens.add({ targets: [back, front], scale: 1, alpha: 1, duration: 260, delay: y > 450 ? 160 : 40, ease: 'Back.Out' });
       }
     };
-    title('마그넷', 410, C.text, 104);
-    title('블라스트', 520, C.redS, 104);
+    title(t('title.line1'), 410, C.text, 104);
+    title(t('title.line2'), 520, C.redS, 104);
 
     root.add(coinPill(this, 110, 56, profile.coins));
-    root.add(text(this, 684, 38, '최고', 18, C.dim, { origin: [1, 0.5] }));
+    root.add(text(this, 684, 38, t('common.best'), 18, C.dim, { origin: [1, 0.5] }));
     root.add(text(this, 684, 70, fmt(profile.best), 32, C.text, { origin: [1, 0.5] }));
 
-    const play = button(this, DW / 2, 690, 420, 100, profile.tutorialDone ? '시작' : '시작하기', () => this.startGame(profile.tutorialDone ? 'normal' : 'tutorial'), { color: C.red, size: 46 });
+    const play = button(this, DW / 2, 690, 420, 100, profile.tutorialDone ? t('title.start') : t('title.startFirst'), () => this.startGame(profile.tutorialDone ? 'normal' : 'tutorial'), { color: C.red, size: 46 });
     play.setName('play');
     root.add(play);
     const d = dailyToday();
-    const daily = button(this, DW / 2, 820, 420, 84, '오늘의 판', () => this.startGame('daily'), { color: C.blue, icon: 'gi-calendar', size: 32 });
+    const daily = button(this, DW / 2, 820, 420, 84, t('title.daily'), () => this.startGame('daily'), { color: C.blue, icon: 'gi-calendar', size: 32 });
     daily.setName('daily');
     root.add(daily);
-    root.add(text(this, DW / 2, 890, d.plays ? `오늘 최고 ${fmt(d.best)}점` : '매일 바뀌는 한 판, 블록 40개', 20, C.dim, { font: BODY, bold: true }));
-    const shop = button(this, DW / 2 - 108, 990, 200, 80, '상점', () => this.scene.start('Shop'), { color: C.yellow, icon: 'k-shoppingCart', size: 28 });
+    root.add(text(this, DW / 2, 890, d.plays ? t('title.dailyBest', { n: fmt(d.best) }) : t('title.dailySub'), 20, C.dim, { font: BODY, bold: true, maxW: 640 }));
+    const shop = button(this, DW / 2 - 135, 990, 250, 80, t('title.shop'), () => this.scene.start('Shop'), { color: C.yellow, icon: 'k-shoppingCart', size: 28 });
     shop.setName('shop');
     const done = Object.keys(profile.achievements).length;
-    const ach = button(this, DW / 2 + 108, 990, 200, 80, `업적 ${done}/${ACHIEVEMENTS.length}`, () => this.scene.start('Achievements'), { color: C.card, icon: 'k-trophy', size: 24 });
+    const ach = button(this, DW / 2 + 135, 990, 250, 80, t('title.achievements', { a: done, b: ACHIEVEMENTS.length }), () => this.scene.start('Achievements'), { color: C.card, icon: 'k-trophy', size: 24 });
     ach.setName('achievements');
     root.add([shop, ach]);
-    root.add(button(this, 650, 1200, 76, 70, '', () => openSettings(this, { onTutorial: () => this.startGame('tutorial') }), { color: C.card, icon: 'k-gear', iconOnly: true }));
+    const redraw = () => this.scene.restart();
+    root.add(button(this, 650, 1200, 76, 70, '', () => openSettings(this, { onTutorial: () => this.startGame('tutorial'), onLanguage: redraw }), { color: C.card, icon: 'k-gear', iconOnly: true }));
+    root.add(button(this, 525, 1200, 150, 70, lang().code.toUpperCase(), () => openLanguage(this, redraw), { color: C.card, icon: 'globe', size: 22 }).setName('langOpen'));
+    // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
+    if (!profile.langChosen) openLanguage(this, redraw);
     root.add(text(this, 40, 1204, 'v1.0', 16, C.dim, { origin: [0, 0.5], font: BODY }));
 
     audio.music('bgm_title');

@@ -55,6 +55,7 @@ function exposeTestHooks(game: Phaser.Game) {
     bgm: () => game.sound.getAllPlaying().map((s) => s.key).filter((k) => k.startsWith('bgm_')),
     setProfile: (p: Partial<typeof profile>) => { Object.assign(profile, p); save(); },
     // 스킨(테마) 바로 바꾸기. 다음에 여는 씬부터 적용
+    lang: () => document.documentElement.lang,
     theme: () => ({ id: C.themeId, paper: C.paper, plate: C.plate }),
     setSkin: (id: string) => { profile.skin = id; if (!profile.skins.includes(id)) profile.skins.push(id); save(); applyTheme(id); },
     state: () => {
