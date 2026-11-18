@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Magnet Blast</string>
+    <string name="title_activity_main">Magnet Blast</string>
+    <string name="package_name">com.magnetblast.game</string>
+    <string name="custom_url_scheme">com.magnetblast.game</string>
+</resources>

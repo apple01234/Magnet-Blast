@@ -1,0 +1,124 @@
+// 광고와 인앱 결제. 앱에서만 실제 SDK를 쓰고, 웹에서는 버튼을 숨긴다.
+// 웹에서 시험할 때는 주소에 ?fakeads=1 (2초짜리 가짜 광고)
+import { Capacitor } from '@capacitor/core';
+import { ADMOB, IAP_PRODUCTS, ECONOMY } from './config';
+import { profile, save, addCoins } from './save';
+import { t } from './i18n';
+
+const native = Capacitor.isNativePlatform();
+const platform = Capacitor.getPlatform(); // 'android' | 'ios' | 'web'
+const fakeAds = typeof location !== 'undefined' && new URLSearchParams(location.search).has('fakeads');
+
+let adsReady: Promise<boolean> | null = null;
+function initAds() {
+  if (!adsReady) {
+    adsReady = (async () => {
+      if (!native) return false;
+      try {
+        const { AdMob } = await import('@capacitor-community/admob');
+        await AdMob.initialize({ initializeForTesting: ADMOB.testing });
+        return true;
+      } catch { return false; }
+    })();
+  }
+  return adsReady;
+}
+
+const unitIds = () => (platform === 'ios' ? ADMOB.ios : ADMOB.android);
+
+// 웹 개발용 가짜 광고: 화면을 덮고 2초 뒤 보상
+function fakeAd(label: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const el = document.createElement('div');
+    el.id = 'fake-ad';
+    el.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#000d;color:#fff;font:700 20px system-ui;text-align:center';
+    el.textContent = t('ad.test', { label });
+    document.body.appendChild(el);
+    setTimeout(() => { el.remove(); resolve(true); }, 2000);
+  });
+}
+
+export const ads = {
+  init: initAds,
+  rewardedAvailable: () => native || fakeAds,
+  async showRewarded(label = ''): Promise<boolean> {
+    if (!native) return fakeAds ? fakeAd(label) : false;
+    if (!(await initAds())) return false;
+    try {
+      const { AdMob, RewardAdPluginEvents } = await import('@capacitor-community/admob');
+      let rewarded = false;
+      const h1 = await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => { rewarded = true; });
+      try {
+        await AdMob.prepareRewardVideoAd({ adId: unitIds().rewarded, isTesting: ADMOB.testing });
+        await AdMob.showRewardVideoAd();
+        rewarded = true; // showRewardVideoAd 는 보상 지급 시 resolve 된다
+      } finally { h1.remove(); }
+      return rewarded;
+    } catch { return false; }
+  },
+  // 판이 끝날 때 호출: 광고 제거를 사지 않았다면 N판마다 전면 광고
+  async afterGame() {
+    if (!native || profile.removeAds) return;
+    profile.gamesSinceAd++;
+    save();
+    if (profile.gamesSinceAd < ECONOMY.interstitialEvery) return;
+    if (!(await initAds())) return;
+    try {
+      const { AdMob } = await import('@capacitor-community/admob');
+      await AdMob.prepareInterstitial({ adId: unitIds().interstitial, isTesting: ADMOB.testing });
+      await AdMob.showInterstitial();
+      profile.gamesSinceAd = 0;
+      save();
+    } catch { /* 광고 로드 실패는 조용히 넘긴다 */ }
+  },
+};
+
+// 인앱 결제 (cordova-plugin-purchase v13)
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type ProductKey = keyof typeof IAP_PRODUCTS;
+const cdv = () => (window as any).CdvPurchase;
+let iapReady = false;
+const listeners = new Set<() => void>();
+
+function grant(productId: string) {
+  if (productId === IAP_PRODUCTS.removeAds.id) profile.removeAds = true;
+  if (productId === IAP_PRODUCTS.coins1000.id) addCoins(IAP_PRODUCTS.coins1000.coins);
+  save();
+  listeners.forEach((fn) => fn());
+}
+
+export const iap = {
+  available: () => native && !!cdv(),
+  onChange(fn: () => void) { listeners.add(fn); return () => listeners.delete(fn); },
+  async init() {
+    if (iapReady || !iap.available()) return;
+    const { store, ProductType, Platform } = cdv();
+    const plat = platform === 'ios' ? Platform.APPLE_APPSTORE : Platform.GOOGLE_PLAY;
+    store.register([
+      { id: IAP_PRODUCTS.removeAds.id, type: ProductType.NON_CONSUMABLE, platform: plat },
+      { id: IAP_PRODUCTS.coins1000.id, type: ProductType.CONSUMABLE, platform: plat },
+    ]);
+    store.when()
+      .approved((tx: any) => { for (const p of tx.products) grant(p.id); tx.finish(); })
+      .productUpdated((p: any) => { if (p.id === IAP_PRODUCTS.removeAds.id && p.owned && !profile.removeAds) grant(p.id); });
+    await store.initialize([plat]);
+    iapReady = true;
+  },
+  price(key: ProductKey): string {
+    const p = iapReady ? cdv().store.get(IAP_PRODUCTS[key].id) : null;
+    return p?.pricing?.price || IAP_PRODUCTS[key].fallbackPrice;
+  },
+  async buy(key: ProductKey): Promise<boolean> {
+    if (!iap.available()) return false;
+    await iap.init();
+    const offer = cdv().store.get(IAP_PRODUCTS[key].id)?.getOffer();
+    if (!offer) return false;
+    const err = await offer.order();
+    return !err;
+  },
+  async restore() {
+    if (!iap.available()) return;
+    await iap.init();
+    await cdv().store.restorePurchases();
+  },
+};

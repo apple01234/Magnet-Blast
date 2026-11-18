@@ -1,0 +1,35 @@
+마그넷 블라스트에 쓴 외부 에셋
+================================================
+
+[음악] CC0 1.0 (퍼블릭 도메인)
+- "Chill Out Theme"  — Komiku (Loyalty Freak Music)  → audio/bgm_title.mp3
+  https://opengameart.org/content/chill-out-theme
+- "Get Ready"        — Komiku (Loyalty Freak Music)  → audio/bgm_game.mp3
+  https://opengameart.org/content/get-ready
+
+[효과음] CC0 1.0
+- Interface Sounds — Kenney (www.kenney.nl)        → ui_click, ui_back, ui_toggle, ui_error, ui_buy, drop
+  https://opengameart.org/content/interface-sounds
+- 63 Digital Sound Effects — Kenney                → snap, card_use, card_get, coin
+  https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc
+- 85 Short Music Jingles — Kenney                  → jingle_achieve, jingle_best, jingle_over, jingle_reward
+  https://opengameart.org/content/85-short-music-jingles
+- 75 CC0 breaking / falling / hit SFX — rubberduck  → crush, shatter
+  https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+  (모두 mp3 모노 64kbps로 변환)
+
+[그래픽] CC0 1.0
+- Particle Pack — Kenney  → fx/*.png (128px로 축소, 휘도를 알파로 변환)
+  https://opengameart.org/content/particle-pack-80-sprites
+- Game Icons — Kenney     → icons/k-*.png
+  https://opengameart.org/content/game-icons
+
+[아이콘] CC BY 3.0 — 출처 표기 필요
+- game-icons.net (https://game-icons.net) → icons/gi-*.svg (검은 배경 사각형만 제거)
+  Lorc: unlit-bomb, flat-hammer, falling-boulder, cycle, magnet,
+        lightning-dissipation, trophy, cross-mark
+  Delapouite: paint-bucket, card-joker, clockwise-rotation, two-coins, calendar
+  라이선스: https://creativecommons.org/licenses/by/3.0/
+
+[글꼴] SIL Open Font License 1.1
+- Black Han Sans — Zess Type (@fontsource/black-han-sans 로 번들)

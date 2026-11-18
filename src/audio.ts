@@ -1,0 +1,163 @@
+// 소리와 진동. 음정이 바뀌는 소리는 Web Audio 로 직접 만들고 나머지는 샘플
+import Phaser from 'phaser';
+import { Capacitor } from '@capacitor/core';
+import { profile } from './save';
+import type { SoundName } from './logic';
+
+export const SAMPLE_KEYS = [
+  'ui_click', 'ui_back', 'ui_toggle', 'ui_error', 'ui_buy', 'drop', 'crush', 'shatter', 'snap', 'card_use', 'card_get', 'coin',
+  'jingle_achieve', 'jingle_best', 'jingle_over', 'jingle_reward',
+] as const;
+export type SampleKey = typeof SAMPLE_KEYS[number];
+export const BGM_KEYS = ['bgm_title', 'bgm_game'] as const;
+export type BgmKey = typeof BGM_KEYS[number];
+
+// Web Audio 합성 (음정·리듬이 바뀌는 소리)
+const synth = (() => {
+  let ac: AudioContext | null = null, master: GainNode | null = null, noiseBuf: AudioBuffer | null = null, lastTick = 0;
+  function ensure() {
+    if (!ac) {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return null;
+      ac = new AC();
+      const comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -16; comp.ratio.value = 5;
+      master = ac.createGain();
+      master.connect(comp);
+      comp.connect(ac.destination);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  }
+  const ready = () => {
+    if (!ac || ac.state !== 'running' || !master) return false;
+    master.gain.value = 0.55 * profile.settings.sfx;
+    return profile.settings.sfx > 0;
+  };
+  function tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
+    const t = ac!.currentTime + delay;
+    const o = ac!.createOscillator(), g = ac!.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(master!);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(dur: number, vol: number, cutoff: number, delay = 0) {
+    const t = ac!.currentTime + delay;
+    const src = ac!.createBufferSource(), f = ac!.createBiquadFilter(), g = ac!.createGain();
+    src.buffer = noiseBuf;
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(cutoff, t);
+    f.frequency.exponentialRampToValueAtTime(120, t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f); f.connect(g); g.connect(master!);
+    src.start(t); src.stop(t + dur + 0.02);
+  }
+  const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+  return {
+    unlock: ensure,
+    pick() { if (ready()) tone('triangle', 520, 780, 0.07, 0.12); },
+    drop() { if (ready()) tone('sine', 330, 160, 0.1, 0.16); },
+    back() { if (ready()) tone('triangle', 420, 260, 0.08, 0.1); },
+    tick() {
+      if (!ready()) return;
+      const now = performance.now();
+      if (now - lastTick < 34) return;
+      lastTick = now;
+      tone('square', 2100, 1900, 0.022, 0.05);
+    },
+    snap() { if (ready()) { tone('square', 1500, 2600, 0.05, 0.1); noise(0.04, 0.12, 6000, 0.02); } },
+    boom() { if (ready()) { noise(0.6, 0.5, 2600); tone('sine', 130, 38, 0.55, 0.55); tone('sawtooth', 70, 30, 0.4, 0.18); } },
+    push() { if (ready()) noise(0.14, 0.18, 1100); },
+    shatter() { if (ready()) tone('triangle', 1500, 260, 0.18, 0.1); },
+    chime(lines: number, comboN: number) {
+      if (!ready()) return;
+      const k = Math.min(PENTA.length - 3, Math.max(0, comboN - 1));
+      for (let i = 0; i < Math.min(3, lines + 1); i++) tone('triangle', PENTA[k + i], PENTA[k + i], 0.32, 0.14, i * 0.07);
+    },
+    pluck(i: number) { if (ready()) { const f = 392 * Math.pow(2, Math.min(i, 24) / 12); tone('triangle', f, f * 1.01, 0.09, 0.09); tone('square', f * 2, f * 2, 0.03, 0.025); } },
+    count(i: number) { if (ready()) tone('square', 880 + i * 70, 880 + i * 70, 0.02, 0.03); },
+    slam(m: number) { if (ready()) { tone('sawtooth', 110 + Math.min(m, 8) * 25, 55, 0.18, 0.18); noise(0.08, 0.2, 3000); } },
+    land() { if (ready()) { tone('sine', 180, 70, 0.12, 0.25); noise(0.05, 0.12, 900); } },
+    over() { if (ready()) { tone('sawtooth', 330, 110, 0.9, 0.12); } },
+  };
+})();
+
+function fadeOutAndDestroy(snd: Phaser.Sound.WebAudioSound, ms = 400) {
+  const from = snd.volume, t0 = performance.now();
+  const timer = setInterval(() => {
+    const k = (performance.now() - t0) / ms;
+    if (k >= 1) { clearInterval(timer); snd.stop(); snd.destroy(); return; }
+    snd.setVolume(from * (1 - k));
+  }, 30);
+}
+
+// 공개 API
+let game: Phaser.Game | null = null;
+let bgm: Phaser.Sound.BaseSound | null = null;
+let bgmKey: BgmKey | null = null;
+
+export const audio = {
+  init(g: Phaser.Game) {
+    game = g;
+    const unlock = () => synth.unlock();
+    window.addEventListener('pointerdown', unlock, true);
+    window.addEventListener('keydown', unlock, true);
+  },
+  sample(key: SampleKey, vol = 1, rate = 1) {
+    if (!game || profile.settings.sfx <= 0 || game.sound.locked) return;
+    if (!game.cache.audio.exists(key)) return;
+    game.sound.play(key, { volume: vol * profile.settings.sfx, rate });
+  },
+  // 게임 로직이 요청하는 소리
+  play(name: SoundName, a = 0, b = 0) {
+    switch (name) {
+      case 'pick': return synth.pick();
+      case 'drop': synth.drop(); return this.sample('drop', 0.7);
+      case 'back': return synth.back();
+      case 'tick': return synth.tick();
+      case 'snap': synth.snap(); return this.sample('snap', 0.55);
+      case 'boom': synth.boom(); return this.sample('crush', 0.9, 0.9 + Math.random() * 0.2);
+      case 'push': return synth.push();
+      case 'shatter': synth.shatter(); return this.sample('shatter', 0.8, 0.95 + Math.random() * 0.15);
+      case 'chime': return synth.chime(a, b);
+      case 'card': return this.sample('card_get', 0.6);
+      case 'pluck': return synth.pluck(a);
+      case 'land': return synth.land();
+      case 'whoosh': return this.sample('card_use', 0.6);
+      case 'over': synth.over(); return this.sample('jingle_over', 0.8);
+    }
+  },
+  count: (i: number) => synth.count(i),
+  slam: (m: number) => synth.slam(m),
+  ui(kind: 'click' | 'back' | 'toggle' | 'error' | 'buy' = 'click') { this.sample(`ui_${kind}` as SampleKey, 0.8); },
+  music(key: BgmKey | null) {
+    if (!game || bgmKey === key) return;
+    const prev = bgm;
+    bgmKey = key;
+    bgm = null;
+    // 페이드는 씬과 상관없이 돌린다. 씬 트윈에 걸면 씬이 닫힐 때 같이 취소돼 이전 곡이 계속 남는다
+    if (prev) fadeOutAndDestroy(prev as Phaser.Sound.WebAudioSound);
+    if (!key || !game.cache.audio.exists(key)) return;
+    bgm = game.sound.add(key, { loop: true, volume: 0.45 * profile.settings.bgm });
+    bgm.play();
+  },
+  updateVolumes() {
+    if (bgm) (bgm as Phaser.Sound.WebAudioSound).setVolume(0.45 * profile.settings.bgm);
+  },
+  buzz(heavy = false) {
+    if (!profile.settings.vibrate) return;
+    if (Capacitor.isNativePlatform()) {
+      import('@capacitor/haptics').then(({ Haptics, ImpactStyle }) => Haptics.impact({ style: heavy ? ImpactStyle.Heavy : ImpactStyle.Medium })).catch(() => {});
+      return;
+    }
+    try { if (navigator.vibrate) navigator.vibrate(heavy ? [100, 50, 100] : 40); } catch { /* 진동 미지원 */ }
+  },
+};

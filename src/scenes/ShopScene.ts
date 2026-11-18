@@ -1,0 +1,116 @@
+// 상점: 스킨(블록 모양 + 화면 테마)을 코인으로 산다. 앱에서는 인앱 결제도
+import Phaser from 'phaser';
+import { profile, save, addCoins } from '../save';
+import { audio } from '../audio';
+import { iap } from '../monetization';
+import { SKINS, type Skin } from '../skins';
+import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
+import { checkAchievements, ctxFrom, achName } from '../achievements';
+import { MagnetGame } from '../logic';
+import { Backdrop } from '../backdrop';
+import { DW, C, BODY, text, button, coinPill, inkBox, toast, setupView, applyTheme } from '../ui';
+import { t, type Key } from '../i18n';
+
+export class ShopScene extends Phaser.Scene {
+  private backdrop!: Backdrop;
+  private root!: Phaser.GameObjects.Container;
+  private pill!: ReturnType<typeof coinPill>;
+  private grid!: Phaser.GameObjects.Container;
+
+  constructor() { super('Shop'); }
+
+  create(data: { notices?: [string, string][] } = {}) {
+    this.backdrop = new Backdrop(this);
+    this.root = this.add.container(0, 0);
+    setupView(this, (ox, oy, vw, vh) => { this.root.setPosition(ox, oy); this.backdrop.resize(vw, vh); });
+    const r = this.root;
+    r.add(button(this, 56, 56, 76, 68, '', () => this.scene.start('Title'), { color: C.card, icon: 'k-return', iconOnly: true, sound: 'back' }).setName('back'));
+    r.add(text(this, DW / 2, 56, t('shop.title'), 52, C.text, { maxW: 360 }));
+    this.pill = coinPill(this, 600, 56, profile.coins);
+    r.add(this.pill);
+    r.add(text(this, DW / 2, 128, t('shop.sub'), 19, C.dim, { font: BODY, bold: true, maxW: 640 }));
+    this.grid = this.add.container(0, 0);
+    r.add(this.grid);
+    this.drawGrid();
+    if (iap.available()) this.drawIap();
+    // 스킨을 바꾸면 테마를 다시 그리려고 씬을 다시 여는데, 그 뒤에 알림을 띄운다
+    (data.notices ?? []).forEach(([a, b], i) => this.time.delayedCall(i * 2500, () => toast(this, a, b, 'k-star')));
+  }
+
+  private drawGrid() {
+    this.grid.removeAll(true);
+    SKINS.forEach((skin, i) => {
+      const x = DW / 2 + (i % 2 ? 165 : -165), y = 290 + Math.floor(i / 2) * 250;
+      this.grid.add(this.skinCard(skin, x, y));
+    });
+  }
+
+  private skinCard(skin: Skin, x: number, y: number) {
+    ensureSkin(this, skin.id);
+    const owned = profile.skins.includes(skin.id), equipped = profile.skin === skin.id;
+    const c = this.add.container(x, y);
+    const th = skin.theme;
+    // 카드 바탕 = 그 스킨의 배경색, 블록 뒤 = 그 스킨의 보드 색
+    const g = inkBox(this.add.graphics(), -146, -116, 292, 224, th.paper, { r: 12, line: equipped ? 7 : 4 });
+    g.fillStyle(th.plate).fillRoundedRect(-118, -106, 236, 104, 10);
+    c.add(g);
+    const s = 50, k = s / CELL_IN_TEX;
+    const cells: [number, number, number, boolean, boolean][] = [[-1.5, 0, 0, false, false], [-0.5, 0, 3, false, true], [0.5, 0, 4, false, false], [1.5, 0, 5, false, false], [-0.5, -1, 6, false, false], [0.5, -1, 0, true, false]];
+    for (const [cx, cy, col, gold, mag] of cells) {
+      const img = this.add.image(cx * s, -36 + cy * s, blockKey(skin.id, col, gold)).setScale(k);
+      c.add(img);
+      if (mag) c.add(this.add.image(cx * s, -36 + cy * s, 'needle').setScale(k).setRotation(0.8));
+    }
+    c.add(text(this, 0, 24, t(`skin.${skin.id}` as Key), 26, th.text, { maxW: 260 }));
+    const label = equipped ? t('shop.inUse') : owned ? t('shop.use') : skin.price.toLocaleString('en-US');
+    const btn = button(this, 0, 74, 220, 50, label, () => this.onSkin(skin), {
+      color: equipped ? C.card : owned ? C.green : C.red, size: 22,
+      icon: !owned ? 'gi-two-coins' : undefined, sound: null,
+    });
+    btn.setName(`skin-${skin.id}`);
+    if (equipped) btn.setEnabled(false);
+    c.add(btn);
+    return c;
+  }
+
+  private onSkin(skin: Skin) {
+    const notices: [string, string][] = [];
+    if (profile.skins.includes(skin.id)) {
+      profile.skin = skin.id;
+      audio.ui('toggle');
+    } else {
+      if (profile.coins < skin.price) { audio.ui('error'); toast(this, t('toast.noCoins'), t('toast.noCoinsSub', { n: (skin.price - profile.coins).toLocaleString('en-US') }), 'gi-two-coins'); return; }
+      addCoins(-skin.price);
+      profile.skins.push(skin.id);
+      profile.skin = skin.id;
+      audio.ui('buy');
+      audio.sample('coin', 0.7);
+      notices.push([t('toast.skin', { name: t(`skin.${skin.id}` as Key) }), t('toast.skinSub')]);
+      for (const a of checkAchievements(ctxFrom(MagnetGame.emptyStats(), 0))) notices.push([achName(a), t('toast.achievement', { n: a.reward })]);
+    }
+    save();
+    // 테마가 바뀌었으니 화면을 새 색으로 다시 그린다
+    applyTheme(skin.id);
+    this.scene.restart({ notices });
+  }
+
+  private drawIap() {
+    const y = 1080;
+    this.root.add(text(this, DW / 2, y - 60, t('shop.buy'), 26, C.dim));
+    const noAds = button(this, DW / 2 - 165, y, 300, 80, profile.removeAds ? t('shop.adsRemoved') : t('shop.removeAds', { price: iap.price('removeAds') }), async () => {
+      if (profile.removeAds) return;
+      if (await iap.buy('removeAds')) noAds.setLabel(t('shop.processing'));
+    }, { color: C.strong, size: 22 });
+    if (profile.removeAds) noAds.setEnabled(false);
+    const coins = button(this, DW / 2 + 165, y, 300, 80, t('shop.coins', { price: iap.price('coins1000') }), () => { iap.buy('coins1000'); }, { color: C.yellow, size: 22, icon: 'gi-two-coins' });
+    this.root.add([noAds, coins]);
+    const off = iap.onChange(() => {
+      this.pill.set(profile.coins);
+      if (profile.removeAds) noAds.setLabel(t('shop.adsRemoved')).setEnabled(false);
+      audio.sample('jingle_reward', 0.8);
+    });
+    this.events.once('shutdown', off);
+  }
+
+  update(_t: number, dt: number) { this.backdrop.update(dt); }
+}

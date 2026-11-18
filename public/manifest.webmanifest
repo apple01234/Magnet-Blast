@@ -1,0 +1,13 @@
+{
+  "name": "Magnet Blast",
+  "short_name": "Magnet Blast",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#f2ead8",
+  "theme_color": "#f2ead8",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

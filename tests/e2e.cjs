@@ -1,19 +1,19 @@
-// 마그넷 블라스트 E2E 검증 (Playwright 라이브러리 직접 사용, 서버 없이 file:// 로 실행)
-// 실행: npm run test:e2e
+// 마그넷 블라스트 E2E 검증 (Playwright 라이브러리 직접 사용, dist/ 를 작은 정적 서버로 띄워 실행)
+// 실행: npm run build && npm run test:e2e
 const assert = require('assert');
 const path = require('path');
 const { chromium } = require('playwright');
+const { serve } = require('./serve.cjs');
 
-const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
-
+let URL = '';
 function watchErrors(page, errors) {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 }
 
 const state = (page) => page.evaluate(() => window.__mb.state());
-const waitState = (page, fnSrc, timeout = 10000) =>
-  page.waitForFunction(`(() => { const s = window.__mb && window.__mb.state(); return !!s && (${fnSrc})(s); })()`, null, { timeout });
+const waitFn = (page, src, timeout = 10000) => page.waitForFunction(`(() => { try { return !!(${src})(window.__mb); } catch { return false; } })()`, null, { timeout, polling: 30 });
+const waitState = (page, fnSrc, timeout = 10000) => waitFn(page, `mb => mb.ready() && (${fnSrc})(mb.state())`, timeout);
 const idle = (page) => waitState(page, 's => !s.busy && s.anims === 0');
 const hook = (page, fn, ...args) => page.evaluate(([f, a]) => window.__mb[f](...a), [fn, args]);
 
@@ -23,50 +23,83 @@ async function mouseDrag(page, from, to) {
   await page.mouse.move(to.x, to.y, { steps: 10 });
   await page.mouse.up();
 }
-
-async function tapCell(page, x, y) {
-  const c = await hook(page, 'cell', x, y);
-  await page.mouse.click(c.x, c.y);
-}
+const tapCell = async (page, x, y) => { const c = await hook(page, 'cell', x, y); await page.mouse.click(c.x, c.y); };
+const clickButton = async (page, name) => {
+  await waitFn(page, `mb => mb.button('${name}')`);
+  await page.waitForTimeout(450); // 모달이 튀어나오는 애니메이션이 끝나기를 기다린다
+  const p = await hook(page, 'button', name);
+  await page.mouse.click(p.x, p.y);
+};
+const clickCard = async (page, i) => { const p = await hook(page, 'card', i); await page.mouse.click(p.x, p.y); };
 
 const EMPTY = '........';
+const plain = (row) => row.replace(/B/g, '#'); // 색과 무관한 비교용
+
+async function openGame(page, { tutorialDone = true } = {}) {
+  await page.goto(URL);
+  await waitFn(page, "mb => mb.scenes().includes('Title')", 20000);
+  // 처음 켜면 언어 선택창이 뜬다. 테스트는 기본(영어) 그대로 닫고 시작
+  await hook(page, 'setProfile', { langChosen: true, ...(tutorialDone ? { tutorialDone: true } : {}) });
+  await hook(page, 'go', 'Title');
+  await page.waitForTimeout(300);
+}
 
 async function desktop(browser) {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   watchErrors(page, errors);
-  await page.goto(URL);
-  await waitState(page, 's => s.tray.length === 3');
+  await openGame(page);
+  await clickButton(page, 'play');
+  await waitState(page, 's => s.mode === "normal" && s.tray.length === 3');
 
-  // 0) 시작 상태 + 자석 확률 스케일링 (30% → 최대 90%)
+  // 0) 시작 상태 + 자석 확률 스케일링 (30% → 최대 60%)
   let s = await state(page);
   assert.deepStrictEqual(s.board, Array(8).fill(EMPTY));
   assert.ok(s.tray.every(Boolean) && s.hand.length === 0 && s.score === 0);
   assert.ok(Math.abs(s.magnetChance - 0.3) < 1e-9);
   await hook(page, 'setScore', 2000);
-  assert.ok(Math.abs((await state(page)).magnetChance - 0.3 * Math.sqrt(3)) < 1e-9);
+  assert.ok(Math.abs((await state(page)).magnetChance - 0.3 * Math.SQRT2) < 1e-9);
   await hook(page, 'setScore', 99999);
-  assert.strictEqual((await state(page)).magnetChance, 0.9);
-  console.log('  ✓ 시작 상태, 자석 확률 30% → 90% 스케일링');
+  assert.strictEqual((await state(page)).magnetChance, 0.6);
+  console.log('  ✓ 타이틀 → 플레이, 시작 상태, 자석 확률 30% → 60%');
 
-  // 1) 드래그 앤 드롭 배치
+  // 0-1) 특수 칸은 고정 극이 회전 자석보다 많고, 한 블록 안의 고정 극은 같은 극이며 서로 붙지 않는다
+  const mix = await page.evaluate(() => {
+    const g = window.__mbScene.g;
+    let fixed = 0, rot = 0, bad = 0;
+    for (const score of [0, 4000]) {
+      g.score = score;
+      for (let i = 0; i < 3000; i++) {
+        const cells = g.makePiece().cells, f = cells.filter((c) => c.fixed);
+        fixed += f.length; rot += cells.filter((c) => c.d != null).length;
+        if (new Set(f.map((c) => c.fixed)).size > 1) bad++;
+        for (const a of f) for (const b of f) if (a !== b && Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1) bad++;
+      }
+    }
+    g.score = 0;
+    return { fixed, rot, bad };
+  });
+  assert.ok(mix.fixed > mix.rot * 1.3, `고정 극 ${mix.fixed} vs 회전 자석 ${mix.rot}`);
+  assert.strictEqual(mix.bad, 0, '블록 안 고정 극 규칙');
+  console.log(`  ✓ 고정 극 비율 > 회전 자석 (${mix.fixed} : ${mix.rot})`);
+
+  // 1) 드래그 앤 드롭 배치 + 겹침 거부
   await hook(page, 'restart');
   await hook(page, 'setTray', ['o20', 'i30', 'dot0']);
   await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 2, 3));
   await idle(page);
   s = await state(page);
-  assert.strictEqual(s.board[3], '..##....');
-  assert.strictEqual(s.board[4], '..##....');
+  assert.strictEqual(plain(s.board[3]), '..##....');
+  assert.strictEqual(plain(s.board[4]), '..##....');
   assert.strictEqual(s.tray[0], null);
   assert.strictEqual(s.score, 4);
-  // 놓을 수 없는 자리(겹침)는 거부
   await mouseDrag(page, await hook(page, 'slot', 1), await hook(page, 'dropPoint', 1, 1, 3));
   await idle(page);
   assert.strictEqual((await state(page)).tray[1], 'i30', '겹치는 자리에는 놓이지 않음');
   console.log('  ✓ 드래그 앤 드롭 배치·겹침 거부');
 
-  // 2) 라인 클리어
+  // 2) 라인 클리어 + 점수 집계 연출 + 업적
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, '#######.']);
   await hook(page, 'setTray', ['dot0', 'dot0', 'dot0']);
@@ -76,9 +109,55 @@ async function desktop(browser) {
   assert.strictEqual(s.board[7], EMPTY);
   assert.ok(s.score >= 101, `라인 점수 ${s.score}`);
   assert.strictEqual(s.combo, 1);
-  console.log(`  ✓ 라인 클리어 (score ${s.score})`);
+  assert.strictEqual(s.runStats.lines, 1);
+  await waitState(page, 's => s.tally === "LINES x1"');
+  await waitState(page, 's => s.shownScore === s.score');
+  assert.ok((await hook(page, 'profile')).achievements.first_line, '업적: 첫 줄');
+  console.log(`  ✓ 라인 클리어 + 점수 집계·롤링 카운터 + 업적 (score ${s.score})`);
 
-  // 3) 인력: (3,3) N→동쪽, (4,3) N→동쪽(서쪽을 보는 쪽이 S) → N-S 마주봄 → 3x3 슈퍼 폭탄
+  // 2-1) 자석 블록으로 줄을 완성하면 자석이 돌기 전에 줄부터 지운다
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, '..2.....', '######..']);
+  await hook(page, 'setTray', ['i20', 'dot0', 'dot0'], [[{ d: 0 }, { d: 4 }]]);
+  await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 6, 7));
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.log[0], 'clear', `처리 순서 ${s.log}`);
+  assert.strictEqual(s.board[7], EMPTY);
+  console.log(`  ✓ 줄 클리어가 자석 회전보다 먼저 (${s.log.join(' → ')})`);
+
+  // 2-2) 자석이 도는 동안에도 다음 블록을 놓을 수 있다 (들고 기다리다 회전 중에 놓기)
+  await hook(page, 'restart');
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ d: 0 }]]);
+  // 다음 블록을 먼저 들고 목표 칸 위에서 기다리다가, 앞 블록이 놓이면 조건이 맞는 순간 손을 뗀다
+  const holdAndDrop = async (slot, gx, gy, cond, placeFirst) => {
+    const from = await hook(page, 'slot', slot), to = await hook(page, 'dropPoint', slot, gx, gy);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 3 });
+    await page.evaluate(placeFirst);
+    await waitState(page, cond);
+    await page.mouse.up();
+  };
+  await holdAndDrop(1, 5, 5, 's => s.busy && s.canPlace', () => { window.__mbScene.g.placePiece(0, 0, 0); });
+  await idle(page);
+  s = await state(page);
+  assert.ok(/[0-7]/.test(s.board[0][0]), '첫 블록(자석)');
+  assert.strictEqual(plain(s.board[5])[5], '#', '회전 중에 놓은 블록');
+  assert.strictEqual(s.tray[1], null);
+  assert.strictEqual(s.runStats.turns, 2);
+  // 블록이 실제로 움직이는 중(줄 지우기)에는 놓이지 않는다
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, '#######.']);
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0']);
+  await holdAndDrop(1, 0, 0, 's => s.busy && !s.canPlace && s.log.includes("clear")', () => { window.__mbScene.g.placePiece(0, 7, 7); });
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.tray[1], 'dot0', '줄 지우는 중에는 놓이지 않음');
+  assert.strictEqual(s.board[0], EMPTY);
+  console.log('  ✓ 자석 회전 중 블록 배치 (줄 지우기·폭발 중에는 거부)');
+
+  // 3) 인력 → 3x3 슈퍼 폭탄
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '...22...', '.....#..', EMPTY, EMPTY, '.......#']);
   await hook(page, 'resolve');
@@ -88,20 +167,21 @@ async function desktop(browser) {
   assert.strictEqual(s.board[4], EMPTY, '3x3 범위 블록 파괴');
   assert.strictEqual(s.board[7], '.......#', '범위 밖 블록은 남음');
   assert.ok(s.score >= 300 + 3 * 20, `폭탄 점수 ${s.score}`);
+  assert.strictEqual(s.runStats.bombs, 1);
   console.log(`  ✓ 인력 → 3x3 슈퍼 폭탄 (score ${s.score})`);
 
-  // 4) 척력 + 도미노 밀어내기 + 보드 밖 파괴:
-  //    (4,3) N→동, (5,3) N→서 → N-N 마주봄 → 서로 반대로 한 칸씩. 동쪽 줄은 끝 블록이 판 밖으로
+  // 4) 척력 + 도미노 + 판 밖 파괴
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '....26##', EMPTY, EMPTY, EMPTY, EMPTY]);
   await hook(page, 'resolve');
   await idle(page);
   s = await state(page);
   assert.strictEqual(s.board[3], '...2..6#');
-  assert.ok(s.score >= 150, `판 밖 파괴 점수 ${s.score}`);
+  assert.ok(s.score >= 150);
+  assert.ok(s.runStats.shatter >= 1);
   console.log('  ✓ 척력 → 도미노 밀어내기 → 판 밖 파괴');
 
-  // 5) 대각선 상호작용: (2,2) N→남동, (3,3) N→북서 → N-N 대각 척력
+  // 5) 대각선 척력
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, EMPTY, '..3.....', '...7....', EMPTY, EMPTY, EMPTY, EMPTY]);
   await hook(page, 'resolve');
@@ -111,42 +191,58 @@ async function desktop(browser) {
   assert.strictEqual(s.board[4][4], '7');
   console.log('  ✓ 대각선(8방향) 척력');
 
-  // 6) 보드 정리 폭탄: 가로 1줄 + 세로 1줄 직접 선택
+  // 5-1) N/S 고정 극 블록
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, '.ns.....', EMPTY, EMPTY, '..nn....', EMPTY, '...n2...', EMPTY]);
+  await hook(page, 'resolve');
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.board[1], EMPTY, '고정 N-S 이웃은 폭발');
+  assert.strictEqual(s.board[4], '.n..n...', '고정 N-N 이웃은 서로 밀림');
+  assert.strictEqual(s.board[6], EMPTY, '고정 N ↔ 자석 S끝 마주봄 → 폭발');
+  console.log('  ✓ N/S 고정 극 블록');
+
+  // 6) 보드 정리 폭탄: 가로 1줄 + 세로 1줄
   await hook(page, 'restart');
   await hook(page, 'setBoard', ['......#.', '......#.', '####..#.', EMPTY, EMPTY, EMPTY, '......#.', '#.....#.']);
   await hook(page, 'giveCard', 'bomb');
-  await page.click('.card.bomb');
+  await page.waitForTimeout(550);
+  await clickCard(page, 0);
   await waitState(page, 's => s.select');
   await tapCell(page, 0, 2);
-  await page.click('#axisCol');
+  await clickButton(page, 'axisCol');
   await tapCell(page, 6, 5);
   await idle(page);
   s = await state(page);
   assert.ok(!s.select && s.hand.length === 0);
   assert.strictEqual(s.board[2], EMPTY);
-  assert.ok(s.board.every((r) => r[6] === '.'), '세로줄 6 비움');
+  assert.ok(s.board.every((r) => r[6] === '.'));
   assert.strictEqual(s.board[7], '#.......');
   console.log('  ✓ 보드 정리 폭탄 (줄 2개 직접 선택)');
 
-  // 7) 자력 전환 카드: 사용 후 손패에서 빠지고 자석은 유지
+  // 7) 자력 전환 카드
   await hook(page, 'restart');
-  await hook(page, 'setBoard', ['0.......', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, '.......4']);
+  await hook(page, 'setBoard', ['0.......', EMPTY, EMPTY, '...n....', EMPTY, EMPTY, EMPTY, '.......4']);
   await hook(page, 'giveCard', 'magnet');
-  await page.click('.card.magnet');
+  await page.waitForTimeout(550);
+  await clickCard(page, 0);
   await idle(page);
   s = await state(page);
   assert.strictEqual(s.hand.length, 0);
-  assert.ok(/[0-7]/.test(s.board[0][0]) && /[0-7]/.test(s.board[7][7]), '자석 유지');
+  assert.ok(/[0-7]/.test(s.board[0][0]) && /[0-7]/.test(s.board[7][7]));
+  assert.strictEqual(s.board[3][3], 's');
+  assert.ok(s.log.includes('spin'));
   console.log('  ✓ 자력 전환 카드');
 
-  // 8) 조커 카드: 시드를 바꿔 가며 4가지 버프가 모두 나오는지
+  // 8) 조커 카드 4종 버프
   const seen = new Set();
   for (let seed = 1; seed <= 40 && seen.size < 4; seed++) {
     await hook(page, 'restart');
     await hook(page, 'setBoard', [EMPTY, '.#......', EMPTY, '...#....', '....#...', EMPTY, '......#.', EMPTY]);
     await hook(page, 'giveCard', 'joker');
     await hook(page, 'seed', seed);
-    await page.click('.card.joker');
+    await page.waitForTimeout(520);
+    await clickCard(page, 0);
     await idle(page);
     s = await state(page);
     const blocks = s.board.join('').replace(/\./g, '').length;
@@ -158,31 +254,251 @@ async function desktop(browser) {
   assert.strictEqual(seen.size, 4, `조커 버프 ${[...seen]}`);
   console.log(`  ✓ 조커 카드 4종 버프 (${[...seen].join(', ')})`);
 
-  // 9) 게임 오버: 체커보드라 2x2가 들어갈 곳이 없고 카드도 없음
+  // 8-1) 나머지 카드 7종
+  const useCard = async (type) => { await hook(page, 'giveCard', type); await page.waitForTimeout(520); await clickCard(page, 0); };
   await hook(page, 'restart');
+  await hook(page, 'setBoard', ['...#....', '...#....', '...#....', '########', '...#....', '...#....', '...#..#.', '...#....']);
+  await useCard('cross');
+  await waitState(page, 's => s.select');
+  await tapCell(page, 3, 3);
+  await idle(page);
+  s = await state(page);
+  assert.ok(s.board[3] === EMPTY && s.board.every((r) => r[3] === '.') && s.board[6][6] === '#', '십자 폭탄');
+  await hook(page, 'setBoard', ['#.......', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, '.......#']);
+  await useCard('hammer');
+  await waitState(page, 's => s.select');
+  await tapCell(page, 4, 4);
+  assert.ok((await state(page)).select, '빈칸은 망치 대상이 아님');
+  await tapCell(page, 0, 0);
+  await idle(page);
+  s = await state(page);
+  assert.ok(s.board[0] === EMPTY && s.board[7] === '.......#', '망치');
+  await hook(page, 'setBoard', ['#B......', '.B......', '..#.....', EMPTY, '....B...', EMPTY, EMPTY, '.......#']);
+  await useCard('color');
+  await waitState(page, 's => s.select');
+  await tapCell(page, 1, 0);
+  await idle(page);
+  s = await state(page);
+  assert.ok(!s.board.join('').includes('B') && s.board.join('').split('#').length - 1 === 3, '컬러 폭탄');
+  await hook(page, 'setBoard', ['#.......', EMPTY, '..#.....', EMPTY, '#.......', EMPTY, EMPTY, '.......#']);
+  await useCard('gravity');
+  await idle(page);
+  s = await state(page);
+  assert.deepStrictEqual([s.board[6], s.board[7]], ['#.......', '#.#....#'], '중력');
+  await hook(page, 'setTray', ['i30', null, 'dot0']);
+  await useCard('rotate');
+  await idle(page);
+  s = await state(page);
+  assert.deepStrictEqual([s.tray[0], s.traySize[0], s.tray[1]], ['i31', [1, 3], null], '블록 회전');
+  await useCard('reroll');
+  await idle(page);
+  assert.ok((await state(page)).tray.every(Boolean), '블록 교체');
+  await hook(page, 'setBoard', ['3.......', EMPTY, '..n.....', EMPTY, EMPTY, '.....s..', EMPTY, '.......5']);
+  await useCard('demag');
+  await idle(page);
+  s = await state(page);
+  assert.ok(!/[0-7ns]/.test(s.board.join('')) && s.board.join('').replace(/\./g, '').length === 4, '자력 해제');
+  console.log('  ✓ 카드 7종 (십자 폭탄·망치·컬러 폭탄·중력·블록 회전·블록 교체·자력 해제)');
+
+  // 9) 일시정지 → 계속하기
+  await clickButton(page, 'pause');
+  await waitState(page, 's => s.paused');
+  await clickButton(page, 'resume');
+  await waitState(page, 's => !s.paused');
+  console.log('  ✓ 일시정지·계속하기');
+
+  // 10) 게임 오버 → 코인 지급 → 최고 점수 저장 → 코인으로 이어하기
+  const checker = Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => ((x + y) % 2 ? '.' : '#')).join(''));
+  await hook(page, 'restart');
+  await hook(page, 'setProfile', { coins: 0 });
+  await hook(page, 'setBoard', checker);
+  await hook(page, 'setScore', 5000);
+  await hook(page, 'setTray', ['dot0', 'o20', 'o20']);
+  await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 1, 0));
+  await waitState(page, 's => s.over');
+  const finalScore = (await state(page)).score;
+  let prof = await hook(page, 'profile');
+  assert.strictEqual(prof.best, finalScore, '최고 점수 저장');
+  assert.ok(prof.achievements.score1k && prof.achievements.score5k, '점수 업적');
+  // 점수의 4% + 이번에 달성한 점수 업적 보상(30 + 100)
+  assert.strictEqual(prof.coins, Math.floor(finalScore / 25) + 30 + 100, `코인 지급 ${prof.coins}`);
+  const coinsBefore = prof.coins;
+  await clickButton(page, 'revive');
+  await waitState(page, 's => !s.over && s.revived && !s.busy');
+  s = await state(page);
+  assert.ok(s.tray.every(Boolean), '이어하기 후 트레이 새로');
+  prof = await hook(page, 'profile');
+  assert.strictEqual(prof.coins, coinsBefore - 150, '이어하기 코인 차감');
+  console.log(`  ✓ 게임 오버 → 코인 ${coinsBefore} 지급·최고 점수 저장 → 150코인으로 이어하기`);
+
+  // 11) 새로고침 후에도 기록 유지 → 다시 게임 오버 → 다시 시작
+  await page.reload();
+  await waitFn(page, "mb => mb.scenes().includes('Title')", 20000);
+  prof = await hook(page, 'profile');
+  assert.strictEqual(prof.best, finalScore, 'localStorage 복원');
+  await hook(page, 'start', 'normal');
+  await waitState(page, 's => s.tray.length === 3');
+  await hook(page, 'setBoard', checker);
+  await hook(page, 'setTray', ['dot0', 'o20', 'o20']);
+  await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 1, 0));
+  await waitState(page, 's => s.over');
+  await clickButton(page, 'restart');
+  await waitState(page, 's => !s.over && s.score === 0');
+  assert.ok((await state(page)).board.every((r) => r === EMPTY));
+  console.log('  ✓ 새로고침 후 기록 복원, 다시 시작');
+
+  // 12) 데일리 챌린지: 날짜 시드라 같은 판, 블록 40개 제한, 첫 완료 보상
+  await hook(page, 'start', 'daily');
+  await waitState(page, 's => s.mode === "daily"');
+  const t1 = (await state(page)).tray;
+  await hook(page, 'restart');
+  const t2 = (await state(page)).tray;
+  assert.deepStrictEqual(t1, t2, '같은 날 같은 시작 블록');
+  assert.strictEqual((await state(page)).piecesLeft, 40);
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0']);
+  await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 0, 0));
+  await idle(page);
+  assert.strictEqual((await state(page)).piecesLeft, 39);
+  await hook(page, 'setProfile', { coins: 0 });
+  await page.evaluate(() => { const g = window.__mbScene.g; g.piecesLeft = 1; });
+  await mouseDrag(page, await hook(page, 'slot', 1), await hook(page, 'dropPoint', 1, 2, 0));
+  await waitState(page, 's => s.over');
+  prof = await hook(page, 'profile');
+  assert.ok(prof.daily.rewarded && prof.coins >= 60, `데일리 보상 ${prof.coins}`);
+  assert.ok(prof.achievements.daily1, '업적: 데일리');
+  console.log('  ✓ 데일리 챌린지 (같은 시드, 40블록 제한, 완료 보상)');
+
+  // 13) 상점: 코인 부족 → 실패, 충분 → 구매·장착
+  await hook(page, 'go', 'Shop');
+  await waitFn(page, "mb => mb.scenes().includes('Shop')");
+  await hook(page, 'setProfile', { coins: 100 });
+  await clickButton(page, 'skin-pastel');
+  prof = await hook(page, 'profile');
+  assert.ok(!prof.skins.includes('pastel') && prof.coins === 100, '코인 부족 시 구매 안 됨');
+  await hook(page, 'setProfile', { coins: 500 });
+  await clickButton(page, 'skin-pastel');
+  prof = await hook(page, 'profile');
+  assert.ok(prof.skins.includes('pastel') && prof.skin === 'pastel' && prof.coins === 300 + 50, '스킨 구매 (200코인 차감 + 업적 50)');
+  let th = await hook(page, 'theme');
+  assert.strictEqual(th.id, 'pastel', '스킨을 사면 화면 테마도 바뀜');
+  const pastelPaper = th.paper;
+  await clickButton(page, 'skin-classic');
+  assert.strictEqual((await hook(page, 'profile')).skin, 'classic', '스킨 교체');
+  th = await hook(page, 'theme');
+  assert.ok(th.id === 'classic' && th.paper !== pastelPaper, '테마 되돌리기');
+  // 새로고침해도 고른 스킨의 테마로 시작
+  await clickButton(page, 'skin-pastel');
+  await page.reload();
+  await waitFn(page, "mb => mb.scenes().includes('Title')", 20000);
+  assert.strictEqual((await hook(page, 'theme')).id, 'pastel', '테마 저장');
+  await hook(page, 'setSkin', 'classic');
+  console.log('  ✓ 상점 스킨 구매·장착, 스킨에 따라 화면 테마 변경·저장');
+
+  // 14) 화면을 오가도 배경음악은 한 곡만
+  for (const [k, d] of [['Title'], ['Game', { mode: 'normal' }], ['Title'], ['Shop'], ['Game', { mode: 'daily' }], ['Title']]) {
+    await hook(page, 'go', k, d);
+    await page.waitForTimeout(700);
+  }
+  const playing = await hook(page, 'bgm');
+  assert.deepStrictEqual(playing, ['bgm_title'], `재생 중인 배경음악 ${playing}`);
+  console.log('  ✓ 화면 전환 후 배경음악 1곡만 재생');
+
+  // 15) 언어: 기본은 영어, 처음 켜면 선택창, 고른 언어로 바뀌고 새로고침해도 유지
+  assert.strictEqual(await hook(page, 'lang'), 'en', '기본 영어');
+  await hook(page, 'setProfile', { langChosen: false });
+  await hook(page, 'go', 'Title');
+  await clickButton(page, 'lang-ja');
+  await waitFn(page, "mb => mb.lang() === 'ja' && mb.scenes().includes('Title')");
+  assert.strictEqual((await hook(page, 'profile')).settings.lang, 'ja');
+  await page.reload();
+  await waitFn(page, "mb => mb.scenes().includes('Title')", 20000);
+  assert.strictEqual(await hook(page, 'lang'), 'ja', '언어 저장');
+  // 13개 언어를 차례로 고르며 게임 화면을 띄워 런타임 오류가 없는지
+  const codes = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'id', 'ur', 'ru', 'ja', 'ko'];
+  for (const code of codes) {
+    await hook(page, 'go', 'Title');
+    await clickButton(page, 'langOpen');
+    await clickButton(page, `lang-${code}`);
+    await waitFn(page, `mb => mb.lang() === '${code}'`);
+    await hook(page, 'start', 'normal');
+    await waitState(page, 's => s.tray.length === 3');
+    await hook(page, 'giveCard', 'joker');
+    await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '...22...', EMPTY, EMPTY, EMPTY, '#######.']);
+    await hook(page, 'resolve');
+    await idle(page);
+  }
+  assert.strictEqual(await hook(page, 'lang'), 'ko');
+  await hook(page, 'go', 'Title');
+  await clickButton(page, 'langOpen');
+  await clickButton(page, 'lang-en');
+  await waitFn(page, "mb => mb.lang() === 'en'");
+  console.log(`  ✓ 기본 영어, 언어 선택·저장, ${codes.length}개 언어 화면 오류 없음`);
+
+  await ctx.close();
+  return errors;
+}
+
+// 튜토리얼: 첫 실행 → 단계별로 직접 해 보기 → 끝나면 일반 게임
+async function tutorial(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 900 } });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await openGame(page, { tutorialDone: false });
+  await clickButton(page, 'play');
+  await waitState(page, 's => s.tutorial');
+  const place = async (gx, gy) => {
+    await idle(page);
+    await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, gx, gy));
+  };
+  // 목표가 아닌 칸에는 놓이지 않는다
+  await place(0, 0);
+  await idle(page);
+  assert.strictEqual((await state(page)).board[0], EMPTY, '튜토리얼 목표 칸만 허용');
+  await place(7, 7);
+  await waitState(page, 's => s.board[4][3] === "n"');
+  await place(4, 4);
+  await waitState(page, 's => s.board[3][7] === "n"');
+  await place(6, 3);
+  await waitState(page, 's => s.tray[0] === "i20" && s.runStats.shatter >= 1');
+  await place(0, 0);
+  await waitState(page, 's => s.hand.length === 1');
+  await page.waitForTimeout(550);
+  await clickCard(page, 0);
+  await waitState(page, 's => s.select');
+  await tapCell(page, 3, 3);
+  await waitFn(page, "mb => mb.button('tutNext') && mb.state().runStats.cards === 1");
+  await page.waitForTimeout(800);
+  await clickButton(page, 'tutNext');
+  await waitState(page, 's => s.mode === "normal" && !s.tutorial');
+  assert.ok((await hook(page, 'profile')).tutorialDone);
+  console.log('  ✓ 튜토리얼 5단계 (줄 → 인력 폭탄 → 척력·판 밖 → 회전 자석 → 카드) 후 일반 게임');
+  await ctx.close();
+  return errors;
+}
+
+// 보상형 광고 흐름: ?fakeads=1 이면 웹에서도 가짜 광고(2초)로 이어하기·코인 2배를 시험할 수 있다
+async function fakeAds(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 900 } });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  URL += '?fakeads=1';
+  try { await openGame(page); } finally { URL = URL.replace('?fakeads=1', ''); }
+  await hook(page, 'start', 'normal');
+  await waitState(page, 's => s.tray.length === 3');
   const checker = Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => ((x + y) % 2 ? '.' : '#')).join(''));
   await hook(page, 'setBoard', checker);
-  await hook(page, 'setScore', 777);
+  await hook(page, 'setScore', 1000);
   await hook(page, 'setTray', ['dot0', 'o20', 'o20']);
   await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 1, 0));
   await waitState(page, 's => s.over');
-  assert.ok(await page.isVisible('#modal.on'));
-  const finalScore = (await state(page)).score;
-  await page.reload();
-  await waitState(page, 's => s.tray.length === 3');
-  assert.strictEqual((await state(page)).best, finalScore, '최고 점수 localStorage 저장');
-  console.log(`  ✓ 게임 오버 모달, 최고 점수 저장·복원 (${finalScore})`);
-
-  // 10) 게임 오버 → 다시 시작
-  await hook(page, 'setBoard', checker);
-  await hook(page, 'setTray', ['dot0', 'o20', 'o20']);
-  await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 1, 0));
-  await waitState(page, 's => s.over');
-  await page.click('#restart');
-  s = await state(page);
-  assert.ok(!s.over && s.score === 0 && s.board.every((r) => r === EMPTY));
-  console.log('  ✓ 다시 시작');
-
+  const coins = (await hook(page, 'profile')).coins;
+  await clickButton(page, 'revive');
+  await page.waitForSelector('#fake-ad');
+  await waitState(page, 's => !s.over && s.revived && !s.busy', 15000);
+  assert.strictEqual((await hook(page, 'profile')).coins, coins, '광고 이어하기는 코인을 쓰지 않음');
+  console.log('  ✓ 보상형 광고(테스트 모드)로 이어하기');
   await ctx.close();
   return errors;
 }
@@ -192,11 +508,12 @@ async function mobile(browser) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   watchErrors(page, errors);
-  await page.goto(URL);
+  await openGame(page);
+  await hook(page, 'start', 'normal');
   await waitState(page, 's => s.tray.length === 3');
   await hook(page, 'setTray', ['o20', 'dot0', 'dot0']);
-
-  // 터치 드래그(손가락보다 위로 들어 올려 보여주는 오프셋 포함)로 배치
+  await page.waitForTimeout(100);
+  // 터치 드래그(손가락보다 위로 들어 올려 보여주는 오프셋 포함)
   const cdp = await ctx.newCDPSession(page);
   const a = await hook(page, 'slot', 0), b = await hook(page, 'dropPoint', 0, 3, 3, true);
   const pt = (p) => [{ x: p.x, y: p.y, id: 1 }];
@@ -207,31 +524,38 @@ async function mobile(browser) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await idle(page);
   const s = await state(page);
-  assert.strictEqual(s.board[3], '...##...');
-  const m = await page.evaluate(() => ({ sy: window.scrollY, sw: document.documentElement.scrollWidth, vw: innerWidth, bw: document.getElementById('board').width, cw: document.getElementById('board').getBoundingClientRect().width }));
-  assert.strictEqual(m.sy, 0, 'window.scrollY === 0');
+  assert.strictEqual(plain(s.board[3]), '...##...');
+  const m = await page.evaluate(() => ({ sy: window.scrollY, sw: document.documentElement.scrollWidth, vw: innerWidth, cw: document.querySelector('canvas').getBoundingClientRect().width }));
+  assert.strictEqual(m.sy, 0);
   assert.ok(m.sw <= m.vw, '가로 스크롤 없음');
-  assert.strictEqual(m.bw, Math.round(m.cw * 3), 'DPR 버퍼');
-  console.log(`  ✓ 모바일 터치 드래그 배치·스크롤 잠금 (보드 ${Math.round(m.cw)}px @3x)`);
+  assert.ok(Math.abs(m.cw - 390) < 1, `캔버스가 화면 폭을 채움 (${m.cw})`);
+  console.log('  ✓ 모바일 터치 드래그 배치·스크롤 없음');
   await ctx.close();
   return errors;
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const { server, url } = await serve(path.resolve(__dirname, '..', 'dist'));
+  URL = url;
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   let failed = false;
   try {
     console.log('데스크톱');
     const e1 = await desktop(browser);
+    console.log('튜토리얼');
+    const e2 = await tutorial(browser);
+    console.log('광고 (테스트 모드)');
+    const e4 = await fakeAds(browser);
     console.log('모바일 세로');
-    const e2 = await mobile(browser);
-    assert.deepStrictEqual([...e1, ...e2], [], '런타임 예외·콘솔 에러 0건');
+    const e3 = await mobile(browser);
+    assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3], [], '런타임 예외·콘솔 에러 0건');
     console.log('  ✓ 런타임 예외·콘솔 에러 0건\n\nE2E 통과');
   } catch (err) {
     failed = true;
-    console.error('\nE2E 실패:', err.message);
+    console.error('\nE2E 실패:', err.message, (err.stack || '').split('\n').filter((l) => l.includes('e2e.cjs')).slice(0, 4).join(' | '));
   } finally {
     await browser.close();
+    server.close();
     process.exit(failed ? 1 : 0);
   }
 })();

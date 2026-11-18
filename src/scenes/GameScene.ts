@@ -1,0 +1,942 @@
+// 게임 화면. 위에서부터 점수판, 8x8 보드, 블록 트레이, 카드.
+// 규칙은 logic.ts 가 갖고 있고, 여기서는 Fx 를 구현해서 그리기·소리·입력만 한다.
+import Phaser from 'phaser';
+import { MagnetGame, GOLD_HEX, type Fx, type Block, type Piece, type BannerKind, type SoundName, type Mode } from '../logic';
+import { N, CARD_INFO, HAND_MAX, DAILY_PIECES } from '../data';
+import { skinById, hexToInt } from '../skins';
+import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
+import { profile, save, addCoins, dailyToday } from '../save';
+import { audio } from '../audio';
+import { ads } from '../monetization';
+import { ECONOMY } from '../config';
+import { hashSeed, todayKey } from '../rng';
+import { ACHIEVEMENTS, checkAchievements, ctxFrom, achName } from '../achievements';
+import { Backdrop } from '../backdrop';
+import { openSettings } from '../settings';
+import { Tutorial } from '../tutorial';
+import { DW, C, FONT, BODY, text, button, modal, toast, inkBox, inkOn, hex, reduced, fmt, easeOut, setupView } from '../ui';
+import { t, lang, type Key } from '../i18n';
+
+// 레이아웃 (설계 좌표 720x1280 안)
+const BX = 50, BY = 300, BS = 620, PAD = 11, CS = (BS - PAD * 2) / N;
+const TX = 50, TY = 935, TW = 620, TH = 165;
+const HAND_Y = 1200, CARD_SC = 0.51;
+
+interface Particle { img: Phaser.GameObjects.Image; vx: number; vy: number; life: number; max: number; vr: number; spark: boolean; gravity: number; fade: boolean }
+interface Ring { img: Phaser.GameObjects.Image; t: number; max: number; r: number }
+interface Float { obj: Phaser.GameObjects.Text; t: number; rot: number; x: number; y: number }
+interface Tw { t: number; ms: number; fn: (p: number) => void; resolve: () => void }
+interface Drag { id: number; slot: number; piece: Piece; x: number; y: number; lift: number; vx: number; tilt: number; grow: number; view: Phaser.GameObjects.Container }
+interface BlockView { c: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; needle: Phaser.GameObjects.Image; pole: Phaser.GameObjects.Image; flash: Phaser.GameObjects.Image; key: string; seen: boolean }
+interface CardView { c: Phaser.GameObjects.Container; shine: Phaser.GameObjects.Image; baseX: number; hover: boolean; i: number }
+
+export interface GameStartData { mode?: Mode }
+
+export class GameScene extends Phaser.Scene implements Fx {
+  g!: MagnetGame;
+  mode: Mode = 'normal';
+  root!: Phaser.GameObjects.Container;
+  private backdrop!: Backdrop;
+  private boardC!: Phaser.GameObjects.Container;
+  private preview!: Phaser.GameObjects.Graphics;
+  private blockLayer!: Phaser.GameObjects.Container;
+  private fxLayer!: Phaser.GameObjects.Container;
+  private textLayer!: Phaser.GameObjects.Container;
+  private flashRect!: Phaser.GameObjects.Graphics;
+  private views = new Map<Block, BlockView>();
+  private trayC!: Phaser.GameObjects.Container;
+  private trayViews: (Phaser.GameObjects.Container | null)[] = [null, null, null];
+  private trayRefs: (Piece | null)[] = [null, null, null];
+  private handC!: Phaser.GameObjects.Container;
+  private handTitle!: Phaser.GameObjects.Text;
+  private cards: CardView[] = [];
+  private selectPanel!: Phaser.GameObjects.Container;
+  private selectMsg!: Phaser.GameObjects.Text;
+  private axisBtns: Phaser.GameObjects.Container[] = [];
+  private dragLayer!: Phaser.GameObjects.Container;
+  private drag: Drag | null = null;
+  private trayHover = -1;
+  // HUD
+  private scoreText!: Phaser.GameObjects.Text;
+  private scoreLabel!: Phaser.GameObjects.Text;
+  private bestText!: Phaser.GameObjects.Text;
+  private modeText!: Phaser.GameObjects.Text;
+  private tBase!: Phaser.GameObjects.Container; private tBaseText!: Phaser.GameObjects.Text;
+  private tMult!: Phaser.GameObjects.Container; private tMultText!: Phaser.GameObjects.Text;
+  private tLabel!: Phaser.GameObjects.Text;
+  private tFire!: Phaser.GameObjects.Image;
+  private chips!: Phaser.GameObjects.Container;
+  // 연출 상태
+  private tweensQ: Tw[] = [];
+  private uiAnims: Tw[] = [];
+  private particles: Particle[] = [];
+  private rings: Ring[] = [];
+  private floats: Float[] = [];
+  private trauma = 0; private freezeUntil = 0; private punchA = 0; private boardFlash = 0;
+  private tallyQ: { base: number; mul: number; label: string }[] = [];
+  private tallyRunning = false;
+  shownScore = 0;
+  private clock = 0;
+  paused = false;
+  private skinId = 'classic';
+  private committed = MagnetGameStatsZero();
+  private tutorial: Tutorial | null = null;
+  private overModal: ReturnType<typeof modal> | null = null;
+
+  constructor() { super('Game'); }
+
+  init(data: GameStartData) {
+    this.mode = data.mode ?? 'normal';
+  }
+
+  create() {
+    this.views.clear();
+    this.cards = [];
+    this.trayViews = [null, null, null];
+    this.trayRefs = [null, null, null];
+    this.particles = []; this.rings = []; this.floats = []; this.tweensQ = []; this.uiAnims = [];
+    this.drag = null; this.paused = false; this.overModal = null; this.tallyQ = []; this.tallyRunning = false;
+    this.skinId = profile.skin;
+    ensureSkin(this, this.skinId);
+    this.g = new MagnetGame(this);
+    this.backdrop = new Backdrop(this);
+    this.root = this.add.container(0, 0);
+    this.buildHud();
+    this.buildBoard();
+    this.buildTray();
+    this.buildHand();
+    this.buildSelectPanel();
+    this.dragLayer = this.add.container(0, 0);
+    this.root.add(this.dragLayer);
+    setupView(this, (ox, oy, vw, vh) => { this.root.setPosition(ox, oy); this.backdrop.resize(vw, vh); });
+    this.bindInput();
+    this.startRun(this.mode);
+    audio.music('bgm_game');
+    (window as unknown as { __mbScene?: GameScene }).__mbScene = this;
+    this.events.once('shutdown', () => { this.tutorial?.destroy(); this.tutorial = null; });
+  }
+
+  startRun(mode: Mode) {
+    this.mode = mode;
+    this.overModal?.close();
+    this.overModal = null;
+    for (const v of this.views.values()) v.c.destroy();
+    this.views.clear();
+    const seed = mode === 'daily' ? hashSeed('magnet-blast:' + todayKey()) : undefined;
+    const best = mode === 'daily' ? dailyToday().best : profile.best;
+    this.g.newGame(mode, best, seed);
+    this.committed = MagnetGameStatsZero();
+    this.tweensQ.length = 0; // 이전 판에서 기다리던 연출은 버린다
+    this.shownScore = 0;
+    this.scoreText.setText('0');
+    this.scoreLabel.x = this.scoreText.x + this.scoreText.width + 14;
+    this.tallyQ.length = 0;
+    this.setTallyIdle(true);
+    this.tBaseText.setText('0'); this.tMultText.setText('×1');
+    this.tLabel.setText(mode === 'daily' ? t('hud.dailyTally', { n: DAILY_PIECES }) : '');
+    this.modeText.setText(mode === 'daily' ? t('hud.modeDaily', { date: todayKey().slice(5).replace('-', '/') }) : mode === 'tutorial' ? t('hud.modeTutorial') : '');
+    this.tutorial?.destroy();
+    this.tutorial = mode === 'tutorial' ? new Tutorial(this) : null;
+    this.statsChanged();
+    this.handChanged();
+  }
+
+  // 레이아웃 구성
+  private buildHud() {
+    const r = this.root;
+    const pause = button(this, 56, 52, 76, 68, '', () => this.openPause(), { color: C.card, icon: 'k-pause', iconOnly: true }).setName('pause');
+    r.add(pause);
+    this.modeText = text(this, DW / 2, 40, '', 22, C.dim);
+    r.add(this.modeText);
+    r.add(text(this, 684, 30, t('common.best'), 18, C.dim, { origin: [1, 0.5] }));
+    this.bestText = text(this, 684, 62, '0', 32, C.text, { origin: [1, 0.5] });
+    r.add(this.bestText);
+    this.scoreText = text(this, 36, 140, '0', 84, C.text, { origin: [0, 0.5] });
+    this.scoreText.setShadow(5, 4, C.redS, 0, false, true); // 빨간 판이 살짝 어긋나게 찍힌 느낌
+    this.scoreLabel = text(this, 60, 158, t('common.points'), 30, C.text, { origin: [0, 0.5] });
+    r.add([this.scoreText, this.scoreLabel]);
+    // 점수 계산대: [기본 점수] × [배율]
+    const box = (x: number, w: number, color: number) => {
+      const c = this.add.container(x + w / 2, 222);
+      const g = inkBox(this.add.graphics(), -w / 2, -31, w, 62, color, { shadow: 5 });
+      const t = text(this, w / 2 - 16, 0, '0', 44, C.light, { origin: [1, 0.5] });
+      c.add([g, t]);
+      return [c, t] as const;
+    };
+    this.tFire = this.add.image(343, 222, 'burst').setAlpha(0).setDisplaySize(190, 190); // 큰 점수일 때 배율 뒤에 터지는 딱지
+    r.add(this.tFire);
+    [this.tBase, this.tBaseText] = box(36, 200, C.blue);
+    [this.tMult, this.tMultText] = box(278, 130, C.red);
+    r.add([this.tBase, text(this, 258, 222, '×', 40, C.text), this.tMult]);
+    this.tLabel = text(this, 684, 222, '', 20, C.dim, { origin: [1, 0.5], font: BODY, bold: true, wrap: 250, align: 'right' });
+    r.add(this.tLabel);
+    this.chips = this.add.container(36, 274);
+    r.add(this.chips);
+  }
+
+  private buildBoard() {
+    this.boardC = this.add.container(BX + BS / 2, BY + BS / 2);
+    this.root.add(this.boardC);
+    // 어두운 철판 + 모서리 리벳
+    const bg = inkBox(this.add.graphics(), -BS / 2, -BS / 2, BS, BS, C.plate, { r: 14, shadow: 9, line: 5 });
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      bg.fillStyle((x + y) % 2 ? C.cellA : C.cellB);
+      bg.fillRoundedRect(this.cellX(x) + 3, this.cellY(y) + 3, CS - 6, CS - 6, 6);
+    }
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bg.fillStyle(C.rivet).fillCircle(sx * (BS / 2 - 6), sy * (BS / 2 - 6), 3);
+    this.preview = this.add.graphics();
+    this.blockLayer = this.add.container(0, 0);
+    this.flashRect = this.add.graphics();
+    this.flashRect.fillStyle(C.card).fillRoundedRect(-BS / 2, -BS / 2, BS, BS, 14).setAlpha(0);
+    this.fxLayer = this.add.container(0, 0);
+    this.textLayer = this.add.container(0, 0);
+    this.boardC.add([bg, this.preview, this.blockLayer, this.flashRect, this.fxLayer, this.textLayer]);
+  }
+
+  private buildTray() {
+    this.trayC = this.add.container(TX, TY);
+    this.trayC.add(inkBox(this.add.graphics(), 0, 0, TW, TH, C.paper2, { r: 12 }));
+    this.root.add(this.trayC);
+  }
+
+  private buildHand() {
+    this.handTitle = text(this, 52, 1118, '', 18, C.dim, { origin: [0, 0.5], font: BODY, bold: true });
+    this.handC = this.add.container(0, 0);
+    this.root.add([this.handTitle, this.handC]);
+  }
+
+  private buildSelectPanel() {
+    const c = this.add.container(TX + TW / 2, TY + TH / 2).setVisible(false);
+    const g = inkBox(this.add.graphics(), -TW / 2, -TH / 2, TW, TH, C.yellow, { r: 12 });
+    // 패널 뒤 트레이를 누르지 못하게 막는다
+    const blocker = this.add.zone(0, 0, TW, TH).setInteractive();
+    this.selectMsg = text(this, 0, -38, '', 26, inkOn(C.yellow), { wrap: TW - 40 });
+    const row = button(this, -200, 34, 170, 62, t('sel.row'), () => this.g.setSelectAxis('row'), { color: C.card, size: 24 }).setName('axisRow');
+    const col = button(this, -10, 34, 170, 62, t('sel.col'), () => this.g.setSelectAxis('col'), { color: C.card, size: 24 }).setName('axisCol');
+    const cancel = button(this, 190, 34, 150, 62, t('sel.cancel'), () => this.g.cancelSelect(), { color: C.strong, size: 24, sound: 'back' }).setName('selectCancel');
+    this.axisBtns = [row, col];
+    c.add([blocker, g, this.selectMsg, row, col, cancel]);
+    this.selectPanel = c;
+    this.root.add(c);
+  }
+
+  // rows: 8개 문자열. '.' 빈칸, '#' 일반(0번 색), 'B' 일반(4번 색), 'G' 황금, '0'~'7' 회전 자석(N극 방향), 'n'/'s' 고정 극
+  setBoardRows(rows: string[]) {
+    const g = this.g;
+    const make = (ch: string) => (ch === '.' ? null : ch === 'G' ? g.newBlock(-1, true, null)
+      : ch === '#' ? g.newBlock(0, false, null) : ch === 'B' ? g.newBlock(4, false, null)
+        : ch === 'n' || ch === 's' ? g.newBlock(2, false, null, ch.toUpperCase() as 'N' | 'S') : g.newBlock(4, false, Number(ch)));
+    g.board = rows.map((r) => [...r].map(make));
+  }
+  // specs[i]: i번 블록의 칸별 { d, fixed } (생략하면 일반 블록)
+  setTrayKeys(keys: (string | null)[], specs: Partial<Piece['cells'][number]>[][] = []) {
+    const g = this.g;
+    g.tray = keys.map((k, i) => {
+      if (!k) return null;
+      const p = g.makePiece(k, { magnets: false });
+      (specs[i] || []).forEach((sp, j) => Object.assign(p.cells[j], sp));
+      return p;
+    });
+  }
+  // 설계 좌표 → 페이지(CSS 픽셀) 좌표 (테스트용)
+  toPage(x: number, y: number) {
+    const r = this.game.canvas.getBoundingClientRect(), k = r.width / this.scale.width * this.cameras.main.zoom;
+    return { x: r.left + (this.root.x + x) * k, y: r.top + (this.root.y + y) * k };
+  }
+  cellCenter(x: number, y: number) { return this.toPage(BX + PAD + (x + 0.5) * CS, BY + PAD + (y + 0.5) * CS); }
+  slotCenter(i: number) { return this.toPage(TX + (TW / 3) * (i + 0.5), TY + TH / 2); }
+  dropPoint(i: number, gx: number, gy: number, touch = false) {
+    const p = this.g.tray[i]!;
+    return this.toPage(BX + PAD + (gx + p.w / 2) * CS, BY + PAD + (gy + p.h / 2) * CS + (touch ? CS * 1.6 : 0));
+  }
+  cardCenter(i: number) { const cv = this.cards[i]; return cv ? this.toPage(cv.baseX, HAND_Y) : null; }
+  get animating() { return this.tweensQ.length; }
+  get tallyText() { return this.tLabel.text; }
+  get boardRect() { return { x: BX, y: BY, s: BS, pad: PAD, cs: CS }; }
+
+  cellX(x: number) { return -BS / 2 + PAD + x * CS; }
+  cellY(y: number) { return -BS / 2 + PAD + y * CS; }
+  // 칸 좌표(실수) → 보드 컨테이너 안 좌표
+  private bx(cx: number) { return -BS / 2 + PAD + cx * CS; }
+  private by(cy: number) { return -BS / 2 + PAD + cy * CS; }
+
+  // 입력
+  private local(p: Phaser.Input.Pointer) { return { x: p.worldX - this.root.x, y: p.worldY - this.root.y }; }
+  private inTray(x: number, y: number) { return x >= TX && x <= TX + TW && y >= TY && y <= TY + TH; }
+  private traySlotAt(x: number) { return Phaser.Math.Clamp(Math.floor((x - TX) / (TW / 3)), 0, 2); }
+
+  private bindInput() {
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (this.paused || this.overModal) return;
+      const { x, y } = this.local(p);
+      const g = this.g;
+      if (g.selectMode) {
+        const cx = Math.floor((x - BX - PAD) / CS), cy = Math.floor((y - BY - PAD) / CS);
+        if (cx >= 0 && cy >= 0 && cx < N && cy < N) g.selectAt(cx, cy);
+        return;
+      }
+      // 턴 처리 중에도 블록은 집어 들 수 있다 (놓는 건 canPlaceNow 일 때만)
+      if (g.over || this.drag || !this.inTray(x, y)) return;
+      const slot = this.traySlotAt(x);
+      const piece = g.tray[slot];
+      if (!piece || (this.tutorial && !this.tutorial.allowSlot(slot))) return;
+      this.drag = { id: p.id, slot, piece, x, y, lift: p.wasTouch ? CS * 1.6 : 0, vx: 0, tilt: 0, grow: 0, view: this.pieceView(piece, CS, true) };
+      this.dragLayer.add(this.drag.view);
+      audio.play('pick');
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      const { x, y } = this.local(p);
+      if (this.drag && p.id === this.drag.id) {
+        this.drag.vx = this.drag.vx * 0.6 + (x - this.drag.x) * 0.4;
+        this.drag.x = x; this.drag.y = y;
+      } else if (!this.drag && !p.wasTouch) {
+        this.trayHover = this.inTray(x, y) ? this.traySlotAt(x) : -1;
+      }
+    });
+    const up = (p: Phaser.Input.Pointer) => {
+      if (!this.drag || p.id !== this.drag.id) return;
+      const d = this.drag;
+      this.drag = null;
+      d.view.destroy();
+      const { gx, gy } = this.dropCell(d);
+      if (!this.paused && this.g.canPlaceNow() && this.g.fits(d.piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(d.slot, gx, gy))) this.g.placePiece(d.slot, gx, gy);
+      else audio.play('back');
+    };
+    this.input.on('pointerup', up);
+    this.input.on('pointerupoutside', up);
+    this.input.keyboard?.on('keydown-ESC', () => { if (!this.overModal) this.openPause(); });
+    this.game.events.on('blur', this.autoPause, this);
+    this.events.once('shutdown', () => this.game.events.off('blur', this.autoPause, this));
+  }
+
+  private autoPause() { if (!this.paused && !this.overModal && this.mode !== 'tutorial') this.openPause(); }
+
+  // 드래그 중 블록 좌상단 → 보드 칸 좌표
+  private dropCell(d: Drag) {
+    const left = d.x - (d.piece.w * CS) / 2, top = d.y - (d.piece.h * CS) / 2 - d.lift;
+    return { gx: Math.round((left - BX - PAD) / CS), gy: Math.round((top - BY - PAD) / CS) };
+  }
+
+  // Fx 구현 (logic.ts → 화면)
+  tween(ms: number, fn: (p: number) => void) { return new Promise<void>((resolve) => this.tweensQ.push({ t: 0, ms, fn, resolve })); }
+  private uiAnim(ms: number, fn: (p: number) => void) { return new Promise<void>((resolve) => this.uiAnims.push({ t: 0, ms, fn, resolve })); }
+  play(name: SoundName, a?: number, b?: number) { audio.play(name, a, b); }
+  blockColor(color: number, gold: boolean) { return gold ? GOLD_HEX : hexToInt(skinById(this.skinId).colors[color] ?? '#ffffff'); }
+
+  // 파편 (최대 600개)
+  burst(cx: number, cy: number, colors: number[], count: number, speed = 1) {
+    if (reduced()) count = Math.ceil(count / 3);
+    const px = this.bx(cx), py = this.by(cy);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, sp = (120 + Math.random() * 450) * speed;
+      const spark = i % 4 === 0;
+      const img = this.add.image(px, py, spark ? 'trace_01' : 'shard').setTint(colors[i % colors.length]);
+      if (spark) img.setDisplaySize(26, 6);
+      else { const s = 5 + Math.random() * 9; img.setDisplaySize(s, s); }
+      this.fxLayer.add(img);
+      this.particles.push({ img, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: 0, max: spark ? 0.3 + Math.random() * 0.25 : 0.5 + Math.random() * 0.6, vr: (Math.random() - 0.5) * 18, spark, gravity: 930, fade: true });
+    }
+    while (this.particles.length > 600) this.particles.shift()!.img.destroy();
+  }
+  ring(cx: number, cy: number, r: number, color: number) {
+    const img = this.add.image(this.bx(cx), this.by(cy), 'ring').setTint(color).setScale(0);
+    this.fxLayer.add(img);
+    this.rings.push({ img, t: 0, max: 0.45, r: (r * CS * 2.4) / 128 });
+  }
+  explosion(cx: number, cy: number) {
+    const px = this.bx(cx), py = this.by(cy);
+    // 만화 폭발 딱지가 튀어나왔다 사라진다
+    const pow = this.add.image(px, py, 'burst').setAngle(Math.random() * 40 - 20).setDisplaySize(CS * 1.2, CS * 1.2);
+    this.fxLayer.add(pow);
+    const s1 = pow.scale;
+    this.tweens.chain({ targets: pow, tweens: [
+      { scale: s1 * 3.2, duration: 110, ease: 'Back.Out' },
+      { scale: s1 * 3.6, alpha: 0, duration: 260, delay: 90 },
+    ], onComplete: () => pow.destroy() });
+    const puffs = reduced() ? 2 : 6;
+    for (let i = 0; i < puffs; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const img = this.add.image(px, py, 'smoke_04').setTint(0x8d8478).setAlpha(0.55).setDisplaySize(CS * 1.6, CS * 1.6).setAngle(Math.random() * 360);
+      this.fxLayer.addAt(img, 0);
+      this.particles.push({ img, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90 - 40, life: 0, max: 0.9, vr: (Math.random() - 0.5) * 2, spark: false, gravity: -40, fade: true });
+    }
+  }
+  floatText(cx: number, cy: number, str: string, color: number, size: number) {
+    const t = text(this, this.bx(cx), this.by(cy), str, size, hex(color), { stroke: C.inkS, strokeW: Math.max(5, size * 0.18) });
+    this.textLayer.add(t);
+    this.floats.push({ obj: t, t: 0, rot: (Math.random() - 0.5) * 0.3, x: t.x, y: t.y });
+  }
+  // 가운데 배너. 글자가 하나씩 튀어나온다
+  banner(str: string, kind: BannerKind = '') {
+    const c = this.add.container(0, -BS / 2 + BS * 0.42);
+    this.textLayer.add(c);
+    if (kind === 'info') {
+      const t = text(this, 0, 0, str, 28, inkOn(C.yellow), { maxW: BS - 40 });
+      const g = inkBox(this.add.graphics(), -t.width / 2 - 20, -t.height / 2 - 8, t.width + 40, t.height + 16, C.yellow, { shadow: 5 });
+      c.add([g, t]);
+    } else if (!lang().splitLetters) {
+      // 글자가 이어지는 문자(아랍·데바나가리·벵골)는 통째로 한 덩어리로 튀게 한다
+      const color = kind === 'overload' ? C.yellowS : kind === 'red' ? C.redS : C.light;
+      c.add(text(this, 0, 0, str, kind === 'overload' ? 60 : 52, color, { stroke: C.inkS, strokeW: 9, shadow: 5, maxW: BS + 40 }));
+    } else {
+      const size = kind === 'overload' ? 64 : 56;
+      const color = kind === 'overload' ? C.yellowS : kind === 'red' ? C.redS : C.light;
+      const letters = graphemes(str).map((ch) => text(this, 0, 0, ch, size, color, { stroke: C.inkS, strokeW: 9, shadow: 5 }));
+      const total = letters.reduce((s, l) => s + l.width - 4, 0);
+      let x = -total / 2;
+      letters.forEach((l, i) => {
+        l.x = x + (l.width - 4) / 2;
+        x += l.width - 4;
+        c.add(l);
+        if (!reduced()) {
+          l.setScale(0.2).setAngle(-25).setAlpha(0).y = 18;
+          this.tweens.add({ targets: l, scale: 1, angle: 0, alpha: 1, y: 0, delay: i * 35, duration: 420, ease: 'Back.Out' });
+          this.tweens.add({ targets: l, y: -5, delay: i * 35 + 420, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+        }
+      });
+      const maxW = BS + 60;
+      if (total > maxW) c.setScale(maxW / total);
+    }
+    const s0 = c.scale;
+    const done = () => { this.tweens.killTweensOf(c.list); c.destroy(); };
+    if (reduced()) {
+      this.tweens.add({ targets: c, alpha: 0, delay: 1000, duration: 350, onComplete: done });
+    } else {
+      c.setScale(s0 * 0.5).setAlpha(0);
+      this.tweens.chain({ targets: c, tweens: [
+        { scale: s0 * 1.1, alpha: 1, angle: -2, duration: 190, ease: 'Cubic.Out' },
+        { scale: s0, angle: 0, duration: 160 },
+        { y: c.y - 16, duration: 730 },
+        { y: c.y - 60, alpha: 0, scale: s0 * 0.92, duration: 270 },
+      ], onComplete: done });
+    }
+  }
+  // 흔들림은 trauma 제곱에 비례
+  shake(a: number) { if (!reduced()) this.trauma = Math.min(1, this.trauma + a / 18); }
+  // 히트스톱: 큰 타격 때 잠깐 멈춤
+  hitstop(ms: number) { if (!reduced()) this.freezeUntil = Math.max(this.freezeUntil, performance.now() + ms); }
+  flash(a: number) { this.boardFlash = Math.max(this.boardFlash, reduced() ? a * 0.3 : a); }
+  punch(a: number) { if (!reduced()) this.punchA = Math.max(this.punchA, a); }
+  pulse(color: number, a: number) { this.backdrop.pulse(color, a); }
+  buzz(heavy = false) { audio.buzz(heavy); }
+
+  // 점수판 연출. 게임 진행과 따로 큐로 돈다
+  tally(base: number, mul: number, label: string) {
+    this.tallyQ.push({ base, mul, label });
+    if (!this.tallyRunning) this.runTally();
+  }
+  private setTallyIdle(idle: boolean) {
+    const a = idle ? 0.45 : 1;
+    this.tBase.setAlpha(a); this.tMult.setAlpha(a);
+  }
+  private slam(target: Phaser.GameObjects.Container, big: boolean) {
+    if (reduced()) return;
+    this.tweens.killTweensOf(target);
+    target.setScale(big ? 1.55 : 1.25).setAngle(big ? -6 : 3);
+    this.tweens.add({ targets: target, scale: 1, angle: 0, duration: 320, ease: 'Back.Out' });
+  }
+  private async runTally() {
+    this.tallyRunning = true;
+    while (this.tallyQ.length) {
+      const t = this.tallyQ.shift()!;
+      const fast = this.tallyQ.length > 1 ? 0.45 : 1; // 연쇄가 밀리면 빠르게 넘긴다
+      this.setTallyIdle(false);
+      this.tLabel.setText(t.label);
+      this.tMultText.setText('×' + Math.round(t.mul * 10) / 10);
+      this.slam(this.tMult, true);
+      audio.slam(t.mul);
+      let lastTick = -1;
+      await this.uiAnim(320 * fast, (p) => {
+        this.tBaseText.setText(fmt(t.base * easeOut(p)));
+        const step = Math.floor(p * 8);
+        if (step !== lastTick) { lastTick = step; audio.count(step); }
+      });
+      this.tBaseText.setText(fmt(t.base));
+      const total = t.base * t.mul;
+      this.tFire.setAlpha(total >= 1000 ? 1 : 0);
+      if (total >= 300) { this.slam(this.tBase, false); this.slam(this.tMult, false); }
+      await this.uiAnim(260 * fast, () => {});
+    }
+    await this.uiAnim(500, () => {});
+    if (!this.tallyQ.length) {
+      this.setTallyIdle(true);
+      this.tFire.setAlpha(0);
+      this.tallyRunning = false;
+    } else this.runTally();
+  }
+
+  statsChanged() {
+    const g = this.g;
+    this.bestText.setText(fmt(g.best));
+    this.chips.removeAll(true);
+    const chips: [string, number][] = [];
+    if (g.mode === 'daily') chips.push([t('hud.blocksLeft', { n: Math.max(0, g.piecesLeft) }), C.blue]);
+    if (g.mult > 1) chips.push([t('hud.x2', { n: g.multTurns }), C.yellow]);
+    if (g.combo >= 2) chips.push([t('hud.combo', { n: g.combo }), C.red]);
+    let x = 0;
+    for (const [label, bg] of chips) {
+      const t = text(this, x + 14, 0, label, 20, inkOn(bg), { origin: [0, 0.5] });
+      const w = t.width + 28;
+      this.chips.add([inkBox(this.add.graphics(), x, -16, w, 32, bg, { r: 6, shadow: 3, line: 3 }), t]);
+      x += w + 14;
+    }
+  }
+
+  // 카드
+  handChanged(newIndex = -1) {
+    const g = this.g;
+    this.handTitle.setText(t('hud.cards', { n: g.hand.length, m: HAND_MAX }));
+    // 칸·줄 선택 패널
+    const s = g.selectMode;
+    this.selectPanel.setVisible(!!s);
+    if (s) {
+      const msgs: Record<string, string> = {
+        bomb: t('sel.bomb', { n: s.lines.length }),
+        cross: t('sel.cross'),
+        hammer: t('sel.hammer'),
+        color: t('sel.color'),
+      };
+      this.selectMsg.setText(msgs[s.type] ?? '');
+      const lines = s.kind === 'lines';
+      this.axisBtns.forEach((b, i) => {
+        b.setVisible(lines);
+        b.setAlpha((i === 0) === (s.axis === 'row') ? 1 : 0.5);
+      });
+    }
+    // 같은 손패면 활성 상태만 갱신
+    const sig = g.hand.join(',');
+    const disabled = g.busy || g.over || !!g.selectMode || this.paused;
+    if (this.handC.getData('sig') === sig && newIndex < 0) {
+      for (const cv of this.cards) cv.c.setAlpha(disabled ? 0.5 : 1);
+      return;
+    }
+    this.handC.setData('sig', sig);
+    this.handC.removeAll(true);
+    this.cards = [];
+    if (!g.hand.length) {
+      this.handC.add(text(this, DW / 2, HAND_Y, t('hud.noCards'), 20, C.dim, { font: BODY, bold: true, maxW: 600 }));
+      return;
+    }
+    const n = g.hand.length, gap = 112;
+    g.hand.forEach((type, i) => {
+      const info = CARD_INFO[type];
+      const x = DW / 2 + (i - (n - 1) / 2) * gap;
+      const c = this.add.container(x, HAND_Y);
+      const face = this.add.image(0, 0, `card-${info.color}`).setScale(CARD_SC);
+      const icon = this.add.image(-3, -8, info.icon).setDisplaySize(44, 44).setTint(C.ink);
+      const corner = text(this, -27, -45, info.corner, 20, '#faf4e6', { stroke: '#1f1d1a', strokeW: 5 });
+      const name = text(this, -3, 43, t(`card.${type}` as Key), 16, '#faf4e6', { stroke: '#1f1d1a', strokeW: 5, maxW: 82 });
+      const shine = this.add.image(0, 0, 'card-shine').setScale(CARD_SC).setAlpha(0);
+      c.add([face, icon, corner, name, shine]);
+      c.setSize(92, 130).setInteractive({ useHandCursor: true });
+      c.setData('type', type);
+      const cv: CardView = { c, shine, baseX: x, hover: false, i };
+      c.on('pointerover', () => { cv.hover = true; });
+      c.on('pointerout', () => { cv.hover = false; });
+      c.on('pointermove', (p: Phaser.Input.Pointer) => { cv.c.setData('u', Phaser.Math.Clamp((p.worldX - this.root.x - cv.c.x) / 92, -0.5, 0.5)); });
+      c.on('pointerup', () => {
+        if (this.paused || this.overModal || g.busy || g.over || g.selectMode) return;
+        if (this.tutorial && !this.tutorial.allowCard()) return;
+        g.useCard(cv.i);
+      });
+      c.setAlpha(disabled ? 0.5 : 1);
+      this.handC.add(c);
+      this.cards.push(cv);
+      if (i === newIndex && !reduced()) {
+        c.y = HAND_Y + 90; c.setAngle(25).setScale(0.4).setAlpha(0);
+        this.tweens.add({ targets: c, y: HAND_Y, angle: 0, scale: 1, alpha: 1, duration: 500, ease: 'Back.Out' });
+      }
+    });
+  }
+
+  // 쓴 카드가 보드로 날아가는 연출
+  flyCard(i: number) {
+    audio.play('whoosh');
+    const cv = this.cards[i];
+    if (!cv) return;
+    const ghost = this.add.container(cv.c.x, cv.c.y);
+    for (const ch of cv.c.list as Phaser.GameObjects.GameObject[]) {
+      if (ch instanceof Phaser.GameObjects.Image) ghost.add(this.add.image(ch.x, ch.y, ch.texture.key).setScale(ch.scaleX, ch.scaleY).setTint(ch.tintTopLeft));
+    }
+    this.root.add(ghost);
+    this.tweens.add({ targets: ghost, x: BX + BS / 2, y: BY + BS / 2, angle: Math.random() < 0.5 ? -200 : 200, scale: 1.6, alpha: 0, duration: 500, ease: 'Cubic.Out', onComplete: () => ghost.destroy() });
+  }
+
+  turnEnded() {
+    this.tutorial?.onTurnEnded();
+    if (this.mode === 'tutorial' || this.g.over) return;
+    // 이어하기 전에 이미 프로필에 반영한 몫은 빼고 센다
+    const r = this.g.runStats, c = this.committed;
+    const live = { ...r, lines: r.lines - c.lines, bombs: r.bombs - c.bombs, shatter: r.shatter - c.shatter, cards: r.cards - c.cards, overloads: r.overloads - c.overloads };
+    this.announce(checkAchievements(ctxFrom(live, this.g.score)));
+  }
+
+  private announce(list: typeof ACHIEVEMENTS) {
+    list.forEach((a, k) => this.time.delayedCall(k * 2600, () => {
+      toast(this, achName(a), t('toast.achievement', { n: a.reward }));
+      audio.sample('jingle_achieve', 0.7);
+    }));
+  }
+
+  // 게임 오버 / 이어하기
+  gameOver() {
+    if (this.mode === 'tutorial') return;
+    const g = this.g;
+    const daily = this.mode === 'daily';
+    // 이번 판 기록을 프로필에 반영 (이어하기 후 다시 끝나면 늘어난 만큼만)
+    const run = g.runStats, prev = this.committed;
+    const t = profile.totals;
+    if (!prev.counted) t.games++;
+    t.lines += run.lines - prev.lines; t.bombs += run.bombs - prev.bombs; t.shatter += run.shatter - prev.shatter;
+    t.cards += run.cards - prev.cards; t.overloads += run.overloads - prev.overloads;
+    const coinTarget = Math.floor(g.score * ECONOMY.coinsPerScore);
+    const earned = coinTarget - prev.coins;
+    let bonus = 0;
+    let newBest = false;
+    if (daily) {
+      const d = dailyToday();
+      if (g.score > d.best) { d.best = g.score; newBest = g.score > 0; }
+      if (!prev.counted) d.plays++;
+      if (!d.rewarded) { d.rewarded = true; bonus = ECONOMY.dailyReward; this.bumpStreak(); }
+    } else if (g.score > profile.best) { profile.best = g.score; newBest = true; }
+    this.committed = { ...run, coins: coinTarget, counted: true };
+    addCoins(earned + bonus);
+    save();
+    const got = checkAchievements(ctxFrom(MagnetGameStatsZero(), g.score, daily));
+    this.time.delayedCall(900, () => this.announce(got));
+    if (newBest) this.time.delayedCall(700, () => audio.sample('jingle_best', 0.8));
+    this.showGameOver(earned + bonus, bonus, newBest);
+  }
+
+  private bumpStreak() {
+    const today = todayKey();
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    profile.streak = { last: today, count: profile.streak.last === todayKey(y) ? profile.streak.count + 1 : profile.streak.last === today ? profile.streak.count : 1 };
+  }
+
+  private showGameOver(coins: number, bonus: number, newBest: boolean) {
+    const g = this.g, daily = this.mode === 'daily';
+    // 광고·이어하기 버튼 수에 맞춰 창 높이를 정한다
+    const showDouble = ads.rewardedAvailable() && coins > 0;
+    const H = 740 + ((showDouble ? 1 : 0) + (g.revived ? 0 : 1)) * 92, T = -H / 2;
+    const m = modal(this, 600, H);
+    this.overModal = m;
+    const b = m.box;
+    const finished = daily && g.piecesLeft <= 0;
+    b.add(text(this, 0, T + 70, finished ? t('over.dailyDone') : t('over.title'), 64, finished ? C.blueS : C.redS, { stroke: C.inkS, strokeW: 9, shadow: 5, maxW: 540 }));
+    const big = text(this, 0, T + 160, '0', 88, C.text);
+    b.add(big);
+    b.add(text(this, 0, T + 232, newBest ? t('over.newBest') : t(daily ? 'over.dailyBest' : 'over.best', { n: fmt(daily ? dailyToday().best : profile.best) }), newBest ? 32 : 24, newBest ? C.redS : C.dim, { font: newBest ? FONT : BODY, bold: !newBest }));
+    const rows: [string, number][] = [[t('over.lines'), g.runStats.lines], [t('over.bombs'), g.runStats.bombs], [t('over.out'), g.runStats.shatter], [t('over.combo'), g.runStats.maxCombo], [t('over.cards'), g.runStats.cards]];
+    const vals = rows.map(([label], i) => {
+      const y = T + 300 + i * 44;
+      b.add(text(this, -230, y, label, 24, C.dim, { origin: [0, 0.5], font: BODY, bold: true }));
+      const v = text(this, 230, y, '0', 30, C.text, { origin: [1, 0.5] });
+      b.add(v);
+      return v;
+    });
+    // 코인 보상
+    const coinRow = this.add.container(0, T + 540);
+    coinRow.add(this.add.circle(-80, 0, 20, C.yellow).setStrokeStyle(4, C.ink));
+    coinRow.add(text(this, -80, 0, 'C', 20, inkOn(C.yellow)));
+    const coinText = text(this, -46, 0, `+${coins}`, 40, C.text, { origin: [0, 0.5] });
+    coinRow.add(coinText);
+    if (bonus) coinRow.add(text(this, 0, 38, t('over.dailyBonus', { n: bonus }), 18, C.dim, { font: BODY, bold: true }));
+    b.add(coinRow);
+    let y = T + 630;
+    // 코인 2배 (보상형 광고)
+    if (showDouble) {
+      const dbl = button(this, 0, y, 460, 72, t('over.adDouble'), async () => {
+        dbl.setEnabled(false);
+        if (await ads.showRewarded(t('ad.double'))) {
+          addCoins(coins);
+          coinText.setText(`+${coins * 2}`);
+          audio.sample('jingle_reward', 0.8);
+          dbl.destroy();
+        } else dbl.setEnabled(true);
+      }, { color: C.strong, icon: 'k-video', size: 26 });
+      b.add(dbl);
+      y += 92;
+    }
+    // 이어하기: 한 판에 한 번 (광고 또는 코인)
+    if (!g.revived) {
+      const useAd = ads.rewardedAvailable();
+      const label = useAd ? t('over.reviveAd') : t('over.reviveCoins', { n: ECONOMY.reviveCost });
+      const rv = button(this, 0, y, 460, 72, label, async () => {
+        if (!useAd && profile.coins < ECONOMY.reviveCost) { audio.ui('error'); rv.setLabel(t('over.noCoins')); return; }
+        rv.setEnabled(false);
+        const ok = useAd ? await ads.showRewarded(t('ad.revive')) : (addCoins(-ECONOMY.reviveCost), true);
+        if (!ok) { rv.setEnabled(true); return; }
+        m.close();
+        this.overModal = null;
+        this.g.revive();
+      }, { color: C.green, icon: useAd ? 'k-video' : 'gi-two-coins', size: 26 });
+      rv.setName('revive');
+      b.add(rv);
+      y += 92;
+    }
+    const restart = button(this, -120, H / 2 - 70, 220, 80, t('over.again'), () => { ads.afterGame(); this.startRun(this.mode); }, { color: C.red, size: 30 });
+    restart.setName('restart');
+    b.add(restart);
+    b.add(button(this, 125, H / 2 - 70, 200, 80, t('over.home'), () => { ads.afterGame(); this.scene.start('Title'); }, { color: C.card, icon: 'k-home', size: 30, sound: 'back' }));
+    // 점수와 기록을 하나씩 세어 올린다
+    (async () => {
+      // 창이 먼저 닫히면(다시 시작·이어하기) 멈춘다
+      await this.uiAnim(600, (p) => { if (big.scene) big.setText(fmt(g.score * easeOut(p))); });
+      for (let i = 0; i < rows.length && big.scene; i++) {
+        const v = rows[i][1];
+        await this.uiAnim(220, (p) => { if (vals[i].scene) vals[i].setText(fmt(v * p)); });
+        audio.count(3);
+      }
+    })();
+  }
+
+  openPause() {
+    if (this.paused || this.overModal) return;
+    this.paused = true;
+    this.handChanged();
+    const m = modal(this, 520, 640);
+    m.layer.setName('pause');
+    const b = m.box;
+    b.add(text(this, 0, -240, t('pause.title'), 56, C.text, { maxW: 460 }));
+    const resume = () => { m.close(); this.paused = false; this.handChanged(); };
+    b.add(button(this, 0, -120, 380, 80, t('pause.resume'), resume, { color: C.red, size: 32 }).setName('resume'));
+    b.add(button(this, 0, -15, 380, 76, t('pause.restart'), () => { m.close(); this.paused = false; this.startRun(this.mode === 'tutorial' ? 'normal' : this.mode); }, { color: C.blue, size: 28 }));
+    b.add(button(this, 0, 85, 380, 76, t('pause.settings'), () => openSettings(this), { color: C.card, icon: 'k-gear', size: 28 }));
+    b.add(button(this, 0, 185, 380, 76, t('pause.quit'), () => { this.scene.start('Title'); }, { color: C.card, icon: 'k-home', size: 28, sound: 'back' }));
+  }
+
+  // 그리기
+  // 블록 한 칸 뷰 (기본 이미지 + 자석 바늘 + 고정 극 + 섬광)
+  private makeBlockView(): BlockView {
+    const base = this.add.image(0, 0, 'flash');
+    const needle = this.add.image(0, 0, 'needle');
+    const pole = this.add.image(0, 0, 'pole-N');
+    const flash = this.add.image(0, 0, 'flash').setAlpha(0);
+    const c = this.add.container(0, 0, [base, needle, pole, flash]);
+    return { c, base, needle, pole, flash, key: '', seen: true };
+  }
+
+  private syncBlock(v: BlockView, b: { color: number; gold: boolean; mag: { angle: number } | null; fixed: string | null; flash?: number }) {
+    const key = blockKey(this.skinId, b.color, b.gold);
+    if (v.key !== key) { v.base.setTexture(key); v.key = key; }
+    v.needle.setVisible(!!b.mag);
+    if (b.mag) v.needle.setRotation(b.mag.angle);
+    v.pole.setVisible(!!b.fixed);
+    if (b.fixed && v.pole.texture.key !== `pole-${b.fixed}`) v.pole.setTexture(`pole-${b.fixed}`);
+    v.flash.setAlpha(Math.min(0.85, b.flash ?? 0));
+  }
+
+  // 트레이·드래그용 블록 모양 (중심 기준)
+  private pieceView(p: Piece, s: number, shadow: boolean) {
+    const c = this.add.container(0, 0);
+    const k = s / CELL_IN_TEX;
+    if (shadow) for (const cell of p.cells) {
+      c.add(this.add.image((cell.x - p.w / 2 + 0.5) * s + s * 0.12, (cell.y - p.h / 2 + 0.5) * s + s * 0.28, 'shadow').setScale(k * 0.95));
+    }
+    for (const cell of p.cells) {
+      const v = this.makeBlockView();
+      this.syncBlock(v, { color: p.color, gold: p.gold, mag: cell.d == null ? null : { angle: cell.d * Math.PI / 4 }, fixed: cell.fixed });
+      v.c.setPosition((cell.x - p.w / 2 + 0.5) * s, (cell.y - p.h / 2 + 0.5) * s).setScale(k);
+      c.add(v.c);
+    }
+    return c;
+  }
+
+  private pieceCellSize(p: Piece) {
+    return Math.min((TW / 3) * 0.82 / Math.max(p.w, 2.5), TH * 0.82 / Math.max(p.h, 2.5), CS * 0.72);
+  }
+
+  private lastNow = 0;
+  update() {
+    // Phaser 의 delta 는 프레임이 많이 느려지면 16ms 로 바뀌므로 실제 경과 시간을 직접 잰다 (한 프레임 최대 100ms)
+    const now = performance.now();
+    const real = this.lastNow ? Math.min(100, now - this.lastNow) : 16;
+    this.lastNow = now;
+    // 히트스톱·일시정지 중에는 게임 시간이 멈춘다 (화면·UI 숫자는 계속 움직인다)
+    const dt = this.paused || now < this.freezeUntil ? 0 : real;
+    this.clock += dt;
+    for (let i = this.tweensQ.length - 1; i >= 0; i--) {
+      const tw = this.tweensQ[i];
+      tw.t += dt;
+      const p = Math.min(1, tw.t / tw.ms);
+      tw.fn(p);
+      if (p >= 1) { this.tweensQ.splice(i, 1); tw.resolve(); }
+    }
+    for (let i = this.uiAnims.length - 1; i >= 0; i--) {
+      const a = this.uiAnims[i];
+      a.t += real;
+      const k = Math.min(1, a.t / a.ms);
+      a.fn(k);
+      if (k >= 1) { this.uiAnims.splice(i, 1); a.resolve(); }
+    }
+    const s = dt / 1000;
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life += s;
+      if (p.life >= p.max) { p.img.destroy(); this.particles.splice(i, 1); continue; }
+      p.vy += p.gravity * s;
+      p.vx *= 0.985;
+      p.img.x += p.vx * s;
+      p.img.y += p.vy * s;
+      if (p.spark) p.img.setRotation(Math.atan2(p.vy, p.vx));
+      else p.img.rotation += p.vr * s;
+      if (p.fade) p.img.setAlpha((1 - p.life / p.max) * (p.gravity < 0 ? 0.55 : 1));
+    }
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const r = this.rings[i];
+      r.t += s;
+      const k = r.t / r.max;
+      if (k >= 1) { r.img.destroy(); this.rings.splice(i, 1); continue; }
+      r.img.setScale(r.r * easeOut(k)).setAlpha(1 - k);
+    }
+    for (let i = this.floats.length - 1; i >= 0; i--) {
+      const f = this.floats[i];
+      f.t += s / 1.1;
+      if (f.t >= 1) { f.obj.destroy(); this.floats.splice(i, 1); continue; }
+      // 커졌다 줄면서 위로
+      const pop = f.t < 0.12 ? 0.4 + (f.t / 0.12) * 0.85 : 1.25 - Math.min(0.25, (f.t - 0.12) * 1.2);
+      f.obj.setAlpha(Math.min(1, 2.2 * (1 - f.t))).setScale(pop).setRotation(f.rot * (1 - f.t));
+      f.obj.y = f.y - easeOut(f.t) * 54;
+    }
+    const rs = real / 1000;
+    this.trauma = Math.max(0, this.trauma - rs * 1.6);
+    this.punchA *= Math.pow(0.0004, rs);
+    this.boardFlash *= Math.pow(0.0005, rs);
+    this.backdrop.update(real);
+    this.updateScore();
+    this.drawBoard();
+    this.drawTray();
+    this.drawDrag();
+    this.drawHand(real);
+  }
+
+  // 표시 점수가 실제 점수를 따라 올라간다
+  private updateScore() {
+    const score = this.g.score;
+    if (this.shownScore === score) return;
+    const gap = score - this.shownScore;
+    this.shownScore += gap > 0 ? Math.max(1, Math.ceil(gap * 0.12)) : gap;
+    if (this.shownScore > score) this.shownScore = score;
+    this.scoreText.setText(this.shownScore.toLocaleString());
+    this.scoreLabel.x = this.scoreText.x + this.scoreText.width + 14;
+    if (!reduced() && gap > 3 && !this.tweens.isTweening(this.scoreText)) {
+      this.scoreText.setScale(1.12).setAngle(-1.5);
+      this.tweens.add({ targets: this.scoreText, scale: 1, angle: 0, duration: 220, ease: 'Back.Out' });
+    }
+  }
+
+  private drawBoard() {
+    const g = this.g;
+    const sh = this.trauma * this.trauma;
+    this.boardC.setPosition(BX + BS / 2 + (Math.random() - 0.5) * 32 * sh, BY + BS / 2 + (Math.random() - 0.5) * 32 * sh);
+    this.boardC.setRotation((Math.random() - 0.5) * 0.05 * sh);
+    this.boardC.setScale(1 + this.punchA);
+    this.flashRect.setAlpha(this.boardFlash > 0.01 ? this.boardFlash : 0);
+
+    // 드래그 미리보기: 놓일 칸 + 완성될 줄 / 카드 선택 중인 줄
+    const pv = this.preview;
+    pv.clear();
+    if (this.drag) {
+      const { gx, gy } = this.dropCell(this.drag);
+      const ok = g.canPlaceNow() && g.fits(this.drag.piece, gx, gy);
+      if (ok) {
+        const filled = g.board.map((r) => r.map(Boolean));
+        for (const c of this.drag.piece.cells) filled[gy + c.y][gx + c.x] = true;
+        pv.fillStyle(C.yellow, 0.2);
+        for (let y = 0; y < N; y++) if (filled[y].every(Boolean)) pv.fillRect(this.cellX(0), this.cellY(y), CS * N, CS);
+        for (let x = 0; x < N; x++) if (filled.every((r) => r[x])) pv.fillRect(this.cellX(x), this.cellY(0), CS, CS * N);
+      }
+      for (const c of this.drag.piece.cells) {
+        const x = gx + c.x, y = gy + c.y;
+        if (x < 0 || y < 0 || x >= N || y >= N) continue;
+        pv.fillStyle(ok ? C.green : C.red, ok ? 0.45 : 0.35);
+        pv.fillRoundedRect(this.cellX(x) + 3, this.cellY(y) + 3, CS - 6, CS - 6, CS * 0.14);
+      }
+    }
+    if (g.selectMode) {
+      pv.fillStyle(C.yellow, 0.3);
+      for (const l of g.selectMode.lines) {
+        if (l.axis === 'row') pv.fillRect(this.cellX(0), this.cellY(l.idx), CS * N, CS);
+        else pv.fillRect(this.cellX(l.idx), this.cellY(0), CS, CS * N);
+      }
+      pv.lineStyle(5, C.yellow, 0.6 + 0.3 * Math.sin(this.clock / 150)).strokeRoundedRect(-BS / 2 + 2, -BS / 2 + 2, BS - 4, BS - 4, 24);
+    }
+    this.tutorial?.drawHint(pv, this.clock);
+
+    // 블록 동기화
+    for (const v of this.views.values()) v.seen = false;
+    const k = CS / CELL_IN_TEX;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const b = g.board[y][x];
+      if (!b) continue;
+      let v = this.views.get(b);
+      if (!v) { v = this.makeBlockView(); this.views.set(b, v); this.blockLayer.add(v.c); }
+      v.seen = true;
+      this.syncBlock(v, b);
+      const sc = b.scale;
+      v.c.setVisible(sc > 0.01);
+      // 스쿼시는 바닥 기준: 납작해질 때 아래가 고정되도록 중심을 내린다
+      v.c.setPosition(this.cellX(x + b.ox) + CS / 2, this.cellY(y + b.oy) + CS / 2 + (1 - b.sy) * CS * 0.45);
+      v.c.setScale(k * sc * b.sx, k * sc * b.sy).setRotation(b.rot);
+    }
+    for (const [b, v] of this.views) if (!v.seen) { v.c.destroy(); this.views.delete(b); }
+  }
+
+  private drawTray() {
+    const g = this.g;
+    for (let i = 0; i < 3; i++) {
+      const p = g.tray[i];
+      if (p !== this.trayRefs[i]) {
+        this.trayViews[i]?.destroy();
+        this.trayViews[i] = p ? this.pieceView(p, this.pieceCellSize(p), false) : null;
+        if (this.trayViews[i]) this.trayC.add(this.trayViews[i]!);
+        this.trayRefs[i] = p;
+      }
+      const v = this.trayViews[i];
+      if (!v || !p) continue;
+      v.setVisible(!(this.drag && this.drag.slot === i));
+      const bob = reduced() ? 0 : Math.sin(this.clock / 520 + i * 2.1) * 4;
+      v.setPosition((TW / 3) * (i + 0.5), TH / 2 + bob);
+      const target = this.trayHover === i ? 1.12 : 1;
+      v.setScale(v.scale + (target - v.scale) * 0.3);
+      v.setAlpha(g.canPlaceAnywhere(p) ? 1 : 0.32);
+    }
+  }
+
+  private drawDrag() {
+    const d = this.drag;
+    if (!d) return;
+    d.tilt += (Phaser.Math.Clamp(d.vx * 0.02, -0.35, 0.35) - d.tilt) * 0.25;
+    d.vx *= 0.85;
+    d.grow += (1 - d.grow) * 0.25;
+    d.view.setPosition(d.x, d.y - d.lift).setRotation(reduced() ? 0 : d.tilt).setScale(1 + 0.08 * d.grow).setAlpha(0.96);
+  }
+
+  private drawHand(real: number) {
+    const t = this.time.now / 1000;
+    for (const cv of this.cards) {
+      if (this.tweens.isTweening(cv.c)) continue;
+      const i = cv.i;
+      const float = reduced() ? 0 : Math.sin(t * 1.96 + i * 1.2) * 4;
+      const u = (cv.c.getData('u') as number) ?? 0;
+      const lift = cv.hover ? -12 : 0;
+      cv.c.y += (HAND_Y + float + lift - cv.c.y) * Math.min(1, real / 60);
+      const targetAngle = reduced() ? 0 : cv.hover ? u * 14 : Math.sin(t * 1.96 + i * 1.2) * 1.5;
+      cv.c.angle += (targetAngle - cv.c.angle) * 0.2;
+      const sc = cv.hover ? 1.08 : 1;
+      cv.c.setScale(cv.c.scale + (sc - cv.c.scale) * 0.25);
+      cv.shine.setAlpha(cv.hover && !reduced() ? 0.9 : 0).setX(u * 40);
+    }
+  }
+}
+
+// 사용자가 보는 글자 단위로 자른다 (결합 문자·이모지가 깨지지 않게)
+function graphemes(s: string): string[] {
+  const Seg = (Intl as unknown as { Segmenter?: new (l?: string, o?: object) => { segment(s: string): Iterable<{ segment: string }> } }).Segmenter;
+  return Seg ? Array.from(new Seg(undefined, { granularity: 'grapheme' }).segment(s), (x) => x.segment) : [...s];
+}
+
+function MagnetGameStatsZero() {
+  return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, cards: 0, overloads: 0, turns: 0, coins: 0, counted: false };
+}

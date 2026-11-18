@@ -1,0 +1,107 @@
+// 진입점: 글꼴 로드 → Phaser 게임 생성. 테스트용 window.__mb 훅도 여기서 연다
+import Phaser from 'phaser';
+import { BootScene } from './scenes/BootScene';
+import { TitleScene } from './scenes/TitleScene';
+import { GameScene } from './scenes/GameScene';
+import { ShopScene } from './scenes/ShopScene';
+import { AchievementsScene } from './scenes/AchievementsScene';
+import { audio } from './audio';
+import { profile, save } from './save';
+import { DW, DH, ZOOM, C, applyTheme } from './ui';
+import type { Mode } from './logic';
+import type { CardType } from './data';
+
+async function loadFont() {
+  try {
+    const face = new FontFace('Black Han Sans', `url(${import.meta.env.BASE_URL}assets/BlackHanSans.woff2)`);
+    document.fonts.add(await Promise.race([face.load(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))]));
+  } catch { /* 글꼴이 없으면 시스템 글꼴로 */ }
+}
+
+async function start() {
+  await loadFont();
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game',
+    backgroundColor: '#f2ead8',
+    scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH, width: DW * ZOOM, height: DH * ZOOM },
+    // maxTextures 1: Phaser 4 의 다중 텍스처 배치에서 카드·글자가 다른 텍스처로 그려지는 문제를 피한다
+    render: { antialias: true, roundPixels: false, maxTextures: 1 },
+    input: { activePointers: 2 },
+    audio: { disableWebAudio: false },
+    scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene],
+  });
+  audio.init(game);
+  exposeTestHooks(game);
+}
+
+// 테스트·디버그 훅 (게임 진행에는 쓰이지 않음)
+function exposeTestHooks(game: Phaser.Game) {
+  const sc = () => game.scene.getScene('Game') as GameScene;
+  const gm = () => sc().g;
+  // 같은 씬을 멈췄다 바로 시작하면 멈춘 채로 남으므로, 이미 켜진 씬은 restart 한다
+  const switchTo = (key: string, data?: object) => {
+    for (const s of game.scene.getScenes(true)) if (s.scene.key !== key) s.scene.stop();
+    if (game.scene.isActive(key)) game.scene.getScene(key).scene.restart(data);
+    else game.scene.start(key, data);
+  };
+  (window as unknown as Record<string, unknown>).__mb = {
+    ready: () => game.scene.isActive('Game') && !!sc().g,
+    scenes: () => game.scene.getScenes(true).map((s) => s.scene.key),
+    go: (key: string, data?: object) => switchTo(key, data),
+    start: (mode: Mode = 'normal') => switchTo('Game', { mode }),
+    profile: () => JSON.parse(JSON.stringify(profile)),
+    // 재생 중인 배경음악 키 목록 (겹침 검사용)
+    bgm: () => game.sound.getAllPlaying().map((s) => s.key).filter((k) => k.startsWith('bgm_')),
+    setProfile: (p: Partial<typeof profile>) => { Object.assign(profile, p); save(); },
+    // 스킨(테마) 바로 바꾸기. 다음에 여는 씬부터 적용
+    lang: () => document.documentElement.lang,
+    theme: () => ({ id: C.themeId, paper: C.paper, plate: C.plate }),
+    setSkin: (id: string) => { profile.skin = id; if (!profile.skins.includes(id)) profile.skins.push(id); save(); applyTheme(id); },
+    state: () => {
+      const g = gm(), s = sc();
+      return {
+        score: g.score, best: g.best, combo: g.combo, mult: g.mult, multTurns: g.multTurns, busy: g.busy, over: g.over,
+        select: !!g.selectMode, hand: g.hand.slice(), mode: g.mode, piecesLeft: g.piecesLeft, revived: g.revived, paused: s.paused,
+        tray: g.tray.map((p) => (p ? p.key : null)), traySize: g.tray.map((p) => (p ? [p.w, p.h] : null)),
+        board: g.board.map((r) => r.map((b) => (!b ? '.' : b.gold ? 'G' : b.fixed ? b.fixed.toLowerCase()
+          : b.mag ? String(b.mag.d) : b.color === 4 ? 'B' : '#')).join('')),
+        magnetChance: g.magnetChance(), anims: s.animating, log: g.evlog.slice(), shownScore: s.shownScore, runStats: { ...g.runStats },
+        tutorial: s.mode === 'tutorial', tally: s.tallyText, canPlace: g.canPlaceNow(),
+      };
+    },
+    seed: (n: number) => gm().seed(n),
+    restart: (mode?: Mode) => sc().startRun(mode ?? sc().mode),
+    setBoard: (rows: string[]) => sc().setBoardRows(rows),
+    setTray: (keys: (string | null)[], specs?: object[][]) => sc().setTrayKeys(keys, specs as never),
+    setScore: (n: number) => { gm().score = n; sc().statsChanged(); },
+    giveCard: (t: CardType) => gm().addCard(t),
+    resolve: () => gm().runBusy(() => gm().cascade()),
+    cell: (x: number, y: number) => sc().cellCenter(x, y),
+    slot: (i: number) => sc().slotCenter(i),
+    card: (i: number) => sc().cardCenter(i),
+    dropPoint: (i: number, gx: number, gy: number, touch = false) => sc().dropPoint(i, gx, gy, touch),
+    // 이름 붙은 버튼(모달·메뉴) 화면 좌표
+    button: (name: string) => {
+      for (const s of game.scene.getScenes(true)) {
+        let found: Phaser.GameObjects.Container | null = null;
+        const walk = (list: Phaser.GameObjects.GameObject[]) => {
+          for (const o of list) {
+            if (found) return;
+            if (o.name === name && o instanceof Phaser.GameObjects.Container) { found = o; return; }
+            if (o instanceof Phaser.GameObjects.Container) walk(o.list);
+          }
+        };
+        walk(s.children.list);
+        if (found) {
+          const m = (found as Phaser.GameObjects.Container).getWorldTransformMatrix();
+          const r = game.canvas.getBoundingClientRect(), k = r.width / game.scale.width * ZOOM;
+          return { x: r.left + m.tx * k, y: r.top + m.ty * k };
+        }
+      }
+      return null;
+    },
+  };
+}
+
+start();
