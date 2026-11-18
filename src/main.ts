@@ -60,7 +60,7 @@ function exposeTestHooks(game: Phaser.Game) {
         board: g.board.map((r) => r.map((b) => (!b ? '.' : b.gold ? 'G' : b.fixed ? b.fixed.toLowerCase()
           : b.mag ? String(b.mag.d) : b.color === 4 ? 'B' : '#')).join('')),
         magnetChance: g.magnetChance(), anims: s.animating, log: g.evlog.slice(), shownScore: s.shownScore, runStats: { ...g.runStats },
-        tutorial: s.mode === 'tutorial', tally: s.tallyText,
+        tutorial: s.mode === 'tutorial', tally: s.tallyText, canPlace: g.canPlaceNow(),
       };
     },
     seed: (n: number) => gm().seed(n),

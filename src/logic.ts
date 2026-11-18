@@ -62,6 +62,8 @@ export class MagnetGame {
   runStats: RunStats = MagnetGame.emptyStats();
   evlog: string[] = []; // 테스트용 사건 기록 ('spin', 'clear')
   private uid = 0;
+  private spinning = 0; // 지금 돌고 있는 자석 룰렛 수
+  private queue: (() => Promise<void>)[] = []; // 진행 중인 턴 뒤에 이어서 처리할 턴
   private rng: () => number = mulberry32(Date.now());
 
   constructor(private fx: Fx) {}
@@ -85,6 +87,7 @@ export class MagnetGame {
     this.hand = [];
     this.score = 0; this.combo = 0; this.mult = 1; this.multTurns = 0;
     this.busy = false; this.over = false; this.selectMode = null; this.uid = 0; this.revived = false;
+    this.spinning = 0; this.queue = [];
     this.best = best;
     this.piecesLeft = mode === 'daily' ? DAILY_PIECES : Infinity;
     this.runStats = MagnetGame.emptyStats();
@@ -183,6 +186,7 @@ export class MagnetGame {
     const total = Math.max(...items.map((it) => it.ms));
     const lead = items.reduce((a, b) => (b.ms > a.ms ? b : a));
     let lastStep: number | null = null;
+    this.spinning++;
     await this.fx.tween(total, (p) => {
       const t = p * total;
       for (const it of items) {
@@ -193,6 +197,7 @@ export class MagnetGame {
       const step = Math.floor(lead.b.mag!.angle / (Math.PI / 4));
       if (step !== lastStep) { lastStep = step; this.fx.play('tick'); }
     });
+    this.spinning--;
     for (const it of items) { it.b.mag!.d = it.d; it.b.mag!.angle = it.d * Math.PI / 4; }
   }
 
@@ -426,10 +431,18 @@ export class MagnetGame {
   }
 
   // ------------------------------------------------------------------ 턴 진행
+  // 지금 블록을 놓을 수 있나: 턴 처리 중이 아니거나, 자석이 돌고만 있을 때(블록이 칸을 옮기지 않는 구간)
+  canPlaceNow() { return !this.over && !this.selectMode && (!this.busy || this.spinning > 0); }
+
   async runBusy(fn: () => Promise<void>) {
+    // 이미 턴을 처리 중이면(자석 회전 중에 놓은 블록) 그 턴이 끝난 뒤 이어서 처리한다
+    if (this.busy) { this.queue.push(fn); return; }
     this.busy = true;
     this.fx.handChanged();
-    try { await fn(); } finally {
+    try {
+      await fn();
+      while (this.queue.length) await this.queue.shift()!();
+    } finally {
       this.busy = false;
       this.fx.statsChanged();
       this.fx.handChanged();
@@ -438,23 +451,28 @@ export class MagnetGame {
     }
   }
 
+  // 블록은 바로 판에 올리고 착지 연출을 시작한다. 이어지는 처리(줄 지우기·회전·연쇄)는
+  // 다른 턴이 진행 중이면(자석 회전 중에 놓은 경우) 그 턴이 끝난 뒤에 한다
   placePiece(slot: number, gx: number, gy: number) {
     const piece = this.tray[slot]!;
     this.tray[slot] = null;
+    const placed: Block[] = [];
+    for (const c of piece.cells) {
+      const b = this.newBlock(piece.color, piece.gold, c.d, c.fixed);
+      this.board[gy + c.y][gx + c.x] = b;
+      placed.push(b);
+      b.oy = -0.6;
+    }
+    this.fx.play('drop');
+    this.runStats.turns++;
+    if (this.mode === 'daily') this.piecesLeft--;
+    this.addScore(SCORE.cell * piece.cells.length, { x: gx + piece.w / 2, y: gy, color: 0xcfd6ff, tally: false });
+    const landed = this.landPiece(placed, gx, gy, piece);
     return this.runBusy(async () => {
-      const placed: Block[] = [], placedMagnets: Block[] = [];
-      for (const c of piece.cells) {
-        const b = this.newBlock(piece.color, piece.gold, c.d, c.fixed);
-        this.board[gy + c.y][gx + c.x] = b;
-        placed.push(b);
-        if (b.mag) placedMagnets.push(b);
-        b.oy = -0.6;
-      }
-      this.fx.play('drop');
-      this.runStats.turns++;
-      if (this.mode === 'daily') this.piecesLeft--;
-      this.addScore(SCORE.cell * piece.cells.length, { x: gx + piece.w / 2, y: gy, color: 0xcfd6ff, tally: false });
-      await this.landPiece(placed, gx, gy, piece);
+      await landed;
+      // 앞 턴의 폭발 등으로 이미 사라진 블록은 빼고 돌린다
+      const alive = new Set(this.board.flat());
+      const placedMagnets = placed.filter((b) => b.mag && alive.has(b));
       const stats: TurnStats = { clears: 0, attracts: 0, oob: 0 };
       // 놓아서 줄이 완성되면 자석이 돌기 전에 줄부터 지운다 (지운 뒤에는 남은 자석이 모두 회전)
       if (!(await this.clearFullLines(stats))) await this.spin(placedMagnets);

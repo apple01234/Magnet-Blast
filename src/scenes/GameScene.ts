@@ -281,7 +281,8 @@ export class GameScene extends Phaser.Scene implements Fx {
         if (cx >= 0 && cy >= 0 && cx < N && cy < N) g.selectAt(cx, cy);
         return;
       }
-      if (g.busy || g.over || this.drag || !this.inTray(x, y)) return;
+      // 턴 처리 중에도 블록은 집어 들 수 있다 (놓는 건 canPlaceNow 일 때만)
+      if (g.over || this.drag || !this.inTray(x, y)) return;
       const slot = this.traySlotAt(x);
       const piece = g.tray[slot];
       if (!piece || (this.tutorial && !this.tutorial.allowSlot(slot))) return;
@@ -304,7 +305,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       this.drag = null;
       d.view.destroy();
       const { gx, gy } = this.dropCell(d);
-      if (!this.paused && this.g.fits(d.piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(d.slot, gx, gy))) this.g.placePiece(d.slot, gx, gy);
+      if (!this.paused && this.g.canPlaceNow() && this.g.fits(d.piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(d.slot, gx, gy))) this.g.placePiece(d.slot, gx, gy);
       else audio.play('back');
     };
     this.input.on('pointerup', up);
@@ -842,7 +843,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     pv.clear();
     if (this.drag) {
       const { gx, gy } = this.dropCell(this.drag);
-      const ok = g.fits(this.drag.piece, gx, gy);
+      const ok = g.canPlaceNow() && g.fits(this.drag.piece, gx, gy);
       if (ok) {
         const filled = g.board.map((r) => r.map(Boolean));
         for (const c of this.drag.piece.cells) filled[gy + c.y][gx + c.x] = true;

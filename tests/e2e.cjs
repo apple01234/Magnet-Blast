@@ -12,7 +12,7 @@ function watchErrors(page, errors) {
 }
 
 const state = (page) => page.evaluate(() => window.__mb.state());
-const waitFn = (page, src, timeout = 10000) => page.waitForFunction(`(() => { try { return !!(${src})(window.__mb); } catch { return false; } })()`, null, { timeout });
+const waitFn = (page, src, timeout = 10000) => page.waitForFunction(`(() => { try { return !!(${src})(window.__mb); } catch { return false; } })()`, null, { timeout, polling: 30 });
 const waitState = (page, fnSrc, timeout = 10000) => waitFn(page, `mb => mb.ready() && (${fnSrc})(mb.state())`, timeout);
 const idle = (page) => waitState(page, 's => !s.busy && s.anims === 0');
 const hook = (page, fn, ...args) => page.evaluate(([f, a]) => window.__mb[f](...a), [fn, args]);
@@ -102,6 +102,37 @@ async function desktop(browser) {
   assert.strictEqual(s.log[0], 'clear', `처리 순서 ${s.log}`);
   assert.strictEqual(s.board[7], EMPTY);
   console.log(`  ✓ 줄 클리어가 자석 회전보다 먼저 (${s.log.join(' → ')})`);
+
+  // 2-2) 자석이 도는 동안에도 다음 블록을 놓을 수 있다 (들고 기다리다 회전 중에 놓기)
+  await hook(page, 'restart');
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ d: 0 }]]);
+  // 다음 블록을 먼저 들고 목표 칸 위에서 기다리다가, 앞 블록이 놓이면 조건이 맞는 순간 손을 뗀다
+  const holdAndDrop = async (slot, gx, gy, cond, placeFirst) => {
+    const from = await hook(page, 'slot', slot), to = await hook(page, 'dropPoint', slot, gx, gy);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 3 });
+    await page.evaluate(placeFirst);
+    await waitState(page, cond);
+    await page.mouse.up();
+  };
+  await holdAndDrop(1, 5, 5, 's => s.busy && s.canPlace', () => { window.__mbScene.g.placePiece(0, 0, 0); });
+  await idle(page);
+  s = await state(page);
+  assert.ok(/[0-7]/.test(s.board[0][0]), '첫 블록(자석)');
+  assert.strictEqual(plain(s.board[5])[5], '#', '회전 중에 놓은 블록');
+  assert.strictEqual(s.tray[1], null);
+  assert.strictEqual(s.runStats.turns, 2);
+  // 블록이 실제로 움직이는 중(줄 지우기)에는 놓이지 않는다
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, '#######.']);
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0']);
+  await holdAndDrop(1, 0, 0, 's => s.busy && !s.canPlace && s.log.includes("clear")', () => { window.__mbScene.g.placePiece(0, 7, 7); });
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.tray[1], 'dot0', '줄 지우는 중에는 놓이지 않음');
+  assert.strictEqual(s.board[0], EMPTY);
+  console.log('  ✓ 자석 회전 중 블록 배치 (줄 지우기·폭발 중에는 거부)');
 
   // 3) 인력 → 3x3 슈퍼 폭탄
   await hook(page, 'restart');
