@@ -1,5 +1,5 @@
-// 출시 전에 바꿔야 하는 값들을 한곳에 모았다.
-// 지금 값은 Google이 공개한 "테스트 광고" ID라 실제 수익이 나지 않는다. AdMob 콘솔에서 만든 ID로 교체할 것.
+// 출시 전에 바꿀 값들.
+// 광고 ID는 지금 Google 테스트 ID다. AdMob 에서 받은 ID로 바꿀 것.
 export const ADMOB = {
   android: {
     rewarded: 'ca-app-pub-3940256099942544/5224354917',

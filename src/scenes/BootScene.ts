@@ -1,13 +1,13 @@
-// 에셋 로딩 + 텍스처 굽기 → 타이틀
+// 에셋 로딩, 텍스처 굽기
 import Phaser from 'phaser';
 import { SAMPLE_KEYS, BGM_KEYS } from '../audio';
 import { makeBaseTextures, ensureSkin } from '../textures';
 import { profile } from '../save';
-import { ZOOM, DW, DH, C } from '../ui';
+import { ZOOM, DW, C } from '../ui';
 
 const FX = ['spark_04', 'star_06', 'circle_05', 'light_02', 'flare_01', 'smoke_04', 'magic_02', 'trace_01'];
 const K_ICONS = ['gear', 'pause', 'home', 'musicOn', 'musicOff', 'audioOn', 'audioOff', 'star', 'locked', 'checkmark', 'trophy', 'shoppingCart', 'question', 'video', 'return', 'information', 'cross', 'medal1', 'right', 'left'];
-const GI_ICONS = ['unlit-bomb', 'cross-mark', 'flat-hammer', 'paint-bucket', 'card-joker', 'falling-boulder', 'cycle', 'clockwise-rotation', 'magnet', 'lightning-dissipation', 'magnet-blast', 'trophy', 'two-coins', 'calendar'];
+const GI_ICONS = ['unlit-bomb', 'cross-mark', 'flat-hammer', 'paint-bucket', 'card-joker', 'falling-boulder', 'cycle', 'clockwise-rotation', 'magnet', 'lightning-dissipation', 'trophy', 'two-coins', 'calendar'];
 
 export class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
@@ -19,10 +19,10 @@ export class BootScene extends Phaser.Scene {
     const w = Math.min(DW, vw) * 0.6, x = (vw - w) / 2, y = vh / 2;
     this.load.on('progress', (p: number) => {
       bar.clear();
-      bar.fillStyle(C.line).fillRoundedRect(x, y - 8, w, 16, 8);
-      bar.fillStyle(C.gold).fillRoundedRect(x, y - 8, Math.max(16, w * p), 16, 8);
+      bar.fillStyle(C.paper2).fillRoundedRect(x, y - 8, w, 16, 8);
+      bar.fillStyle(C.red).fillRoundedRect(x, y - 8, Math.max(16, w * p), 16, 8);
+      bar.lineStyle(3, C.ink).strokeRoundedRect(x, y - 8, w, 16, 8);
     });
-    void DH;
     const base = 'assets/';
     for (const k of FX) this.load.image(k, `${base}fx/${k}.png`);
     for (const k of K_ICONS) this.load.image(`k-${k}`, `${base}icons/k-${k}.png`);

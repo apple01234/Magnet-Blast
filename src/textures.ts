@@ -1,4 +1,4 @@
-// 런타임에 캔버스로 굽는 텍스처: 스킨별 블록, 자석 바늘, 고정 극 배지, 카드 앞면, 배경 그라데이션
+// 캔버스로 직접 굽는 텍스처: 스킨별 블록, 자석 바늘, 고정 극, 카드, 종이 결, 폭발 딱지
 import Phaser from 'phaser';
 import { CARD_COLORS, GOLD, type CardColor } from './data';
 import { skinById, type Skin } from './skins';
@@ -83,21 +83,19 @@ function drawBlock(ctx: CanvasRenderingContext2D, s: number, base: string, style
     ctx.fillStyle = 'rgba(255,255,255,0.65)';
     face([[-i, -i], [-i * 0.2, -i], [-i, -i * 0.2]], 'rgba(255,255,255,0.65)');
   } else {
-    // tile: 아래 두께(어두운 판) → 윗면 그라데이션 → 광택 → 외곽선
-    const r = s * 0.18;
-    ctx.fillStyle = shade(base, -0.45);
-    rrect(ctx, -h, -h + s * 0.07, h * 2, h * 2, r); ctx.fill();
-    const g = ctx.createLinearGradient(0, -h, 0, h);
-    if (gold) { g.addColorStop(0, '#fff3b0'); g.addColorStop(0.5, GOLD); g.addColorStop(1, '#d9820b'); }
-    else { g.addColorStop(0, shade(base, 0.22)); g.addColorStop(1, shade(base, -0.08)); }
-    ctx.fillStyle = g; rrect(ctx, -h, -h, h * 2, h * 2 - s * 0.06, r); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    rrect(ctx, -h + s * 0.08, -h + s * 0.06, h * 1.3, s * 0.12, s * 0.06); ctx.fill();
-    ctx.strokeStyle = shade(base, -0.5); ctx.lineWidth = Math.max(1, s * 0.045);
-    rrect(ctx, -h, -h, h * 2, h * 2 - s * 0.06 + s * 0.07, r); ctx.stroke();
+    // tile: 평평한 색면 + 잉크 외곽선 + 아래 두께 + 왼쪽 위 짧은 광택 획
+    const r = s * 0.14, ink = '#1f1d1a';
+    ctx.fillStyle = ink;
+    rrect(ctx, -h, -h + s * 0.02, h * 2, h * 2 + s * 0.06, r); ctx.fill();
+    ctx.fillStyle = shade(base, -0.28);
+    rrect(ctx, -h + s * 0.04, -h + s * 0.04, h * 2 - s * 0.08, h * 2 - s * 0.02, r * 0.8); ctx.fill();
+    ctx.fillStyle = gold ? GOLD : base;
+    rrect(ctx, -h + s * 0.04, -h + s * 0.04, h * 2 - s * 0.08, h * 2 - s * 0.14, r * 0.8); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,250,235,0.8)'; ctx.lineWidth = s * 0.05; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-h + s * 0.16, -h + s * 0.32); ctx.lineTo(-h + s * 0.16, -h + s * 0.16); ctx.lineTo(-h + s * 0.34, -h + s * 0.16); ctx.stroke();
   }
   if (gold) {
-    ctx.fillStyle = style === 'neon' ? GOLD : '#7a4a00';
+    ctx.fillStyle = style === 'neon' ? GOLD : '#1f1d1a';
     ctx.font = `900 ${s * 0.5}px system-ui, sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('★', 0, s * 0.03);
@@ -119,31 +117,31 @@ export const blockKey = (skinId: string, color: number, gold: boolean) => `blk-$
 
 export function makeBaseTextures(scene: Phaser.Scene) {
   const s = CELL_IN_TEX, h = s / 2 - s * 0.05;
-  // 회전 자석: 나침반 바늘. 빨간 화살촉 = N극(위), 파란 꼬리 = S극. 눈이 덜 피로하도록 가늘게
+  // 회전 자석 바늘. 빨강이 N
   canvasTex(scene, 'needle', TEX, TEX, (ctx) => {
     ctx.translate(TEX / 2, TEX / 2);
-    const L = s * 0.64, W = s * 0.15;
-    ctx.fillStyle = 'rgba(20,24,52,0.28)';
-    rrect(ctx, -W * 0.9, -L / 2 - W * 0.3, W * 1.8, L + W * 0.5, W * 0.9); ctx.fill();
-    ctx.fillStyle = '#5b8fe0';
-    rrect(ctx, -W / 2, 0, W, L / 2, W / 2); ctx.fill();
-    ctx.fillStyle = '#ef5a68';
-    ctx.beginPath(); ctx.moveTo(0, -L / 2); ctx.lineTo(W * 0.85, 0); ctx.lineTo(-W * 0.85, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.beginPath(); ctx.arc(0, 0, W * 0.32, 0, Math.PI * 2); ctx.fill();
+    const L = s * 0.66, W = s * 0.17;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#1f1d1a'; ctx.lineWidth = s * 0.05;
+    ctx.fillStyle = '#2b59c3';
+    rrect(ctx, -W / 2, -W * 0.2, W, L / 2 + W * 0.2, W / 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e5452f';
+    ctx.beginPath(); ctx.moveTo(0, -L / 2); ctx.lineTo(W * 0.85, W * 0.1); ctx.lineTo(-W * 0.85, W * 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#faf4e6';
+    ctx.beginPath(); ctx.arc(0, 0, W * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   });
   // 고정 극: 극 색 테두리 + 원형 배지 글자
   for (const pole of ['N', 'S']) {
     canvasTex(scene, `pole-${pole}`, TEX, TEX, (ctx) => {
       ctx.translate(TEX / 2, TEX / 2);
-      const col = pole === 'N' ? '#ef5a68' : '#5b8fe0', r = s * 0.18;
-      ctx.strokeStyle = col; ctx.lineWidth = s * 0.08;
-      rrect(ctx, -h + s * 0.06, -h + s * 0.06, h * 2 - s * 0.12, h * 2 - s * 0.12, r * 0.8); ctx.stroke();
-      ctx.fillStyle = col;
-      ctx.beginPath(); ctx.arc(0, 0, s * 0.22, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = `900 ${s * 0.26}px system-ui, sans-serif`;
+      const col = pole === 'N' ? '#e5452f' : '#2b59c3', r = s * 0.14;
+      ctx.strokeStyle = col; ctx.lineWidth = s * 0.09;
+      rrect(ctx, -h + s * 0.1, -h + s * 0.1, h * 2 - s * 0.2, h * 2 - s * 0.26, r * 0.7); ctx.stroke();
+      ctx.fillStyle = col; ctx.strokeStyle = '#1f1d1a'; ctx.lineWidth = s * 0.045;
+      ctx.beginPath(); ctx.arc(0, -s * 0.03, s * 0.22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#faf4e6'; ctx.font = `900 ${s * 0.27}px system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(pole, 0, s * 0.015);
+      ctx.fillText(pole, 0, -s * 0.015);
     });
   }
   canvasTex(scene, 'flash', TEX, TEX, (ctx) => {
@@ -152,33 +150,58 @@ export function makeBaseTextures(scene: Phaser.Scene) {
   });
   canvasTex(scene, 'shadow', TEX, TEX, (ctx) => {
     ctx.translate(TEX / 2, TEX / 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.38)'; rrect(ctx, -h, -h, h * 2, h * 2, s * 0.18); ctx.fill();
+    ctx.fillStyle = 'rgba(31,29,26,0.55)'; rrect(ctx, -h, -h, h * 2, h * 2, s * 0.14); ctx.fill();
   });
   canvasTex(scene, 'shard', 16, 16, (ctx) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 16, 16); });
-  canvasTex(scene, 'bg-radial', 256, 256, (ctx) => {
-    const g = ctx.createRadialGradient(128, 110, 0, 128, 110, 190);
-    g.addColorStop(0, '#221a52'); g.addColorStop(1, '#0b0d1c');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+  // 종이 결
+  canvasTex(scene, 'paper', 256, 256, (ctx) => {
+    ctx.fillStyle = '#f2ead8'; ctx.fillRect(0, 0, 256, 256);
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 2600; i++) {
+      const v = rnd() < 0.5 ? '120,105,80' : '255,255,245';
+      ctx.fillStyle = `rgba(${v},${0.04 + rnd() * 0.08})`;
+      ctx.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1 + rnd() * 2);
+    }
+  });
+  // 충격파 고리 (얇은 원)
+  canvasTex(scene, 'ring', 128, 128, (ctx) => {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2); ctx.stroke();
+  });
+  // 만화 폭발 딱지: 노란 별 + 빨간 속 + 잉크 외곽선
+  canvasTex(scene, 'burst', 256, 256, (ctx) => {
+    const star = (n: number, ro: number, ri: number, wob: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < n * 2; i++) {
+        const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2, r = (i % 2 ? ri : ro) * (1 + Math.sin(i * 2.7) * wob);
+        const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r;
+        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      }
+      ctx.closePath();
+    };
+    ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = '#1f1d1a';
+    star(13, 118, 74, 0.08); ctx.fillStyle = '#f5bf2a'; ctx.fill(); ctx.stroke();
+    star(11, 72, 44, 0.1); ctx.fillStyle = '#e5452f'; ctx.fill(); ctx.lineWidth = 6; ctx.stroke();
   });
   // 카드 앞면 (2배 해상도로 굽고 0.5배로 그린다)
   for (const [name, col] of Object.entries(CARD_COLORS) as [CardColor, number][]) {
-    canvasTex(scene, `card-${name}`, 180, 256, (ctx) => {
-      const hex = '#' + col.toString(16).padStart(6, '0');
-      ctx.fillStyle = 'rgba(0,0,0,0.35)'; rrect(ctx, 4, 12, 172, 240, 22); ctx.fill();
-      ctx.fillStyle = '#fff'; rrect(ctx, 4, 4, 172, 240, 22); ctx.fill();
-      const g = ctx.createLinearGradient(0, 10, 0, 238);
-      g.addColorStop(0, shade(hex, 0.18)); g.addColorStop(1, shade(hex, -0.12));
-      ctx.fillStyle = g; rrect(ctx, 11, 11, 158, 226, 16); ctx.fill();
-      ctx.save(); ctx.translate(90, 112); ctx.rotate(0.49);
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(0, 0, 50, 72, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+    canvasTex(scene, `card-${name}`, 256, 256, (ctx) => {
+      ctx.translate(38, 0); // 2의 거듭제곱 크기 캔버스 가운데에 180x256 카드
+      const hx = '#' + col.toString(16).padStart(6, '0');
+      ctx.fillStyle = '#1f1d1a'; rrect(ctx, 12, 12, 164, 240, 16); ctx.fill();
+      ctx.fillStyle = '#1f1d1a'; rrect(ctx, 2, 2, 164, 240, 16); ctx.fill();
+      ctx.fillStyle = '#faf4e6'; rrect(ctx, 8, 8, 152, 228, 12); ctx.fill();
+      ctx.fillStyle = hx; rrect(ctx, 16, 16, 136, 212, 8); ctx.fill();
+      ctx.fillStyle = '#faf4e6'; ctx.strokeStyle = '#1f1d1a'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(84, 112, 50, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     });
   }
-  canvasTex(scene, 'card-shine', 180, 256, (ctx) => {
+  canvasTex(scene, 'card-shine', 256, 256, (ctx) => {
+    ctx.translate(38, 0);
     const g = ctx.createLinearGradient(0, 0, 180, 256);
     g.addColorStop(0.3, 'rgba(255,255,255,0)'); g.addColorStop(0.48, 'rgba(255,255,255,0.55)'); g.addColorStop(0.62, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g; rrect(ctx, 11, 11, 158, 226, 16); ctx.fill();
+    ctx.fillStyle = g; rrect(ctx, 16, 16, 136, 212, 8); ctx.fill();
   });
-  // 앱 아이콘·타이틀용 로고 블록
   ensureSkin(scene, 'classic');
 }

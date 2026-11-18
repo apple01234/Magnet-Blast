@@ -1,28 +1,33 @@
-// 배경: 천천히 흐르는 자기장 선 + 큰 사건마다 그 색으로 번지는 맥동
+// 배경: 종이 결 + 옅은 모눈 + 천천히 흔들리는 자기력선 두 줄. 큰 사건 때 색이 잠깐 번진다
 import Phaser from 'phaser';
-import { reduced } from './ui';
+import { reduced, C } from './ui';
 
 export class Backdrop {
-  private bg: Phaser.GameObjects.Image;
+  private paper: Phaser.GameObjects.TileSprite;
+  private grid: Phaser.GameObjects.Graphics;
   private lines: Phaser.GameObjects.Graphics;
-  private glow: Phaser.GameObjects.Image;
+  private wash: Phaser.GameObjects.Rectangle;
   private w = 0; private h = 0; private t = 0;
   pulseA = 0;
 
   constructor(scene: Phaser.Scene) {
-    this.bg = scene.add.image(0, 0, 'bg-radial').setOrigin(0).setDepth(-10);
+    this.paper = scene.add.tileSprite(0, 0, 16, 16, 'paper').setOrigin(0).setDepth(-10);
+    this.grid = scene.add.graphics().setDepth(-9);
     this.lines = scene.add.graphics().setDepth(-9);
-    this.glow = scene.add.image(0, 0, 'light_02').setDepth(-8).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    this.wash = scene.add.rectangle(0, 0, 16, 16, C.yellow, 0).setOrigin(0).setDepth(-8);
   }
 
   resize(vw: number, vh: number) {
     this.w = vw; this.h = vh;
-    this.bg.setDisplaySize(vw, vh);
-    this.glow.setPosition(vw / 2, vh * 0.45).setDisplaySize(Math.max(vw, vh) * 1.6, Math.max(vw, vh) * 1.6);
+    this.paper.setSize(vw, vh);
+    this.wash.setSize(vw, vh);
+    this.grid.clear().lineStyle(1, C.ink, 0.06);
+    for (let x = 0; x < vw; x += 40) this.grid.lineBetween(x, 0, x, vh);
+    for (let y = 0; y < vh; y += 40) this.grid.lineBetween(0, y, vw, y);
   }
 
   pulse(color: number, a: number) {
-    this.glow.setTint(color);
+    this.wash.fillColor = color;
     this.pulseA = Math.max(this.pulseA, a);
   }
 
@@ -30,18 +35,17 @@ export class Backdrop {
     this.t += reduced() ? 0 : dtMs / 1000;
     const { w, h, t } = this, g = this.lines;
     g.clear();
-    const LINES = 18;
-    for (let k = 0; k < LINES; k++) {
-      const base = (k + 0.5) / LINES * h, amp = h * (0.03 + 0.025 * Math.sin(k * 1.7));
-      g.lineStyle(2, k % 3 === 0 ? 0xef5a68 : k % 3 === 1 ? 0x5b8fe0 : 0x9678ff, k % 3 === 2 ? 0.09 : 0.13);
+    // N(빨강)·S(파랑) 자기력선
+    [[C.red, 0.3, 0], [C.blue, 0.72, 2.1]].forEach(([col, yk, ph]) => {
+      g.lineStyle(3, col, 0.16);
       g.beginPath();
-      for (let x = -10; x <= w + 10; x += 16) {
-        const y = base + Math.sin(x / w * 5 + t * 0.35 + k * 0.8) * amp + Math.sin(x / w * 11 - t * 0.2 + k) * amp * 0.35;
+      for (let x = -10; x <= w + 10; x += 20) {
+        const y = h * yk + Math.sin(x / w * 4 + t * 0.25 + ph) * h * 0.05;
         if (x < 0) g.moveTo(x, y); else g.lineTo(x, y);
       }
       g.strokePath();
-    }
-    this.pulseA *= Math.pow(0.08, dtMs / 1000);
-    this.glow.setAlpha(this.pulseA * 0.6);
+    });
+    this.pulseA *= Math.pow(0.05, dtMs / 1000);
+    this.wash.setAlpha(this.pulseA * 0.18);
   }
 }

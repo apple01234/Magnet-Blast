@@ -1,13 +1,13 @@
-// 게임 규칙 상수: 보드·자석·점수·카드·블록 모양
+// 규칙 상수, 카드, 블록 모양
 
 export const N = 8;
 // 방향 0~7: N, NE, E, SE, S, SW, W, NW (화면 위쪽이 N). 자석의 d = N극 끝이 가리키는 방향.
 export const DIRS: [number, number][] = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
 export const COLOR_COUNT = 8;
 export const GOLD = '#ffc83d';
-// 회전 자석 확률 = min(0.6, 0.3 × 2^(점수/4000)). 후반 눈 피로를 줄이려고 상한을 60%로 둔다
+// 칸이 특수 칸(회전 자석 또는 고정 극)이 될 확률 = min(0.6, 0.3 × 2^(점수/4000))
 export const MAG = { base: 0.3, max: 0.6, scoreFor2x: 4000 };
-export const FIXED_CHANCE = 0.1; // 블록 한 개에 N/S 고정 극 칸이 들어갈 확률 (블록당 최대 1칸)
+export const FIXED_SHARE = 0.7; // 특수 칸 중 N/S 고정 극이 차지하는 몫. 나머지가 회전 자석
 export const SCORE = { cell: 1, line: 100, bomb: 300, bombBlock: 20, oob: 150, gold: 50, overload: 2000, hammer: 50, colorBlock: 30 };
 export const HAND_MAX = 5;
 export const MAX_CASCADE = 10; // 라인 클리어 → 재회전 → 자력 판정 연쇄 상한
@@ -35,9 +35,7 @@ export const CARD_INFO: Record<CardType, CardDef> = {
 export const CARD_TYPES = Object.keys(CARD_INFO) as CardType[];
 export const CARD_COLORS: Record<CardColor, number> = { red: 0xe8323c, yellow: 0xe9b10c, green: 0x26a345, blue: 0x2a6fe8, black: 0x16161c };
 
-// =====================================================================
 // 블록 모양 (회전 변형 자동 생성)
-// =====================================================================
 type Cell = [number, number];
 const BASE_SHAPES: Record<string, [Cell[], number]> = {
   dot: [[[0, 0]], 3],

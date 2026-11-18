@@ -3,7 +3,7 @@
   "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "마그넷 블라스트 — 8x8 블록 배치 퍼즐 + 8방향 룰렛 자석 + 파워 카드 (Phaser 3)",
+  "description": "자석 블록 퍼즐",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -17,7 +17,7 @@
     "@capacitor/core": "^8.6.2",
     "@capacitor/haptics": "^8.0.2",
     "cordova-plugin-purchase": "^13.20.0",
-    "phaser": "^3.90.0"
+    "phaser": "^4.2.1"
   },
   "devDependencies": {
     "@capacitor/android": "^8.6.2",

@@ -1,8 +1,8 @@
-// 게임 화면: 점수 계산대 → 8x8 보드 → 트레이 → 카드 손패.
-// 규칙은 MagnetGame(logic.ts)이 맡고, 이 씬은 Fx 인터페이스를 구현해 그리기·소리·입력·메뉴를 맡는다.
+// 게임 화면. 위에서부터 점수판, 8x8 보드, 블록 트레이, 카드.
+// 규칙은 logic.ts 가 갖고 있고, 여기서는 Fx 를 구현해서 그리기·소리·입력만 한다.
 import Phaser from 'phaser';
 import { MagnetGame, GOLD_HEX, type Fx, type Block, type Piece, type BannerKind, type SoundName, type Mode } from '../logic';
-import { N, CARD_INFO, CARD_COLORS, HAND_MAX, DAILY_PIECES } from '../data';
+import { N, CARD_INFO, HAND_MAX, DAILY_PIECES } from '../data';
 import { skinById, hexToInt } from '../skins';
 import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
 import { profile, save, addCoins, dailyToday } from '../save';
@@ -14,7 +14,7 @@ import { ACHIEVEMENTS, checkAchievements, ctxFrom } from '../achievements';
 import { Backdrop } from '../backdrop';
 import { openSettings } from '../settings';
 import { Tutorial } from '../tutorial';
-import { DW, C, FONT, BODY, text, button, modal, toast, roundRect, reduced, fmt, easeOut, setupView } from '../ui';
+import { DW, C, FONT, BODY, text, button, modal, toast, inkBox, inkOn, hex, reduced, fmt, easeOut, setupView } from '../ui';
 
 // 레이아웃 (설계 좌표 720x1280 안)
 const BX = 50, BY = 300, BS = 620, PAD = 11, CS = (BS - PAD * 2) / N;
@@ -128,47 +128,45 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.tweensQ.length = 0; // 이전 판에서 기다리던 연출은 버린다
     this.shownScore = 0;
     this.scoreText.setText('0');
-    this.scoreLabel.x = this.scoreText.x + this.scoreText.width + 18;
+    this.scoreLabel.x = this.scoreText.x + this.scoreText.width + 14;
     this.tallyQ.length = 0;
     this.setTallyIdle(true);
     this.tBaseText.setText('0'); this.tMultText.setText('×1');
-    this.tLabel.setText(mode === 'daily' ? `오늘의 챌린지: 블록 ${DAILY_PIECES}개로 최고 점수` : '블록을 끌어다 놓으세요');
-    this.modeText.setText(mode === 'daily' ? `데일리 챌린지 · ${todayKey()}` : mode === 'tutorial' ? '튜토리얼' : '마그넷 블라스트');
+    this.tLabel.setText(mode === 'daily' ? `블록 ${DAILY_PIECES}개` : '');
+    this.modeText.setText(mode === 'daily' ? `오늘의 판 ${todayKey().slice(5).replace('-', '/')}` : mode === 'tutorial' ? '튜토리얼' : '');
     this.tutorial?.destroy();
     this.tutorial = mode === 'tutorial' ? new Tutorial(this) : null;
     this.statsChanged();
     this.handChanged();
   }
 
-  // =================================================================== 레이아웃 구성
+  // 레이아웃 구성
   private buildHud() {
     const r = this.root;
-    const pause = button(this, 56, 52, 76, 68, '', () => this.openPause(), { color: C.line, textColor: '#ffffff', icon: 'k-pause', iconOnly: true }).setName('pause');
+    const pause = button(this, 56, 52, 76, 68, '', () => this.openPause(), { color: C.card, icon: 'k-pause', iconOnly: true }).setName('pause');
     r.add(pause);
     this.modeText = text(this, DW / 2, 40, '', 22, C.dim);
     r.add(this.modeText);
-    r.add(text(this, 684, 30, 'BEST', 16, C.dim, { origin: [1, 0.5] }));
-    this.bestText = text(this, 684, 62, '0', 32, '#ffc83d', { origin: [1, 0.5] });
+    r.add(text(this, 684, 30, '최고', 18, C.dim, { origin: [1, 0.5] }));
+    this.bestText = text(this, 684, 62, '0', 32, C.text, { origin: [1, 0.5] });
     r.add(this.bestText);
-    this.scoreText = text(this, 36, 140, '0', 84, '#ffffff', { origin: [0, 0.5], shadow: true });
-    this.scoreLabel = text(this, 60, 156, 'SCORE', 20, C.dim, { origin: [0, 0.5] });
+    this.scoreText = text(this, 36, 140, '0', 84, C.text, { origin: [0, 0.5] });
+    this.scoreText.setShadow(5, 4, C.redS, 0, false, true); // 빨간 판이 살짝 어긋나게 찍힌 느낌
+    this.scoreLabel = text(this, 60, 158, '점', 30, C.text, { origin: [0, 0.5] });
     r.add([this.scoreText, this.scoreLabel]);
     // 점수 계산대: [기본 점수] × [배율]
     const box = (x: number, w: number, color: number) => {
       const c = this.add.container(x + w / 2, 222);
-      const g = this.add.graphics();
-      roundRect(g, -w / 2, -31 + 6, w, 62, 14, 0x000000, 0.45);
-      roundRect(g, -w / 2, -31, w, 62, 14, color);
-      g.fillStyle(0xffffff, 0.22).fillRoundedRect(-w / 2 + 6, -27, w - 12, 12, 6);
-      const t = text(this, w / 2 - 16, 0, '0', 44, '#ffffff', { origin: [1, 0.5] });
+      const g = inkBox(this.add.graphics(), -w / 2, -31, w, 62, color, { shadow: 5 });
+      const t = text(this, w / 2 - 16, 0, '0', 44, C.light, { origin: [1, 0.5] });
       c.add([g, t]);
       return [c, t] as const;
     };
-    this.tFire = this.add.image(250, 196, 'flare_01').setBlendMode(Phaser.BlendModes.ADD).setTint(0xff8a1a).setAlpha(0).setDisplaySize(460, 120);
+    this.tFire = this.add.image(343, 222, 'burst').setAlpha(0).setDisplaySize(190, 190); // 큰 점수일 때 배율 뒤에 터지는 딱지
     r.add(this.tFire);
-    [this.tBase, this.tBaseText] = box(36, 200, C.chip);
-    [this.tMult, this.tMultText] = box(278, 130, C.mult);
-    r.add([this.tBase, text(this, 257, 222, '×', 40, '#ff3d55'), this.tMult]);
+    [this.tBase, this.tBaseText] = box(36, 200, C.blue);
+    [this.tMult, this.tMultText] = box(278, 130, C.red);
+    r.add([this.tBase, text(this, 258, 222, '×', 40, C.text), this.tMult]);
     this.tLabel = text(this, 684, 222, '', 20, C.dim, { origin: [1, 0.5], font: BODY, bold: true, wrap: 250, align: 'right' });
     r.add(this.tLabel);
     this.chips = this.add.container(36, 274);
@@ -178,17 +176,17 @@ export class GameScene extends Phaser.Scene implements Fx {
   private buildBoard() {
     this.boardC = this.add.container(BX + BS / 2, BY + BS / 2);
     this.root.add(this.boardC);
-    const bg = this.add.graphics();
-    roundRect(bg, -BS / 2, -BS / 2 + 8, BS, BS, 24, 0x000000, 0.35);
-    roundRect(bg, -BS / 2, -BS / 2, BS, BS, 24, 0x0e1026, 0.94);
+    // 어두운 철판 + 모서리 리벳
+    const bg = inkBox(this.add.graphics(), -BS / 2, -BS / 2, BS, BS, C.plate, { r: 14, shadow: 9, line: 5 });
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      bg.fillStyle((x + y) % 2 ? 0x1a1f42 : 0x1d2349);
-      bg.fillRoundedRect(this.cellX(x) + 2, this.cellY(y) + 2, CS - 4, CS - 4, CS * 0.14);
+      bg.fillStyle((x + y) % 2 ? 0x34302b : 0x312d28);
+      bg.fillRoundedRect(this.cellX(x) + 3, this.cellY(y) + 3, CS - 6, CS - 6, 6);
     }
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bg.fillStyle(0x8d8478).fillCircle(sx * (BS / 2 - 6), sy * (BS / 2 - 6), 3);
     this.preview = this.add.graphics();
     this.blockLayer = this.add.container(0, 0);
     this.flashRect = this.add.graphics();
-    this.flashRect.fillStyle(0xffffff).fillRoundedRect(-BS / 2, -BS / 2, BS, BS, 24).setAlpha(0);
+    this.flashRect.fillStyle(C.card).fillRoundedRect(-BS / 2, -BS / 2, BS, BS, 14).setAlpha(0);
     this.fxLayer = this.add.container(0, 0);
     this.textLayer = this.add.container(0, 0);
     this.boardC.add([bg, this.preview, this.blockLayer, this.flashRect, this.fxLayer, this.textLayer]);
@@ -196,10 +194,7 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   private buildTray() {
     this.trayC = this.add.container(TX, TY);
-    const g = this.add.graphics();
-    roundRect(g, 0, 0, TW, TH, 22, 0x141833, 0.92);
-    g.lineStyle(2, C.line, 0.8).strokeRoundedRect(0, 0, TW, TH, 22);
-    this.trayC.add(g);
+    this.trayC.add(inkBox(this.add.graphics(), 0, 0, TW, TH, C.paper2, { r: 12 }));
     this.root.add(this.trayC);
   }
 
@@ -211,15 +206,13 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   private buildSelectPanel() {
     const c = this.add.container(TX + TW / 2, TY + TH / 2).setVisible(false);
-    const g = this.add.graphics();
-    roundRect(g, -TW / 2, -TH / 2, TW, TH, 22, 0x151935, 0.97);
-    g.lineStyle(3, C.gold).strokeRoundedRect(-TW / 2, -TH / 2, TW, TH, 22);
+    const g = inkBox(this.add.graphics(), -TW / 2, -TH / 2, TW, TH, C.yellow, { r: 12 });
     // 패널 뒤 트레이를 누르지 못하게 막는다
     const blocker = this.add.zone(0, 0, TW, TH).setInteractive();
-    this.selectMsg = text(this, 0, -38, '', 24, '#ffffff', { font: BODY, bold: true, wrap: TW - 40 });
-    const row = button(this, -200, 34, 170, 62, '가로줄', () => this.g.setSelectAxis('row'), { color: C.gold, size: 24 }).setName('axisRow');
-    const col = button(this, -10, 34, 170, 62, '세로줄', () => this.g.setSelectAxis('col'), { color: C.gold, size: 24 }).setName('axisCol');
-    const cancel = button(this, 190, 34, 150, 62, '취소', () => this.g.cancelSelect(), { color: C.line, textColor: '#ffffff', size: 24, sound: 'back' }).setName('selectCancel');
+    this.selectMsg = text(this, 0, -38, '', 26, C.text, { wrap: TW - 40 });
+    const row = button(this, -200, 34, 170, 62, '가로줄', () => this.g.setSelectAxis('row'), { color: C.card, size: 24 }).setName('axisRow');
+    const col = button(this, -10, 34, 170, 62, '세로줄', () => this.g.setSelectAxis('col'), { color: C.card, size: 24 }).setName('axisCol');
+    const cancel = button(this, 190, 34, 150, 62, '취소', () => this.g.cancelSelect(), { color: C.ink, size: 24, sound: 'back' }).setName('selectCancel');
     this.axisBtns = [row, col];
     c.add([blocker, g, this.selectMsg, row, col, cancel]);
     this.selectPanel = c;
@@ -266,7 +259,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   private bx(cx: number) { return -BS / 2 + PAD + cx * CS; }
   private by(cy: number) { return -BS / 2 + PAD + cy * CS; }
 
-  // =================================================================== 입력
+  // 입력
   private local(p: Phaser.Input.Pointer) { return { x: p.worldX - this.root.x, y: p.worldY - this.root.y }; }
   private inTray(x: number, y: number) { return x >= TX && x <= TX + TW && y >= TY && y <= TY + TH; }
   private traySlotAt(x: number) { return Phaser.Math.Clamp(Math.floor((x - TX) / (TW / 3)), 0, 2); }
@@ -323,13 +316,13 @@ export class GameScene extends Phaser.Scene implements Fx {
     return { gx: Math.round((left - BX - PAD) / CS), gy: Math.round((top - BY - PAD) / CS) };
   }
 
-  // =================================================================== Fx 구현 (logic.ts → 화면)
+  // Fx 구현 (logic.ts → 화면)
   tween(ms: number, fn: (p: number) => void) { return new Promise<void>((resolve) => this.tweensQ.push({ t: 0, ms, fn, resolve })); }
   private uiAnim(ms: number, fn: (p: number) => void) { return new Promise<void>((resolve) => this.uiAnims.push({ t: 0, ms, fn, resolve })); }
   play(name: SoundName, a?: number, b?: number) { audio.play(name, a, b); }
   blockColor(color: number, gold: boolean) { return gold ? GOLD_HEX : hexToInt(skinById(this.skinId).colors[color] ?? '#ffffff'); }
 
-  // 파편: 회전하는 사각 조각 + 짧은 불티(spark). 600개 상한
+  // 파편 (최대 600개)
   burst(cx: number, cy: number, colors: number[], count: number, speed = 1) {
     if (reduced()) count = Math.ceil(count / 3);
     const px = this.bx(cx), py = this.by(cy);
@@ -337,7 +330,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       const a = Math.random() * Math.PI * 2, sp = (120 + Math.random() * 450) * speed;
       const spark = i % 4 === 0;
       const img = this.add.image(px, py, spark ? 'trace_01' : 'shard').setTint(colors[i % colors.length]);
-      if (spark) img.setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(26, 6);
+      if (spark) img.setDisplaySize(26, 6);
       else { const s = 5 + Math.random() * 9; img.setDisplaySize(s, s); }
       this.fxLayer.add(img);
       this.particles.push({ img, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: 0, max: spark ? 0.3 + Math.random() * 0.25 : 0.5 + Math.random() * 0.6, vr: (Math.random() - 0.5) * 18, spark, gravity: 930, fade: true });
@@ -345,44 +338,45 @@ export class GameScene extends Phaser.Scene implements Fx {
     while (this.particles.length > 600) this.particles.shift()!.img.destroy();
   }
   ring(cx: number, cy: number, r: number, color: number) {
-    const img = this.add.image(this.bx(cx), this.by(cy), 'circle_05').setTint(color).setBlendMode(Phaser.BlendModes.ADD).setScale(0);
+    const img = this.add.image(this.bx(cx), this.by(cy), 'ring').setTint(color).setScale(0);
     this.fxLayer.add(img);
     this.rings.push({ img, t: 0, max: 0.45, r: (r * CS * 2.4) / 128 });
   }
   explosion(cx: number, cy: number) {
     const px = this.bx(cx), py = this.by(cy);
-    const flare = this.add.image(px, py, 'light_02').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd27a).setDisplaySize(CS * 6, CS * 6);
-    this.fxLayer.add(flare);
-    this.tweens.add({ targets: flare, alpha: 0, scale: flare.scale * 1.4, duration: 380, ease: 'Cubic.Out', onComplete: () => flare.destroy() });
-    const star = this.add.image(px, py, 'star_06').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffffff).setDisplaySize(CS * 3.5, CS * 3.5);
-    this.fxLayer.add(star);
-    this.tweens.add({ targets: star, alpha: 0, angle: 45, duration: 300, onComplete: () => star.destroy() });
+    // 만화 폭발 딱지가 튀어나왔다 사라진다
+    const pow = this.add.image(px, py, 'burst').setAngle(Math.random() * 40 - 20).setDisplaySize(CS * 1.2, CS * 1.2);
+    this.fxLayer.add(pow);
+    const s1 = pow.scale;
+    this.tweens.chain({ targets: pow, tweens: [
+      { scale: s1 * 3.2, duration: 110, ease: 'Back.Out' },
+      { scale: s1 * 3.6, alpha: 0, duration: 260, delay: 90 },
+    ], onComplete: () => pow.destroy() });
     const puffs = reduced() ? 2 : 6;
     for (let i = 0; i < puffs; i++) {
       const a = Math.random() * Math.PI * 2;
-      const img = this.add.image(px, py, 'smoke_04').setTint(0x6a6f99).setAlpha(0.55).setDisplaySize(CS * 1.6, CS * 1.6).setAngle(Math.random() * 360);
+      const img = this.add.image(px, py, 'smoke_04').setTint(0x8d8478).setAlpha(0.55).setDisplaySize(CS * 1.6, CS * 1.6).setAngle(Math.random() * 360);
       this.fxLayer.addAt(img, 0);
       this.particles.push({ img, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90 - 40, life: 0, max: 0.9, vr: (Math.random() - 0.5) * 2, spark: false, gravity: -40, fade: true });
     }
   }
   floatText(cx: number, cy: number, str: string, color: number, size: number) {
-    const t = text(this, this.bx(cx), this.by(cy), str, size, '#' + color.toString(16).padStart(6, '0'), { stroke: '#0a081e', strokeW: Math.max(4, size * 0.16) });
+    const t = text(this, this.bx(cx), this.by(cy), str, size, hex(color), { stroke: C.text, strokeW: Math.max(5, size * 0.18) });
     this.textLayer.add(t);
     this.floats.push({ obj: t, t: 0, rot: (Math.random() - 0.5) * 0.3, x: t.x, y: t.y });
   }
-  // 배너: 글자마다 튀어 들어와 출렁인 뒤 떠오르며 사라진다
+  // 가운데 배너. 글자가 하나씩 튀어나온다
   banner(str: string, kind: BannerKind = '') {
     const c = this.add.container(0, -BS / 2 + BS * 0.42);
     this.textLayer.add(c);
     if (kind === 'info') {
-      const t = text(this, 0, 0, str, 28, '#ffffff', { font: BODY, bold: true });
-      const g = this.add.graphics();
-      roundRect(g, -t.width / 2 - 20, -t.height / 2 - 8, t.width + 40, t.height + 16, 14, 0x0a0c1e, 0.9);
+      const t = text(this, 0, 0, str, 28, C.text);
+      const g = inkBox(this.add.graphics(), -t.width / 2 - 20, -t.height / 2 - 8, t.width + 40, t.height + 16, C.yellow, { shadow: 5 });
       c.add([g, t]);
     } else {
       const size = kind === 'overload' ? 64 : 56;
-      const color = kind === 'overload' ? '#ffc83d' : kind === 'combo' ? '#d9c8ff' : kind === 'red' ? '#ff8c9b' : '#ffffff';
-      const letters = [...str].map((ch) => text(this, 0, 0, ch, size, color, { stroke: '#0a081e', strokeW: 8, shadow: true }));
+      const color = kind === 'overload' ? C.yellowS : kind === 'red' ? C.redS : C.light;
+      const letters = [...str].map((ch) => text(this, 0, 0, ch, size, color, { stroke: C.text, strokeW: 9, shadow: 5 }));
       const total = letters.reduce((s, l) => s + l.width - 4, 0);
       let x = -total / 2;
       letters.forEach((l, i) => {
@@ -412,16 +406,16 @@ export class GameScene extends Phaser.Scene implements Fx {
       ], onComplete: done });
     }
   }
-  // 트라우마: 사건이 쌓일수록 흔들림이 제곱으로 커진다 (회전 포함)
+  // 흔들림은 trauma 제곱에 비례
   shake(a: number) { if (!reduced()) this.trauma = Math.min(1, this.trauma + a / 18); }
-  // 히트스톱: 큰 타격 순간 애니메이션을 아주 잠깐 멈춰 '쾅' 하는 무게를 만든다
+  // 히트스톱: 큰 타격 때 잠깐 멈춤
   hitstop(ms: number) { if (!reduced()) this.freezeUntil = Math.max(this.freezeUntil, performance.now() + ms); }
   flash(a: number) { this.boardFlash = Math.max(this.boardFlash, reduced() ? a * 0.3 : a); }
   punch(a: number) { if (!reduced()) this.punchA = Math.max(this.punchA, a); }
   pulse(color: number, a: number) { this.backdrop.pulse(color, a); }
   buzz(heavy = false) { audio.buzz(heavy); }
 
-  // ---- 점수 계산대 (게임 진행과 별개로 순서대로 재생) ----
+  // 점수판 연출. 게임 진행과 따로 큐로 돈다
   tally(base: number, mul: number, label: string) {
     this.tallyQ.push({ base, mul, label });
     if (!this.tallyRunning) this.runTally();
@@ -470,35 +464,32 @@ export class GameScene extends Phaser.Scene implements Fx {
     const g = this.g;
     this.bestText.setText(fmt(g.best));
     this.chips.removeAll(true);
-    const chips: [string, number, string][] = [[`자석 확률 ${Math.round(g.magnetChance() * 100)}%`, 0x151935, C.dim]];
-    if (g.mode === 'daily') chips.push([`남은 블록 ${Math.max(0, g.piecesLeft)}`, C.chip, '#ffffff']);
-    if (g.mult > 1) chips.push([`×${g.mult} 점수 · ${g.multTurns}턴`, C.gold, '#1a1300']);
-    if (g.combo >= 2) chips.push([`${g.combo}x COMBO`, C.purple, '#ffffff']);
+    const chips: [string, number][] = [];
+    if (g.mode === 'daily') chips.push([`남은 블록 ${Math.max(0, g.piecesLeft)}`, C.blue]);
+    if (g.mult > 1) chips.push([`점수 2배 (${g.multTurns}턴)`, C.yellow]);
+    if (g.combo >= 2) chips.push([`${g.combo}콤보`, C.red]);
     let x = 0;
-    for (const [label, bg, fg] of chips) {
-      const t = text(this, x + 14, 0, label, 18, fg, { origin: [0, 0.5], font: BODY, bold: true });
+    for (const [label, bg] of chips) {
+      const t = text(this, x + 14, 0, label, 20, inkOn(bg), { origin: [0, 0.5] });
       const w = t.width + 28;
-      const gr = this.add.graphics();
-      roundRect(gr, x, -16, w, 32, 16, bg, 0.9);
-      if (bg === 0x151935) gr.lineStyle(2, C.line).strokeRoundedRect(x, -16, w, 32, 16);
-      this.chips.add([gr, t]);
-      x += w + 10;
+      this.chips.add([inkBox(this.add.graphics(), x, -16, w, 32, bg, { r: 6, shadow: 3, line: 3 }), t]);
+      x += w + 14;
     }
   }
 
-  // ---- 손패 ----
+  // 카드
   handChanged(newIndex = -1) {
     const g = this.g;
-    this.handTitle.setText(`파워 카드 ${g.hand.length}/${HAND_MAX}`);
+    this.handTitle.setText(`카드 ${g.hand.length}/${HAND_MAX}`);
     // 칸·줄 선택 패널
     const s = g.selectMode;
     this.selectPanel.setVisible(!!s);
     if (s) {
       const msgs: Record<string, string> = {
-        bomb: `지울 줄 2개를 보드에서 탭하세요 (${s.lines.length}/2)`,
-        cross: '십자 폭탄: 가로·세로줄을 함께 지울 칸을 탭하세요',
-        hammer: '망치: 부술 블록을 탭하세요',
-        color: '컬러 폭탄: 지울 색의 블록을 탭하세요',
+        bomb: `지울 줄 두 개를 고르세요 (${s.lines.length}/2)`,
+        cross: '십자로 지울 칸을 고르세요',
+        hammer: '부술 블록을 고르세요',
+        color: '없앨 색의 블록을 고르세요',
       };
       this.selectMsg.setText(msgs[s.type] ?? '');
       const lines = s.kind === 'lines';
@@ -518,7 +509,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.handC.removeAll(true);
     this.cards = [];
     if (!g.hand.length) {
-      this.handC.add(text(this, DW / 2, HAND_Y, '줄을 지우거나 콤보를 이어 카드를 모으세요', 20, C.dim, { font: BODY, bold: true }));
+      this.handC.add(text(this, DW / 2, HAND_Y, '줄을 지우면 카드가 나와요', 20, C.dim, { font: BODY, bold: true }));
       return;
     }
     const n = g.hand.length, gap = 112;
@@ -527,11 +518,10 @@ export class GameScene extends Phaser.Scene implements Fx {
       const x = DW / 2 + (i - (n - 1) / 2) * gap;
       const c = this.add.container(x, HAND_Y);
       const face = this.add.image(0, 0, `card-${info.color}`).setScale(CARD_SC);
-      const ink = info.color === 'black' ? 0x16161c : CARD_COLORS[info.color];
-      const icon = this.add.image(0, -8, info.icon).setDisplaySize(50, 50).setTint(ink);
-      const corner = text(this, -28, -46, info.corner, 22, '#ffffff', { stroke: '#00000055', strokeW: 3 });
-      const name = text(this, 0, 44, info.short, 15, '#ffffff', { font: BODY, bold: true, stroke: '#00000088', strokeW: 3 });
-      const shine = this.add.image(0, 0, 'card-shine').setScale(CARD_SC).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
+      const icon = this.add.image(-3, -8, info.icon).setDisplaySize(44, 44).setTint(C.ink);
+      const corner = text(this, -27, -45, info.corner, 20, C.light, { stroke: C.text, strokeW: 5 });
+      const name = text(this, -3, 43, info.short, 16, C.light, { stroke: C.text, strokeW: 5 });
+      const shine = this.add.image(0, 0, 'card-shine').setScale(CARD_SC).setAlpha(0);
       c.add([face, icon, corner, name, shine]);
       c.setSize(92, 130).setInteractive({ useHandCursor: true });
       c.setData('type', type);
@@ -554,7 +544,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     });
   }
 
-  // 사용한 카드가 보드 쪽으로 날아오르며 회전하고 사라진다
+  // 쓴 카드가 보드로 날아가는 연출
   flyCard(i: number) {
     audio.play('whoosh');
     const cv = this.cards[i];
@@ -578,12 +568,12 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   private announce(list: typeof ACHIEVEMENTS) {
     list.forEach((a, k) => this.time.delayedCall(k * 2600, () => {
-      toast(this, `업적 달성: ${a.name}`, `${a.desc} · +${a.reward} 코인`);
+      toast(this, a.name, `업적 달성! 코인 +${a.reward}`);
       audio.sample('jingle_achieve', 0.7);
     }));
   }
 
-  // =================================================================== 게임 오버 / 이어하기
+  // 게임 오버 / 이어하기
   gameOver() {
     if (this.mode === 'tutorial') return;
     const g = this.g;
@@ -623,34 +613,35 @@ export class GameScene extends Phaser.Scene implements Fx {
     const g = this.g, daily = this.mode === 'daily';
     // 광고·이어하기 버튼 수에 맞춰 창 높이를 정한다
     const showDouble = ads.rewardedAvailable() && coins > 0;
-    const H = 800 + ((showDouble ? 1 : 0) + (g.revived ? 0 : 1)) * 92, T = -H / 2;
+    const H = 740 + ((showDouble ? 1 : 0) + (g.revived ? 0 : 1)) * 92, T = -H / 2;
     const m = modal(this, 600, H);
     this.overModal = m;
     const b = m.box;
     const finished = daily && g.piecesLeft <= 0;
-    b.add(text(this, 0, T + 70, finished ? '챌린지 완료!' : 'GAME OVER', 64, finished ? '#ffc83d' : '#ff3d55', { stroke: '#2a0710', strokeW: 8, shadow: true }));
-    const big = text(this, 0, T + 160, '0', 88, '#ffffff', { shadow: true });
+    b.add(text(this, 0, T + 70, finished ? '오늘의 판 끝!' : 'GAME OVER', 64, finished ? C.blueS : C.redS, { stroke: C.text, strokeW: 9, shadow: 5 }));
+    const big = text(this, 0, T + 160, '0', 88, C.text);
     b.add(big);
-    b.add(text(this, 0, T + 232, newBest ? '새 최고 기록!' : `${daily ? '오늘의 최고' : '최고 기록'} ${fmt(daily ? dailyToday().best : profile.best)}`, 26, newBest ? '#ffc83d' : C.dim, { font: newBest ? FONT : BODY, bold: !newBest }).setFontSize(newBest ? 32 : 24));
-    const rows: [string, number][] = [['지운 줄', g.runStats.lines], ['슈퍼 자석 폭탄', g.runStats.bombs], ['판 밖 파괴', g.runStats.shatter], ['최고 콤보', g.runStats.maxCombo], ['사용한 카드', g.runStats.cards]];
+    b.add(text(this, 0, T + 232, newBest ? '최고 기록 경신!' : `${daily ? '오늘 최고' : '최고'} ${fmt(daily ? dailyToday().best : profile.best)}`, newBest ? 32 : 24, newBest ? C.redS : C.dim, { font: newBest ? FONT : BODY, bold: !newBest }));
+    const rows: [string, number][] = [['지운 줄', g.runStats.lines], ['자석 폭탄', g.runStats.bombs], ['장외', g.runStats.shatter], ['최고 콤보', g.runStats.maxCombo], ['쓴 카드', g.runStats.cards]];
     const vals = rows.map(([label], i) => {
       const y = T + 300 + i * 44;
       b.add(text(this, -230, y, label, 24, C.dim, { origin: [0, 0.5], font: BODY, bold: true }));
-      const v = text(this, 230, y, '0', 30, '#ffffff', { origin: [1, 0.5] });
+      const v = text(this, 230, y, '0', 30, C.text, { origin: [1, 0.5] });
       b.add(v);
       return v;
     });
     // 코인 보상
     const coinRow = this.add.container(0, T + 540);
-    coinRow.add(this.add.image(-90, 0, 'gi-two-coins').setDisplaySize(44, 44).setTint(C.gold));
-    const coinText = text(this, -50, 0, `+${coins}`, 40, '#ffd76a', { origin: [0, 0.5] });
+    coinRow.add(this.add.circle(-80, 0, 20, C.yellow).setStrokeStyle(4, C.ink));
+    coinRow.add(text(this, -80, 0, 'C', 20, C.text));
+    const coinText = text(this, -46, 0, `+${coins}`, 40, C.text, { origin: [0, 0.5] });
     coinRow.add(coinText);
-    if (bonus) coinRow.add(text(this, 0, 36, `데일리 보상 +${bonus} 포함`, 18, C.dim, { font: BODY, bold: true }));
+    if (bonus) coinRow.add(text(this, 0, 38, `오늘의 판 보너스 ${bonus} 포함`, 18, C.dim, { font: BODY, bold: true }));
     b.add(coinRow);
     let y = T + 630;
     // 코인 2배 (보상형 광고)
     if (showDouble) {
-      const dbl = button(this, 0, y, 460, 72, '광고 보고 코인 2배', async () => {
+      const dbl = button(this, 0, y, 460, 72, '광고 보고 코인 두 배', async () => {
         dbl.setEnabled(false);
         if (await ads.showRewarded('코인 2배')) {
           addCoins(coins);
@@ -658,32 +649,32 @@ export class GameScene extends Phaser.Scene implements Fx {
           audio.sample('jingle_reward', 0.8);
           dbl.destroy();
         } else dbl.setEnabled(true);
-      }, { color: C.purple, textColor: '#ffffff', icon: 'k-video', size: 26 });
+      }, { color: C.ink, icon: 'k-video', size: 26 });
       b.add(dbl);
       y += 92;
     }
     // 이어하기: 한 판에 한 번 (광고 또는 코인)
     if (!g.revived) {
       const useAd = ads.rewardedAvailable();
-      const label = useAd ? '광고 보고 이어하기' : `${ECONOMY.reviveCost} 코인으로 이어하기`;
+      const label = useAd ? '광고 보고 이어하기' : `${ECONOMY.reviveCost}코인으로 이어하기`;
       const rv = button(this, 0, y, 460, 72, label, async () => {
-        if (!useAd && profile.coins < ECONOMY.reviveCost) { audio.ui('error'); rv.setLabel('코인이 부족해요'); return; }
+        if (!useAd && profile.coins < ECONOMY.reviveCost) { audio.ui('error'); rv.setLabel('코인이 모자라요'); return; }
         rv.setEnabled(false);
         const ok = useAd ? await ads.showRewarded('이어하기') : (addCoins(-ECONOMY.reviveCost), true);
         if (!ok) { rv.setEnabled(true); return; }
         m.close();
         this.overModal = null;
         this.g.revive();
-      }, { color: C.green, textColor: '#ffffff', icon: useAd ? 'k-video' : 'gi-two-coins', size: 26 });
+      }, { color: C.green, icon: useAd ? 'k-video' : 'gi-two-coins', size: 26 });
       rv.setName('revive');
       b.add(rv);
       y += 92;
     }
-    const restart = button(this, -120, H / 2 - 70, 220, 80, '다시 시작', () => { ads.afterGame(); this.startRun(this.mode); }, { size: 30 });
+    const restart = button(this, -120, H / 2 - 70, 220, 80, '한 판 더', () => { ads.afterGame(); this.startRun(this.mode); }, { color: C.red, size: 30 });
     restart.setName('restart');
     b.add(restart);
-    b.add(button(this, 125, H / 2 - 70, 200, 80, '홈', () => { ads.afterGame(); this.scene.start('Title'); }, { color: C.line, textColor: '#ffffff', icon: 'k-home', size: 30, sound: 'back' }));
-    // 점수·통계가 차례로 세어 올라간다
+    b.add(button(this, 125, H / 2 - 70, 200, 80, '홈', () => { ads.afterGame(); this.scene.start('Title'); }, { color: C.card, icon: 'k-home', size: 30, sound: 'back' }));
+    // 점수와 기록을 하나씩 세어 올린다
     (async () => {
       // 창이 먼저 닫히면(다시 시작·이어하기) 멈춘다
       await this.uiAnim(600, (p) => { if (big.scene) big.setText(fmt(g.score * easeOut(p))); });
@@ -702,15 +693,15 @@ export class GameScene extends Phaser.Scene implements Fx {
     const m = modal(this, 520, 640);
     m.layer.setName('pause');
     const b = m.box;
-    b.add(text(this, 0, -240, '일시정지', 56, '#ffffff', { shadow: true }));
+    b.add(text(this, 0, -240, '잠깐 멈춤', 56, C.text));
     const resume = () => { m.close(); this.paused = false; this.handChanged(); };
-    b.add(button(this, 0, -120, 380, 80, '계속하기', resume, { size: 32 }).setName('resume'));
-    b.add(button(this, 0, -15, 380, 76, '다시 시작', () => { m.close(); this.paused = false; this.startRun(this.mode === 'tutorial' ? 'normal' : this.mode); }, { color: C.chip, textColor: '#ffffff', size: 28 }));
-    b.add(button(this, 0, 85, 380, 76, '설정', () => openSettings(this), { color: C.line, textColor: '#ffffff', icon: 'k-gear', size: 28 }));
-    b.add(button(this, 0, 185, 380, 76, '홈으로', () => { this.scene.start('Title'); }, { color: C.line, textColor: '#ffffff', icon: 'k-home', size: 28, sound: 'back' }));
+    b.add(button(this, 0, -120, 380, 80, '계속', resume, { color: C.red, size: 32 }).setName('resume'));
+    b.add(button(this, 0, -15, 380, 76, '처음부터', () => { m.close(); this.paused = false; this.startRun(this.mode === 'tutorial' ? 'normal' : this.mode); }, { color: C.blue, size: 28 }));
+    b.add(button(this, 0, 85, 380, 76, '설정', () => openSettings(this), { color: C.card, icon: 'k-gear', size: 28 }));
+    b.add(button(this, 0, 185, 380, 76, '나가기', () => { this.scene.start('Title'); }, { color: C.card, icon: 'k-home', size: 28, sound: 'back' }));
   }
 
-  // =================================================================== 그리기
+  // 그리기
   // 블록 한 칸 뷰 (기본 이미지 + 자석 바늘 + 고정 극 + 섬광)
   private makeBlockView(): BlockView {
     const base = this.add.image(0, 0, 'flash');
@@ -798,7 +789,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       const f = this.floats[i];
       f.t += s / 1.1;
       if (f.t >= 1) { f.obj.destroy(); this.floats.splice(i, 1); continue; }
-      // 튀어나왔다가(오버슈트) 살짝 기운 채 떠오른다
+      // 커졌다 줄면서 위로
       const pop = f.t < 0.12 ? 0.4 + (f.t / 0.12) * 0.85 : 1.25 - Math.min(0.25, (f.t - 0.12) * 1.2);
       f.obj.setAlpha(Math.min(1, 2.2 * (1 - f.t))).setScale(pop).setRotation(f.rot * (1 - f.t));
       f.obj.y = f.y - easeOut(f.t) * 54;
@@ -815,7 +806,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.drawHand(real);
   }
 
-  // 큰 점수를 굴러가듯 따라잡는 숫자 (바뀔 때마다 통통 튄다)
+  // 표시 점수가 실제 점수를 따라 올라간다
   private updateScore() {
     const score = this.g.score;
     if (this.shownScore === score) return;
@@ -823,7 +814,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.shownScore += gap > 0 ? Math.max(1, Math.ceil(gap * 0.12)) : gap;
     if (this.shownScore > score) this.shownScore = score;
     this.scoreText.setText(this.shownScore.toLocaleString());
-    this.scoreLabel.x = this.scoreText.x + this.scoreText.width + 18;
+    this.scoreLabel.x = this.scoreText.x + this.scoreText.width + 14;
     if (!reduced() && gap > 3 && !this.tweens.isTweening(this.scoreText)) {
       this.scoreText.setScale(1.12).setAngle(-1.5);
       this.tweens.add({ targets: this.scoreText, scale: 1, angle: 0, duration: 220, ease: 'Back.Out' });
@@ -847,24 +838,24 @@ export class GameScene extends Phaser.Scene implements Fx {
       if (ok) {
         const filled = g.board.map((r) => r.map(Boolean));
         for (const c of this.drag.piece.cells) filled[gy + c.y][gx + c.x] = true;
-        pv.fillStyle(0xffc83d, 0.18);
+        pv.fillStyle(C.yellow, 0.2);
         for (let y = 0; y < N; y++) if (filled[y].every(Boolean)) pv.fillRect(this.cellX(0), this.cellY(y), CS * N, CS);
         for (let x = 0; x < N; x++) if (filled.every((r) => r[x])) pv.fillRect(this.cellX(x), this.cellY(0), CS, CS * N);
       }
       for (const c of this.drag.piece.cells) {
         const x = gx + c.x, y = gy + c.y;
         if (x < 0 || y < 0 || x >= N || y >= N) continue;
-        pv.fillStyle(ok ? 0x69db7c : 0xff4d5e, ok ? 0.38 : 0.3);
+        pv.fillStyle(ok ? C.green : C.red, ok ? 0.45 : 0.35);
         pv.fillRoundedRect(this.cellX(x) + 3, this.cellY(y) + 3, CS - 6, CS - 6, CS * 0.14);
       }
     }
     if (g.selectMode) {
-      pv.fillStyle(0xffc83d, 0.3);
+      pv.fillStyle(C.yellow, 0.3);
       for (const l of g.selectMode.lines) {
         if (l.axis === 'row') pv.fillRect(this.cellX(0), this.cellY(l.idx), CS * N, CS);
         else pv.fillRect(this.cellX(l.idx), this.cellY(0), CS, CS * N);
       }
-      pv.lineStyle(4, 0xffc83d, 0.6 + 0.3 * Math.sin(this.clock / 150)).strokeRoundedRect(-BS / 2 + 2, -BS / 2 + 2, BS - 4, BS - 4, 24);
+      pv.lineStyle(5, C.yellow, 0.6 + 0.3 * Math.sin(this.clock / 150)).strokeRoundedRect(-BS / 2 + 2, -BS / 2 + 2, BS - 4, BS - 4, 24);
     }
     this.tutorial?.drawHint(pv, this.clock);
 

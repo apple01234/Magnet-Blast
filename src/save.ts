@@ -1,5 +1,5 @@
-// 플레이어 프로필: 최고 점수·코인·스킨·설정·업적·통계·데일리 기록. localStorage 한 키에 JSON으로 저장
-// (Capacitor 앱의 WebView에서도 localStorage가 앱 데이터로 유지된다)
+// 저장 데이터. localStorage 키 하나에 JSON 으로 넣는다
+// (앱에서도 WebView localStorage 가 유지됨)
 import { todayKey } from './rng';
 
 export interface Settings { bgm: number; sfx: number; vibrate: boolean; reduceMotion: boolean }

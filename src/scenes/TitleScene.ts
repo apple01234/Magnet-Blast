@@ -1,4 +1,4 @@
-// 타이틀: 로고, 플레이 / 데일리 챌린지 / 상점 / 업적 / 설정
+// 타이틀
 import Phaser from 'phaser';
 import { profile, dailyToday } from '../save';
 import { audio } from '../audio';
@@ -7,8 +7,31 @@ import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
 import { Backdrop } from '../backdrop';
 import { openSettings } from '../settings';
 import { ACHIEVEMENTS } from '../achievements';
-import { DAILY_PIECES } from '../data';
 import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView } from '../ui';
+
+// 말굽자석 로고: 잉크 외곽선, 어긋난 그림자, 빨강(N)/파랑(S) 끝
+function drawMagnet(scene: Phaser.Scene, s: number) {
+  const g = scene.add.graphics();
+  const R = s * 0.36, W = s * 0.24, leg = s * 0.4;
+  const body = (d: number, col: number, w: number, extra: number) => {
+    g.lineStyle(w, col);
+    g.beginPath(); g.arc(d, d, R, Math.PI, 0, false); g.strokePath();
+    g.fillStyle(col);
+    g.fillRect(d - R - w / 2, d, w, leg + extra);
+    g.fillRect(d + R - w / 2, d, w, leg + extra);
+  };
+  body(9, C.ink, W + 10, 5);
+  body(0, C.ink, W + 10, 5);
+  body(0, 0xa39a8c, W, 0);
+  g.fillStyle(C.red).fillRect(-R - W / 2, leg * 0.48, W, leg * 0.52);
+  g.fillStyle(C.blue).fillRect(R - W / 2, leg * 0.48, W, leg * 0.52);
+  g.lineStyle(5, C.ink);
+  g.lineBetween(-R - W / 2, leg * 0.48, -R + W / 2, leg * 0.48);
+  g.lineBetween(R - W / 2, leg * 0.48, R + W / 2, leg * 0.48);
+  g.lineStyle(6, C.card, 0.85);
+  g.beginPath(); g.arc(0, 0, R, Math.PI * 1.12, Math.PI * 1.42, false); g.strokePath();
+  return [g, text(scene, -R, leg * 0.75, 'N', s * 0.16, C.light), text(scene, R, leg * 0.75, 'S', s * 0.16, C.light)];
+}
 
 export class TitleScene extends Phaser.Scene {
   private backdrop!: Backdrop;
@@ -25,58 +48,52 @@ export class TitleScene extends Phaser.Scene {
     const root = this.add.container(0, 0);
     setupView(this, (ox, oy, vw, vh) => { root.setPosition(ox, oy); this.backdrop.resize(vw, vh); this.vh = vh; decoLayer.setPosition(ox, 0); });
 
-    // 천천히 떨어지는 블록·자석 장식
-    for (let i = 0; i < 12; i++) {
+    // 천천히 떨어지는 블록들
+    for (let i = 0; i < 9; i++) {
       const c = this.add.container(Math.random() * DW, Math.random() * this.vh);
-      c.add(this.add.image(0, 0, blockKey(profile.skin, i % 8, i === 5)).setScale(56 / CELL_IN_TEX));
-      if (i % 3 === 0) c.add(this.add.image(0, 0, 'needle').setScale(56 / CELL_IN_TEX).setRotation(Math.random() * 6));
-      c.setAlpha(0.35).setRotation(Math.random() * 6);
+      c.add(this.add.image(0, 0, blockKey(profile.skin, i % 8, false)).setScale(60 / CELL_IN_TEX));
+      if (i % 3 === 0) c.add(this.add.image(0, 0, 'needle').setScale(60 / CELL_IN_TEX).setRotation(Math.random() * 6));
+      c.setAlpha(0.22).setRotation(Math.random() * 6);
       decoLayer.add(c);
-      this.deco.push({ img: c, vy: 20 + Math.random() * 40, vr: (Math.random() - 0.5) * 0.6 });
+      this.deco.push({ img: c, vy: 18 + Math.random() * 30, vr: (Math.random() - 0.5) * 0.4 });
     }
 
-    // 로고
-    const logo = this.add.image(DW / 2, 230, 'gi-magnet-blast').setDisplaySize(170, 170).setTint(0xef5a68);
+    // 로고: 말굽자석 + 판화처럼 살짝 어긋나게 찍힌 제목
+    const logo = this.add.container(DW / 2, 230, drawMagnet(this, 200));
     root.add(logo);
-    if (!reduced()) this.tweens.add({ targets: logo, angle: { from: -6, to: 6 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    const words = ['마그넷', '블라스트'];
-    words.forEach((w, row) => {
-      const letters = [...w];
-      letters.forEach((ch, i) => {
-        const t = text(this, DW / 2 + (i - (letters.length - 1) / 2) * 92, 390 + row * 104, ch, 96, row ? '#ffc83d' : '#ffffff', { stroke: '#0a081e', strokeW: 10, shadow: true });
-        root.add(t);
-        if (!reduced()) {
-          t.setScale(0).setAngle(-30);
-          this.tweens.add({ targets: t, scale: 1, angle: 0, delay: 100 + (row * 3 + i) * 70, duration: 500, ease: 'Back.Out' });
-          this.tweens.add({ targets: t, y: t.y - 8, delay: 700 + i * 120, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-        }
-      });
-    });
-    root.add(text(this, DW / 2, 590, '자석이 돌고, 붙고, 터진다', 24, C.dim, { font: BODY, bold: true }));
+    if (!reduced()) this.tweens.add({ targets: logo, angle: { from: -4, to: 4 }, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    const title = (str: string, y: number, color: string, size: number) => {
+      const back = text(this, DW / 2 + 5, y + 4, str, size, C.blueS);
+      const front = text(this, DW / 2, y, str, size, color);
+      root.add([back, front]);
+      if (!reduced()) {
+        [back, front].forEach((t) => t.setScale(1.3).setAlpha(0));
+        this.tweens.add({ targets: [back, front], scale: 1, alpha: 1, duration: 260, delay: y > 450 ? 160 : 40, ease: 'Back.Out' });
+      }
+    };
+    title('마그넷', 410, C.text, 104);
+    title('블라스트', 520, C.redS, 104);
 
-    // 상단: 코인 · 최고 기록
-    root.add(coinPill(this, 120, 56, profile.coins));
-    root.add(text(this, 684, 40, 'BEST', 16, C.dim, { origin: [1, 0.5] }));
-    root.add(text(this, 684, 70, fmt(profile.best), 32, '#ffc83d', { origin: [1, 0.5] }));
+    root.add(coinPill(this, 110, 56, profile.coins));
+    root.add(text(this, 684, 38, '최고', 18, C.dim, { origin: [1, 0.5] }));
+    root.add(text(this, 684, 70, fmt(profile.best), 32, C.text, { origin: [1, 0.5] }));
 
-    // 메뉴
-    const play = button(this, DW / 2, 720, 440, 104, profile.tutorialDone ? '플레이' : '플레이 (튜토리얼)', () => this.startGame(profile.tutorialDone ? 'normal' : 'tutorial'), { size: 44 });
+    const play = button(this, DW / 2, 690, 420, 100, profile.tutorialDone ? '시작' : '시작하기', () => this.startGame(profile.tutorialDone ? 'normal' : 'tutorial'), { color: C.red, size: 46 });
     play.setName('play');
     root.add(play);
-    if (!reduced()) this.tweens.add({ targets: play, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     const d = dailyToday();
-    const daily = button(this, DW / 2, 850, 440, 88, '데일리 챌린지', () => this.startGame('daily'), { color: C.chip, textColor: '#ffffff', icon: 'gi-calendar', size: 32 });
+    const daily = button(this, DW / 2, 820, 420, 84, '오늘의 판', () => this.startGame('daily'), { color: C.blue, icon: 'gi-calendar', size: 32 });
     daily.setName('daily');
     root.add(daily);
-    root.add(text(this, DW / 2, 916, d.plays ? `오늘 최고 ${fmt(d.best)} · ${d.rewarded ? '보상 받음' : '완료 보상 대기'}` : `블록 ${DAILY_PIECES}개 · 매일 같은 판 · 첫 완료 보상`, 19, C.dim, { font: BODY, bold: true }));
-    const shop = button(this, DW / 2 - 115, 1010, 210, 84, '상점', () => this.scene.start('Shop'), { color: C.purple, textColor: '#ffffff', icon: 'k-shoppingCart', size: 28 });
+    root.add(text(this, DW / 2, 890, d.plays ? `오늘 최고 ${fmt(d.best)}점` : '매일 바뀌는 한 판, 블록 40개', 20, C.dim, { font: BODY, bold: true }));
+    const shop = button(this, DW / 2 - 108, 990, 200, 80, '상점', () => this.scene.start('Shop'), { color: C.yellow, icon: 'k-shoppingCart', size: 28 });
     shop.setName('shop');
     const done = Object.keys(profile.achievements).length;
-    const ach = button(this, DW / 2 + 115, 1010, 210, 84, `업적 ${done}/${ACHIEVEMENTS.length}`, () => this.scene.start('Achievements'), { color: C.line, textColor: '#ffffff', icon: 'k-trophy', size: 24 });
+    const ach = button(this, DW / 2 + 108, 990, 200, 80, `업적 ${done}/${ACHIEVEMENTS.length}`, () => this.scene.start('Achievements'), { color: C.card, icon: 'k-trophy', size: 24 });
     ach.setName('achievements');
     root.add([shop, ach]);
-    root.add(button(this, 656, 1200, 80, 72, '', () => openSettings(this, { onTutorial: () => this.startGame('tutorial') }), { color: C.line, textColor: '#ffffff', icon: 'k-gear', iconOnly: true }));
-    root.add(text(this, 40, 1200, 'v3.0 · Phaser 3', 16, '#5d6390', { origin: [0, 0.5], font: BODY }));
+    root.add(button(this, 650, 1200, 76, 70, '', () => openSettings(this, { onTutorial: () => this.startGame('tutorial') }), { color: C.card, icon: 'k-gear', iconOnly: true }));
+    root.add(text(this, 40, 1204, 'v1.0', 16, C.dim, { origin: [0, 0.5], font: BODY }));
 
     audio.music('bgm_title');
     ads.init();

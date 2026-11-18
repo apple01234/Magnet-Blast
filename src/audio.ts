@@ -1,4 +1,4 @@
-// 사운드: CC0 샘플(Phaser 사운드) + 음정이 필요한 소리는 Web Audio 합성 + 배경음악. 진동(햅틱)도 여기서 담당
+// 소리와 진동. 음정이 바뀌는 소리는 Web Audio 로 직접 만들고 나머지는 샘플
 import Phaser from 'phaser';
 import { Capacitor } from '@capacitor/core';
 import { profile } from './save';
@@ -12,7 +12,7 @@ export type SampleKey = typeof SAMPLE_KEYS[number];
 export const BGM_KEYS = ['bgm_title', 'bgm_game'] as const;
 export type BgmKey = typeof BGM_KEYS[number];
 
-// ---------------------------------------------------------------- Web Audio 합성 (음정·리듬이 바뀌는 소리)
+// Web Audio 합성 (음정·리듬이 바뀌는 소리)
 const synth = (() => {
   let ac: AudioContext | null = null, master: GainNode | null = null, noiseBuf: AudioBuffer | null = null, lastTick = 0;
   function ensure() {
@@ -90,7 +90,16 @@ const synth = (() => {
   };
 })();
 
-// ---------------------------------------------------------------- 공개 API
+function fadeOutAndDestroy(snd: Phaser.Sound.WebAudioSound, ms = 400) {
+  const from = snd.volume, t0 = performance.now();
+  const timer = setInterval(() => {
+    const k = (performance.now() - t0) / ms;
+    if (k >= 1) { clearInterval(timer); snd.stop(); snd.destroy(); return; }
+    snd.setVolume(from * (1 - k));
+  }, 30);
+}
+
+// 공개 API
 let game: Phaser.Game | null = null;
 let bgm: Phaser.Sound.BaseSound | null = null;
 let bgmKey: BgmKey | null = null;
@@ -134,10 +143,8 @@ export const audio = {
     const prev = bgm;
     bgmKey = key;
     bgm = null;
-    if (prev) {
-      const p = prev as Phaser.Sound.WebAudioSound;
-      game.scene.getScenes(true)[0]?.tweens.add({ targets: p, volume: 0, duration: 400, onComplete: () => p.destroy() });
-    }
+    // 페이드는 씬과 상관없이 돌린다. 씬 트윈에 걸면 씬이 닫힐 때 같이 취소돼 이전 곡이 계속 남는다
+    if (prev) fadeOutAndDestroy(prev as Phaser.Sound.WebAudioSound);
     if (!key || !game.cache.audio.exists(key)) return;
     bgm = game.sound.add(key, { loop: true, volume: 0.45 * profile.settings.bgm });
     bgm.play();

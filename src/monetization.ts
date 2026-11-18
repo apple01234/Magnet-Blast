@@ -1,6 +1,5 @@
-// BM: 보상형 광고(이어하기·코인 2배), 전면 광고(N판마다), 인앱 결제(광고 제거·코인 팩).
-// 네이티브 앱(Capacitor)에서만 실제 SDK를 쓰고, 웹·itch.io에서는 광고·결제 버튼을 숨긴다.
-// 개발용: URL에 ?fakeads=1 을 붙이면 웹에서도 2초짜리 가짜 광고로 흐름을 시험할 수 있다.
+// 광고와 인앱 결제. 앱에서만 실제 SDK를 쓰고, 웹에서는 버튼을 숨긴다.
+// 웹에서 시험할 때는 주소에 ?fakeads=1 (2초짜리 가짜 광고)
 import { Capacitor } from '@capacitor/core';
 import { ADMOB, IAP_PRODUCTS, ECONOMY } from './config';
 import { profile, save, addCoins } from './save';
@@ -73,7 +72,7 @@ export const ads = {
   },
 };
 
-// ---------------------------------------------------------------- 인앱 결제 (cordova-plugin-purchase v13)
+// 인앱 결제 (cordova-plugin-purchase v13)
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type ProductKey = keyof typeof IAP_PRODUCTS;
 const cdv = () => (window as any).CdvPurchase;

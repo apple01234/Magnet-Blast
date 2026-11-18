@@ -23,9 +23,10 @@ async function start() {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
-    backgroundColor: '#0b0d1c',
+    backgroundColor: '#f2ead8',
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH, width: DW * ZOOM, height: DH * ZOOM },
-    render: { antialias: true, roundPixels: false },
+    // maxTextures 1: Phaser 4 의 다중 텍스처 배치에서 카드·글자가 다른 텍스처로 그려지는 문제를 피한다
+    render: { antialias: true, roundPixels: false, maxTextures: 1 },
     input: { activePointers: 2 },
     audio: { disableWebAudio: false },
     scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene],
@@ -34,7 +35,7 @@ async function start() {
   exposeTestHooks(game);
 }
 
-// ------------------------------------------------------------------ 테스트·디버그 훅 (게임 진행에는 쓰이지 않음)
+// 테스트·디버그 훅 (게임 진행에는 쓰이지 않음)
 function exposeTestHooks(game: Phaser.Game) {
   const sc = () => game.scene.getScene('Game') as GameScene;
   const gm = () => sc().g;
@@ -50,6 +51,8 @@ function exposeTestHooks(game: Phaser.Game) {
     go: (key: string, data?: object) => switchTo(key, data),
     start: (mode: Mode = 'normal') => switchTo('Game', { mode }),
     profile: () => JSON.parse(JSON.stringify(profile)),
+    // 재생 중인 배경음악 키 목록 (겹침 검사용)
+    bgm: () => game.sound.getAllPlaying().map((s) => s.key).filter((k) => k.startsWith('bgm_')),
     setProfile: (p: Partial<typeof profile>) => { Object.assign(profile, p); save(); },
     state: () => {
       const g = gm(), s = sc();

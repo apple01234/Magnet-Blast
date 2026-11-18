@@ -1,7 +1,7 @@
 // 마그넷 블라스트 규칙 + 턴 진행 (렌더링과 분리).
 // 연출은 Fx 인터페이스로 요청만 하고, 화면 쪽(GameScene)이 그린다. 좌표는 모두 '칸' 단위.
 import {
-  N, DIRS, COLOR_COUNT, MAG, FIXED_CHANCE, SCORE, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
+  N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, SCORE, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
   CARD_INFO, SHAPES, SHAPE_LIST, type CardType,
 } from './data';
 import { mulberry32 } from './rng';
@@ -70,7 +70,7 @@ export class MagnetGame {
 
   static emptyStats(): RunStats { return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, cards: 0, overloads: 0, turns: 0 }; }
 
-  // ------------------------------------------------------------------ 난수
+  // 난수
   seed(n: number) { this.rng = mulberry32(n); }
   private rand() { return this.rng(); }
   private randInt(n: number) { return Math.floor(this.rand() * n); }
@@ -80,7 +80,7 @@ export class MagnetGame {
     return list[list.length - 1];
   }
 
-  // ------------------------------------------------------------------ 생성
+  // 생성
   newGame(mode: Mode, best: number, seed?: number) {
     this.mode = mode;
     this.board = Array.from({ length: N }, () => Array(N).fill(null));
@@ -109,12 +109,14 @@ export class MagnetGame {
     const shape = key ? SHAPES[key] : this.pickWeighted(SHAPE_LIST);
     const gold = !!opts.gold, special = !gold && opts.magnets !== false;
     const p = this.magnetChance();
-    const cells: PieceCell[] = shape.cells.map(([x, y]) => ({ x, y, d: special && this.rand() < p ? this.randInt(8) : null, fixed: null }));
-    // 고정 극 칸은 블록당 최대 1칸 (N·S 고정 칸이 한 블록 안에서 바로 붙어 터지는 일을 막는다)
-    if (special && this.rand() < FIXED_CHANCE) {
-      const c = cells[this.randInt(cells.length)];
-      c.d = null;
-      c.fixed = this.rand() < 0.5 ? 'N' : 'S';
+    const cells: PieceCell[] = shape.cells.map(([x, y]) => ({ x, y, d: null, fixed: null }));
+    // 칸마다 확률 p 로 특수 칸이 되고, 그중 FIXED_SHARE 는 고정 극, 나머지는 회전 자석.
+    // 한 블록의 고정 극은 모두 같은 극이고 서로 붙여 두지 않는다(대각선 포함). 놓자마자 저절로 밀리는 걸 막으려고.
+    const pole: Pole = this.rand() < 0.5 ? 'N' : 'S';
+    if (special) for (const c of cells) {
+      if (this.rand() >= p) continue;
+      if (this.rand() >= FIXED_SHARE) { c.d = this.randInt(8); continue; }
+      if (!cells.some((o) => o.fixed && Math.abs(o.x - c.x) <= 1 && Math.abs(o.y - c.y) <= 1)) c.fixed = pole;
     }
     return { key: shape.key, w: shape.w, h: shape.h, gold, color: gold ? -1 : this.randInt(COLOR_COUNT), cells };
   }
@@ -143,7 +145,7 @@ export class MagnetGame {
     return false;
   }
 
-  // ------------------------------------------------------------------ 점수
+  // 점수
   // 득점: 기본 점수 × 배율(콤보 등 × 카드 배수). 화면 위 계산대가 이 두 숫자를 세어 올린 뒤 곱한다
   addScore(base: number, o: { mul?: number; x?: number; y?: number; color?: number; label?: string; tally?: boolean } = {}) {
     const mul = (o.mul || 1) * this.mult;
@@ -156,9 +158,9 @@ export class MagnetGame {
     return pts;
   }
 
-  // ------------------------------------------------------------------ 카드
+  // 카드
   addCard(type: CardType) {
-    if (this.hand.length >= HAND_MAX) { this.fx.banner('카드가 가득 찼어요', 'info'); return; }
+    if (this.hand.length >= HAND_MAX) { this.fx.banner('카드는 5장까지예요', 'info'); return; }
     this.hand.push(type);
     this.fx.play('card');
     this.fx.handChanged(this.hand.length - 1);
@@ -167,7 +169,7 @@ export class MagnetGame {
     return this.pickWeighted(Object.entries(CARD_INFO).map(([type, c]) => ({ type: type as CardType, weight: c.weight }))).type;
   }
 
-  // ------------------------------------------------------------------ 자석: 8방향 룰렛 회전
+  // 자석: 8방향 룰렛 회전
   allMagnets() {
     const out: Block[] = [];
     for (const row of this.board) for (const b of row) if (b && b.mag) out.push(b);
@@ -201,7 +203,7 @@ export class MagnetGame {
     for (const it of items) { it.b.mag!.d = it.d; it.b.mag!.angle = it.d * Math.PI / 4; }
   }
 
-  // ------------------------------------------------------------------ 자석: 극 판정 (인력 → 3x3 폭탄, 척력 → 도미노)
+  // 자석: 극 판정 (인력 → 3x3 폭탄, 척력 → 도미노)
   // 블록 b 에서 dirToward 방향을 향한 극 (N, S, 또는 옆면 null). 고정 극 블록은 8방향 모두 같은 극.
   private facingPole(b: Block | null, dirToward: number): Pole | null {
     if (!b) return null;
@@ -294,7 +296,7 @@ export class MagnetGame {
     });
     for (const [x, y, b] of victims) if (this.board[y][x] === b) this.board[y][x] = null;
     this.addScore(SCORE.bomb + SCORE.bombBlock * victims.length,
-      { x: px, y: py - 0.15, color: GOLD_HEX, label: label === 'JOKER BOMB' ? '조커 3×3 폭발' : `슈퍼 자석 폭탄 · ${victims.length}블록` });
+      { x: px, y: py - 0.15, color: GOLD_HEX, label: label === 'JOKER BOMB' ? '조커 폭발' : `자석 폭탄 ${victims.length}칸` });
     if (label) fx.floatText(px, py + 0.25, label, 0xffb020, 28);
   }
 
@@ -335,12 +337,12 @@ export class MagnetGame {
       this.runStats.shatter++;
       this.fx.hitstop(40);
       this.fx.pulse(0xff788c, 0.3);
-      this.addScore(SCORE.oob, { x: px, y: py, color: 0xff8a8a, label: '판 밖 파괴' });
-      this.fx.floatText(px, py + 0.3, 'SHATTER!', 0xff8a8a, 28);
+      this.addScore(SCORE.oob, { x: px, y: py, color: 0xff8a8a, label: '장외' });
+      this.fx.floatText(px, py + 0.3, 'OUT!', 0xff8a8a, 28);
     }
   }
 
-  // ------------------------------------------------------------------ 라인 클리어
+  // 라인 클리어
   findLines() {
     const rows: number[] = [], cols: number[] = [];
     for (let y = 0; y < N; y++) if (this.board[y].every(Boolean)) rows.push(y);
@@ -384,7 +386,7 @@ export class MagnetGame {
     this.runStats.lines += lines;
     const cy = (rows.length ? rows[0] : N / 2 - 0.5) + 0.5;
     const base = (scoring === 'combo' ? SCORE.line * lines * lines : SCORE.line * lines) + SCORE.gold * gold;
-    this.addScore(base, { x: N / 2, y: cy, color: 0xffffff, mul: scoring === 'combo' ? Math.max(1, this.combo) : 1, label: `${lines}줄 클리어${scoring === 'combo' && this.combo > 1 ? ` · 콤보 ${this.combo}` : ''}` });
+    this.addScore(base, { x: N / 2, y: cy, color: 0xffffff, mul: scoring === 'combo' ? Math.max(1, this.combo) : 1, label: `${lines}줄${scoring === 'combo' && this.combo > 1 ? ` ${this.combo}콤보` : ''}` });
     return lines;
   }
 
@@ -397,7 +399,7 @@ export class MagnetGame {
     this.evlog.push('clear');
     const lines = await this.clearLines(rows, cols);
     this.runStats.maxCombo = Math.max(this.runStats.maxCombo, this.combo);
-    if (this.combo >= 2) { this.fx.banner(`${this.combo}x COMBO!`, 'combo'); this.fx.buzz(); }
+    if (this.combo >= 2) { this.fx.banner(`${this.combo} COMBO!`, 'combo'); this.fx.buzz(); }
     this.awardCards(lines);
     this.fx.statsChanged();
     await this.spin(this.allMagnets());
@@ -430,7 +432,7 @@ export class MagnetGame {
     for (let i = 0; i < n; i++) this.addCard(this.randomCard());
   }
 
-  // ------------------------------------------------------------------ 턴 진행
+  // 턴 진행
   // 지금 블록을 놓을 수 있나: 턴 처리 중이 아니거나, 자석이 돌고만 있을 때(블록이 칸을 옮기지 않는 구간)
   canPlaceNow() { return !this.over && !this.selectMode && (!this.busy || this.spinning > 0); }
 
@@ -478,7 +480,7 @@ export class MagnetGame {
       if (!(await this.clearFullLines(stats))) await this.spin(placedMagnets);
       await this.cascade(stats);
       if (stats.clears === 0) this.combo = 0;
-      if (this.multTurns > 0 && --this.multTurns === 0) { this.mult = 1; this.fx.banner('점수 2배 종료', 'info'); }
+      if (this.multTurns > 0 && --this.multTurns === 0) { this.mult = 1; this.fx.banner('2배 끝', 'info'); }
       if (this.tray.every((p) => !p)) this.refillTray();
     });
   }
@@ -514,7 +516,7 @@ export class MagnetGame {
     if (this.mode === 'daily' && this.piecesLeft <= 0) { this.endGame(); return; }
     const left = this.tray.filter(Boolean) as Piece[];
     if (!left.length || left.some((p) => this.canPlaceAnywhere(p))) return;
-    if (this.hand.length) { this.fx.banner('놓을 자리가 없어요! 카드를 쓰세요', 'info'); return; }
+    if (this.hand.length) { this.fx.banner('놓을 데가 없어요. 카드를 써 보세요', 'info'); return; }
     this.endGame();
   }
 
@@ -536,7 +538,7 @@ export class MagnetGame {
     const cols = [...Array(N).keys()].sort((a, b) => count(this.board.map((r) => r[b])) - count(this.board.map((r) => r[a]))).slice(0, 2);
     if (this.mode === 'daily') this.piecesLeft += 6;
     return this.runBusy(async () => {
-      this.fx.banner('부활!', 'overload');
+      this.fx.banner('한 번 더!', 'overload');
       this.fx.play('boom');
       this.fx.shake(10);
       await this.clearLines(rows, cols, { scoring: 'none' });
@@ -545,7 +547,7 @@ export class MagnetGame {
     });
   }
 
-  // ------------------------------------------------------------------ 파워 카드 10종
+  // 파워 카드 10종
   useCard(i: number) {
     if (this.busy || this.over || this.selectMode) return;
     const type = this.hand[i];
@@ -572,7 +574,7 @@ export class MagnetGame {
       case 'joker': return this.joker();
       case 'magnet': return this.magnetizer();
       case 'gravity': {
-        fx.banner('중력! 블록이 떨어집니다', 'combo');
+        fx.banner('와르르', 'combo');
         fx.play('push');
         const moved: [Block, number][] = [];
         for (let x = 0; x < N; x++) {
@@ -591,15 +593,15 @@ export class MagnetGame {
         return;
       }
       case 'reroll':
-        fx.banner('블록 교체!', 'combo');
+        fx.banner('새 블록', 'combo');
         this.refillTray();
         return;
       case 'rotate':
-        fx.banner('블록 회전 90°', 'combo');
+        fx.banner('빙글', 'combo');
         this.tray = this.tray.map((p) => (p ? this.rotatePiece(p) : null));
         return;
       case 'demag':
-        fx.banner('자력 해제! 모든 자석이 잠잠해져요', 'combo');
+        fx.banner('자력 OFF', 'combo');
         fx.play('snap');
         for (const row of this.board) for (const b of row) if (b) { b.mag = null; b.fixed = null; b.flash = 1; }
         await fx.tween(250, (p) => { for (const row of this.board) for (const b of row) if (b) b.flash = 1 - p; });
@@ -613,20 +615,20 @@ export class MagnetGame {
     const buff = this.randInt(4);
     const fx = this.fx;
     if (buff === 0) {
-      fx.banner('조커: 모든 블록 자석화!', 'combo');
+      fx.banner('조커! 전부 자석', 'combo');
       const conv: Block[] = [];
       for (const row of this.board) for (const b of row) if (b && !b.mag && !b.gold && !b.fixed) { b.mag = { d: 0, angle: 0 }; conv.push(b); }
       await this.spin(conv);
       await this.cascade();
     } else if (buff === 1) {
-      fx.banner('조커: 무작위 3x3 폭발!', 'combo');
+      fx.banner('조커! 아무 데나 펑', 'combo');
       await this.explode(1 + this.randInt(N - 2), 1 + this.randInt(N - 2), 'JOKER BOMB');
       await this.cascade();
     } else if (buff === 2) {
-      fx.banner('조커: 황금 1x1 블록 3개!', 'combo');
+      fx.banner('조커! 황금 블록', 'combo');
       this.tray = [this.makePiece('dot0', { gold: true }), this.makePiece('dot0', { gold: true }), this.makePiece('dot0', { gold: true })];
     } else {
-      fx.banner('조커: 5턴 동안 점수 2배!', 'overload');
+      fx.banner('조커! 5턴 2배', 'overload');
       this.mult = 2;
       this.multTurns = 5;
     }
@@ -635,7 +637,7 @@ export class MagnetGame {
   // 자력 전환: 모든 회전 자석·고정 극의 N/S를 뒤집고 보드 전체를 다시 판정 (룰렛 재회전 포함)
   private async magnetizer() {
     const mags = this.allMagnets();
-    this.fx.banner('자력 전환! N ⇄ S', 'combo');
+    this.fx.banner('N ⇄ S', 'combo');
     this.fx.play('snap');
     for (const row of this.board) for (const b of row) if (b && b.fixed) b.fixed = b.fixed === 'N' ? 'S' : 'N';
     const from = mags.map((b) => b.mag!.angle);
@@ -677,7 +679,7 @@ export class MagnetGame {
     this.selectMode = null;
     this.consumeCard(cardIndex);
     this.runBusy(async () => {
-      this.fx.banner('보드 정리 폭탄!', 'overload');
+      this.fx.banner('싹 정리!', 'overload');
       this.fx.play('boom');
       this.fx.buzz(true);
       this.fx.shake(10);
@@ -690,7 +692,7 @@ export class MagnetGame {
   private selectCellAt(s: SelectMode, x: number, y: number) {
     const { cardIndex, type } = s;
     const target = this.board[y][x];
-    if (type !== 'cross' && !target) { this.fx.banner('블록이 있는 칸을 고르세요', 'info'); return; }
+    if (type !== 'cross' && !target) { this.fx.banner('빈칸이에요', 'info'); return; }
     this.selectMode = null;
     this.consumeCard(cardIndex);
     this.runBusy(async () => {
@@ -702,7 +704,7 @@ export class MagnetGame {
         await this.clearLines([y], [x], { scoring: 'flat' });
         await this.spin(this.allMagnets());
       } else if (type === 'hammer') {
-        this.fx.banner('망치!', 'combo');
+        this.fx.banner('쾅!', 'combo');
         await this.smash([[x, y]], SCORE.hammer, '망치');
       } else {
         const same: [number, number][] = [];
@@ -710,8 +712,8 @@ export class MagnetGame {
           const b = this.board[yy][xx];
           if (b && target && b.color === target.color && b.gold === target.gold) same.push([xx, yy]);
         }
-        this.fx.banner(`컬러 폭탄! ${same.length}개`, 'overload');
-        await this.smash(same, SCORE.colorBlock * same.length, `컬러 폭탄 · ${same.length}블록`);
+        this.fx.banner(`${same.length}개 한꺼번에!`, 'overload');
+        await this.smash(same, SCORE.colorBlock * same.length, `컬러 폭탄 ${same.length}개`);
       }
       await this.cascade();
     });

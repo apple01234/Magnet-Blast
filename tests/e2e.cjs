@@ -61,6 +61,26 @@ async function desktop(browser) {
   assert.strictEqual((await state(page)).magnetChance, 0.6);
   console.log('  ✓ 타이틀 → 플레이, 시작 상태, 자석 확률 30% → 60%');
 
+  // 0-1) 특수 칸은 고정 극이 회전 자석보다 많고, 한 블록 안의 고정 극은 같은 극이며 서로 붙지 않는다
+  const mix = await page.evaluate(() => {
+    const g = window.__mbScene.g;
+    let fixed = 0, rot = 0, bad = 0;
+    for (const score of [0, 4000]) {
+      g.score = score;
+      for (let i = 0; i < 3000; i++) {
+        const cells = g.makePiece().cells, f = cells.filter((c) => c.fixed);
+        fixed += f.length; rot += cells.filter((c) => c.d != null).length;
+        if (new Set(f.map((c) => c.fixed)).size > 1) bad++;
+        for (const a of f) for (const b of f) if (a !== b && Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1) bad++;
+      }
+    }
+    g.score = 0;
+    return { fixed, rot, bad };
+  });
+  assert.ok(mix.fixed > mix.rot * 1.3, `고정 극 ${mix.fixed} vs 회전 자석 ${mix.rot}`);
+  assert.strictEqual(mix.bad, 0, '블록 안 고정 극 규칙');
+  console.log(`  ✓ 고정 극 비율 > 회전 자석 (${mix.fixed} : ${mix.rot})`);
+
   // 1) 드래그 앤 드롭 배치 + 겹침 거부
   await hook(page, 'restart');
   await hook(page, 'setTray', ['o20', 'i30', 'dot0']);
@@ -87,7 +107,7 @@ async function desktop(browser) {
   assert.ok(s.score >= 101, `라인 점수 ${s.score}`);
   assert.strictEqual(s.combo, 1);
   assert.strictEqual(s.runStats.lines, 1);
-  await waitState(page, 's => s.tally.includes("줄 클리어")');
+  await waitState(page, 's => s.tally === "1줄"');
   await waitState(page, 's => s.shownScore === s.score');
   assert.ok((await hook(page, 'profile')).achievements.first_line, '업적: 첫 줄');
   console.log(`  ✓ 라인 클리어 + 점수 집계·롤링 카운터 + 업적 (score ${s.score})`);
@@ -360,6 +380,15 @@ async function desktop(browser) {
   assert.strictEqual((await hook(page, 'profile')).skin, 'classic', '스킨 교체');
   console.log('  ✓ 상점 스킨 구매·장착');
 
+  // 14) 화면을 오가도 배경음악은 한 곡만
+  for (const [k, d] of [['Title'], ['Game', { mode: 'normal' }], ['Title'], ['Shop'], ['Game', { mode: 'daily' }], ['Title']]) {
+    await hook(page, 'go', k, d);
+    await page.waitForTimeout(700);
+  }
+  const playing = await hook(page, 'bgm');
+  assert.deepStrictEqual(playing, ['bgm_title'], `재생 중인 배경음악 ${playing}`);
+  console.log('  ✓ 화면 전환 후 배경음악 1곡만 재생');
+
   await ctx.close();
   return errors;
 }
@@ -463,7 +492,7 @@ async function mobile(browser) {
 (async () => {
   const { server, url } = await serve(path.resolve(__dirname, '..', 'dist'));
   URL = url;
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   let failed = false;
   try {
     console.log('데스크톱');

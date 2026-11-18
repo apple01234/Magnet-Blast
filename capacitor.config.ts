@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appId: 'com.magnetblast.game',
   appName: '마그넷 블라스트',
   webDir: 'dist',
-  backgroundColor: '#0b0d1c',
+  backgroundColor: '#f2ead8',
   android: { allowMixedContent: false },
   ios: { contentInset: 'never' },
 };
