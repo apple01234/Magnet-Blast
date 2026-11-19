@@ -121,8 +121,8 @@ tests/e2e.cjs       Playwright
 
 | 종류 | 출처 | 라이선스 |
 | --- | --- | --- |
-| 음악 | Komiku 11곡, Fupi 1곡 (스킨마다 타이틀·게임 한 곡씩) | CC0 |
-| 효과음 | Kenney (Interface, Digital, Jingles), rubberduck | CC0 |
+| 음악 | ElevenLabs Music 로 만든 12곡 (스킨마다 타이틀·게임 한 곡씩) | 유료 요금제로 생성, 상업 이용 가능 |
+| 효과음 | ElevenLabs Sound Effects 로 만든 16개 + 음이 바뀌는 소리는 Web Audio 로 합성 | 유료 요금제로 생성, 상업 이용 가능 |
 | 파티클, UI 아이콘 | Kenney | CC0 |
 | 카드 아이콘 | Lorc, Delapouite (game-icons.net) | CC BY 3.0 |
 | 글꼴 | Black Han Sans | OFL |

@@ -2,36 +2,11 @@
 ================================================
 
 [ElevenLabs 로 만든 것] (Starter 유료 요금제, 상업적 이용 가능)
-- 효과음: coin  → audio/coin.mp3 (Sound Effects v3)
+- 효과음 16개 → audio/ui_*, drop, snap, crush, shatter, card_*, coin, jingle_* (Sound Effects v3)
+- 배경음악 12곡 → audio/bgm_<스킨>_title, bgm_<스킨>_game (Music v2.5, 가사 없음)
+  (음량 -16 LUFS, 모노로 맞춤. 음악은 끝 1.5초를 페이드해 반복 이음매를 부드럽게)
 - 키 아트·스토어 그래픽 → release/store/, og.png (ElevenLabs Creative 이미지 생성)
   프롬프트 전체: scripts/elevenlabs-prompts.mjs
-
-[음악] CC0 1.0 (퍼블릭 도메인)
-스킨마다 타이틀·게임 곡이 따로 있다. 네온 게임 곡(Fupi 리믹스)을 빼면 모두 Komiku (Loyalty Freak Music) 곡, OpenGameArt 에서 받음
-- classic: "Chill Out Theme" / "Get Ready"          → audio/bgm_classic_title, bgm_classic_game
-  https://opengameart.org/content/chill-out-theme , https://opengameart.org/content/get-ready
-- pastel:  "Friends, 2018" / "Remember the time we use to play"
-  https://opengameart.org/content/friends-2018 , https://opengameart.org/content/remember-the-time-we-use-to-play
-- neon:    "Welcome to the machine" (Komiku) / "Mystery Go Brrrr" — Fupi 가 Komiku "Ambiant Truth"(FreePD, CC0) 에 드럼·베이스를 얹은 루프 (CC0)
-  https://opengameart.org/content/welcome-to-the-machine , https://opengameart.org/content/mystery-go-brrrr
-- candy:   "Dreaming of you" / "Balance"
-  https://opengameart.org/content/dreaming-of-you , https://opengameart.org/content/balance-0
-- metal:   "Filthy" / "Fight, run, breath deeply"
-  https://opengameart.org/content/filthy , https://opengameart.org/content/fight-run-breath-deeply
-- gem:     "Frozen Jungle" / "The Wind"
-  https://opengameart.org/content/frozen-jungle , https://opengameart.org/content/the-wind
-  (모노 64kbps, -16 LUFS 로 맞춤. 2분 40초가 넘는 곡은 2분 30초에서 페이드아웃)
-
-[효과음] CC0 1.0
-- Interface Sounds — Kenney (www.kenney.nl)        → ui_click, ui_back, ui_toggle, ui_error, ui_buy, drop
-  https://opengameart.org/content/interface-sounds
-- 63 Digital Sound Effects — Kenney                → snap, card_use, card_get
-  https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc
-- 85 Short Music Jingles — Kenney                  → jingle_achieve, jingle_best, jingle_over, jingle_reward
-  https://opengameart.org/content/85-short-music-jingles
-- 75 CC0 breaking / falling / hit SFX — rubberduck  → crush, shatter
-  https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
-  (모두 mp3 모노 64kbps로 변환)
 
 [그래픽] CC0 1.0
 - Particle Pack — Kenney  → fx/*.png (128px로 축소, 휘도를 알파로 변환)

@@ -5,9 +5,9 @@
 //   node scripts/elevenlabs-audio.mjs --only coin  이름에 coin 이 들어간 것만
 //   node scripts/elevenlabs-audio.mjs --force      있어도 다시 만든다 (크레딧이 다시 든다)
 //
-// 원본은 assets-src/elevenlabs/ 에, 게임용으로 다듬은 파일은 public/assets/audio/ 에 저장한다.
+// 원본은 assets-src/elevenlabs/ 에(용량이 커서 git 에는 안 올림), 게임용으로 다듬은 파일은 public/assets/audio/ 에 저장한다.
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -44,6 +44,11 @@ let used0 = await credits();
 for (const j of jobs) {
   const raw = path.join(RAW, `${j.key}.mp3`);
   const out = path.join(OUT, `${j.key}.mp3`);
+  if (!force && !fs.existsSync(raw) && fs.existsSync(out)) {
+    // 원본은 저장소에 없고(용량) 게임용 파일만 있는 경우: 다시 만들지 않는다
+    console.log(`건너뜀 ${j.key} (게임용 파일 있음)`);
+    continue;
+  }
   if (!force && fs.existsSync(raw)) {
     console.log(`건너뜀 ${j.key} (이미 있음)`);
   } else {
@@ -69,10 +74,19 @@ for (const j of jobs) {
     console.log(`  크레딧 ${now - used0} 사용 (누적 ${now})`);
     used0 = now;
   }
-  // 게임용으로 다듬기: 효과음은 앞 무음 자르고 음량 맞춤, 음악은 -16 LUFS 모노 64kbps, 끝을 살짝 페이드해 반복 이음매를 부드럽게
+  // 게임용으로 다듬기: 효과음은 앞 무음 자르고 최고점을 -1 dB 로 (짧은 소리는 LUFS 측정이 부정확하다),
+  // 음악은 -16 LUFS 모노 64kbps, 끝을 살짝 페이드해 반복 이음매를 부드럽게
   if (j.kind === 'sfx') {
+    const log = spawnSync('ffmpeg', ['-hide_banner', '-i', raw, '-af', 'volumedetect', '-f', 'null', '-']).stderr.toString();
+    const peak = parseFloat((/max_volume: (-?[\d.]+) dB/.exec(log) || [])[1] ?? 'NaN');
+    if (peak < -40) {
+      // 거의 무음으로 나온 경우가 있다. 앞 무음 자르기에서 파일이 비어 버리므로 멈추고 다시 만들게 한다
+      console.error(`실패 ${j.key}: 원본이 거의 무음입니다 (최고 ${peak} dB). --only ${j.key} --force 로 다시 만드세요`);
+      process.exit(1);
+    }
+    const gain = Number.isFinite(peak) ? -1 - peak : 0;
     ffmpeg('-i', raw, '-map_metadata', '-1', '-af',
-      'silenceremove=start_periods=1:start_threshold=-50dB,loudnorm=I=-16:TP=-1.5:LRA=11', '-ac', '1', '-ar', '44100', '-b:a', '96k', out);
+      `silenceremove=start_periods=1:start_threshold=-50dB,volume=${gain.toFixed(2)}dB`, '-ac', '1', '-ar', '44100', '-b:a', '96k', out);
   } else {
     const dur = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', raw]).toString());
     ffmpeg('-i', raw, '-map', '0:a', '-map_metadata', '-1', '-af',

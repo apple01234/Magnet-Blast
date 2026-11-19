@@ -2,3 +2,6 @@ node_modules/
 test-results/
 dist/
 release/
+
+# ElevenLabs 원본 오디오 (용량이 커서 제외, 게임용은 public/assets/audio)
+assets-src/elevenlabs/*.mp3

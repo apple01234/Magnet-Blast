@@ -4,7 +4,7 @@
 export const SFX = [
   { key: 'ui_click', seconds: 0.5, prompt: 'Short crisp UI button click, soft rounded plastic tap, clean bright mobile puzzle game interface sound' },
   { key: 'ui_back', seconds: 0.5, prompt: 'Short soft UI back button tap, lower pitched gentle click with a tiny downward swish, mobile game menu' },
-  { key: 'ui_toggle', seconds: 0.5, prompt: 'Short tactile toggle switch click, two quick tones, clean minimal game settings UI' },
+  { key: 'ui_toggle', seconds: 0.5, prompt: 'Crisp plastic toggle switch being flicked, two quick clear clicks, bright and clearly audible, clean mobile game settings UI sound' },
   { key: 'ui_error', seconds: 0.6, prompt: 'Short soft error sound, two quick low descending muted blips, friendly mobile game UI, not harsh' },
   { key: 'ui_buy', seconds: 1.2, prompt: 'Cheerful purchase confirmation, coin clink followed by a bright sparkle chime, mobile game shop' },
   { key: 'drop', seconds: 0.5, prompt: 'Chunky plastic block landing on a puzzle board, soft thud with a satisfying click, tactile and clean' },
