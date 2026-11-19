@@ -5,9 +5,9 @@
 
 ## 체크리스트
 
-- [x] 웹에서 설치 없이 플레이: https://magnet-blast-pi.vercel.app (공개, 로그인·비밀번호 없음)
+- [x] 웹에서 설치 없이 플레이: https://magnet-blast-pi.vercel.app (공개, 로그인·비밀번호 없음, 검색 엔진 차단(noindex) 없음)
 - [x] 게임 안 글자 영어 (기본 언어가 영어, 12개 언어 추가 지원)
-- [ ] 게임플레이 영상 다운로드 링크: `magnet-blast-gameplay.mp4` 를 YouTube(공개) 나 Google Drive(링크 있는 모든 사용자) 에 올리고 링크를 넣기
+- [ ] 게임플레이 영상: `magnet-blast-gameplay.mp4` 를 YouTube 에 **공개(Public)** 로 올리고 링크를 넣기. 규칙상 일부 공개(Unlisted)·비공개·비밀번호 링크는 실격이라 Google Drive 공유 링크나 YouTube 일부 공개는 쓰지 않기
 - [ ] 제출자 만 18세 이상, 제재 국가 아님
 - [ ] (선택) 사용한 도구 태그 + 증빙 → 도구 상 자동 후보
 - [ ] (선택) SNS 공유 + @Chroma Awards 태그 → Submission of the Day

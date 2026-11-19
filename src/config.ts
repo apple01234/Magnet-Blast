@@ -10,6 +10,8 @@ export const ADMOB = {
     interstitial: 'ca-app-pub-3940256099942544/4411468910',
   },
   testing: true, // 실제 ID로 바꾼 뒤 false
+  // 광고 수위 상한. 스토어 연령 등급(전체이용가·Everyone·4+)에 맞춰 전 연령용 광고만 받는다
+  maxContentRating: 'General' as const,
 };
 
 // 개인정보 처리방침 주소. 광고를 넣었으면 스토어 등록 화면과 게임 안(설정) 둘 다에 있어야 한다.
