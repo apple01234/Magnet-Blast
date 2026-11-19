@@ -142,6 +142,10 @@ function fetchBgm(key: string) {
 export const audio = {
   init(g: Phaser.Game) {
     game = g;
+    // Phaser 는 창 포커스만 있으면 매 프레임 자기 컨텍스트를 다시 켠다 (onFocus). 앱이 뒤로 가 있는 동안에는 막는다
+    const sm = g.sound as unknown as { onFocus?: () => void };
+    const onFocus = sm.onFocus;
+    if (onFocus) sm.onFocus = function (this: unknown) { if (!appHidden) onFocus.call(this); };
     const unlock = () => synth.unlock();
     window.addEventListener('pointerdown', unlock, true);
     window.addEventListener('keydown', unlock, true);
