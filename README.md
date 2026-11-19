@@ -121,13 +121,13 @@ tests/e2e.cjs       Playwright
 
 | 종류 | 출처 | 라이선스 |
 | --- | --- | --- |
-| 음악 | Komiku 12곡 (스킨마다 타이틀·게임 한 곡씩) | CC0 |
+| 음악 | Komiku 11곡, Fupi 1곡 (스킨마다 타이틀·게임 한 곡씩) | CC0 |
 | 효과음 | Kenney (Interface, Digital, Jingles), rubberduck | CC0 |
 | 파티클, UI 아이콘 | Kenney | CC0 |
 | 카드 아이콘 | Lorc, Delapouite (game-icons.net) | CC BY 3.0 |
 | 글꼴 | Black Han Sans | OFL |
 
-블록, 카드, 로고, 앱 아이콘은 코드로 그렸습니다. 자세한 목록은 `public/assets/CREDITS.txt`, 게임 안에서는 설정 → 만든 사람들.
+블록, 카드, 로고, 앱 아이콘은 코드로 그렸습니다. 코드 라이브러리 라이선스 전문은 `public/THIRD-PARTY-NOTICES.txt` (빌드에 같이 들어감). 자세한 목록은 `public/assets/CREDITS.txt`, 게임 안에서는 설정 → 만든 사람들.
 
 ## 테스트
 

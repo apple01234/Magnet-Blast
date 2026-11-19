@@ -2,12 +2,12 @@
 ================================================
 
 [음악] CC0 1.0 (퍼블릭 도메인)
-스킨마다 타이틀·게임 곡이 따로 있다. 모두 Komiku (Loyalty Freak Music) 곡, OpenGameArt 에서 받음
+스킨마다 타이틀·게임 곡이 따로 있다. 네온 게임 곡(Fupi 리믹스)을 빼면 모두 Komiku (Loyalty Freak Music) 곡, OpenGameArt 에서 받음
 - classic: "Chill Out Theme" / "Get Ready"          → audio/bgm_classic_title, bgm_classic_game
   https://opengameart.org/content/chill-out-theme , https://opengameart.org/content/get-ready
 - pastel:  "Friends, 2018" / "Remember the time we use to play"
   https://opengameart.org/content/friends-2018 , https://opengameart.org/content/remember-the-time-we-use-to-play
-- neon:    "Welcome to the machine" / "Mystery Go Brrrr" (Komiku "Ambiant Truth" 에 드럼을 얹은 루프)
+- neon:    "Welcome to the machine" (Komiku) / "Mystery Go Brrrr" — Fupi 가 Komiku "Ambiant Truth"(FreePD, CC0) 에 드럼·베이스를 얹은 루프 (CC0)
   https://opengameart.org/content/welcome-to-the-machine , https://opengameart.org/content/mystery-go-brrrr
 - candy:   "Dreaming of you" / "Balance"
   https://opengameart.org/content/dreaming-of-you , https://opengameart.org/content/balance-0
@@ -43,3 +43,6 @@
 
 [글꼴] SIL Open Font License 1.1
 - Black Han Sans — Zess Type (@fontsource/black-han-sans 로 번들)
+
+[코드 라이브러리]
+- Phaser, Capacitor, AdMob 플러그인, cordova-plugin-purchase (모두 MIT) → THIRD-PARTY-NOTICES.txt

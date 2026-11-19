@@ -38,7 +38,7 @@ Drag a block from the tray onto the board. Fill a full row or column to clear it
 
 **Made with**
 Phaser 4, TypeScript, Vite; Capacitor for the Android build. Built with Claude Code (Anthropic) as the coding partner.
-Music: Komiku (CC0). Sound effects: Kenney, rubberduck (CC0). Particles and UI icons: Kenney (CC0). Card icons: Lorc and Delapouite, game-icons.net (CC BY 3.0). Font: Black Han Sans (OFL). Blocks, cards, logo and app icon are drawn in code. Full list in the in-game credits.
+Music: Komiku and Fupi (CC0). Sound effects: Kenney, rubberduck (CC0). Particles and UI icons: Kenney (CC0). Card icons: Lorc and Delapouite, game-icons.net (CC BY 3.0). Font: Black Han Sans (OFL). Blocks, cards, logo and app icon are drawn in code. Full list in the in-game credits.
 
 ## 참고
 

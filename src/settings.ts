@@ -64,7 +64,7 @@ export function openCredits(scene: Phaser.Scene) {
   const m = modal(scene, 640, 880, 300);
   m.box.add(text(scene, 0, -380, t('cred.title'), 46, C.text));
   const lines = [
-    `${t('cred.music')}  Komiku (CC0)`,
+    `${t('cred.music')}  Komiku, Fupi (CC0)`,
     `${t('cred.sfx')}  Kenney, rubberduck (CC0)`,
     `${t('cred.fx')}  Kenney (CC0)`,
     `${t('cred.cards')}  Lorc, Delapouite`,
