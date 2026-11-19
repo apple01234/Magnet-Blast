@@ -418,6 +418,19 @@ async function desktop(browser) {
   await hook(page, 'go', 'Title');
   await waitFn(page, "mb => mb.bgm().join() === 'bgm_classic_title'", 15000);
   console.log('  ✓ 스킨마다 배경음악이 바뀜');
+  // 탭을 가리면(앱 백그라운드) 소리가 멈추고, 돌아오면 다시 난다
+  await page.mouse.click(5, 5); // 합성음 컨텍스트 만들기
+  const setHidden = (h) => page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+    Object.defineProperty(document, 'visibilityState', { value: hidden ? 'hidden' : 'visible', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, h);
+  await waitFn(page, "mb => mb.audioStates().every((s) => s === 'running')");
+  await setHidden(true);
+  await waitFn(page, "mb => mb.audioStates().every((s) => s === 'suspended')");
+  await setHidden(false);
+  await waitFn(page, "mb => mb.audioStates().every((s) => s === 'running')");
+  console.log('  ✓ 백그라운드에서는 소리 멈춤, 돌아오면 다시 재생');
 
   // 15) 언어: 기본은 영어, 처음 켜면 선택창, 고른 언어로 바뀌고 새로고침해도 유지
   assert.strictEqual(await hook(page, 'lang'), 'en', '기본 영어');

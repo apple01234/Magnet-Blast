@@ -77,6 +77,7 @@ const synth = (() => {
   const lead = () => voice().wave; // 음이 있는 소리에 쓰는 파형
   return {
     unlock: ensure,
+    context: () => ac,
     pick() { if (ready()) tone(lead(), 520, 780, 0.07, 0.12); },
     drop() { if (ready()) tone('sine', 330, 160, 0.1, 0.16); },
     back() { if (ready()) tone(lead(), 420, 260, 0.08, 0.1); },
@@ -142,7 +143,23 @@ export const audio = {
     const unlock = () => synth.unlock();
     window.addEventListener('pointerdown', unlock, true);
     window.addEventListener('keydown', unlock, true);
+    // 탭을 바꾸거나 앱이 백그라운드로 가면 소리를 전부 멈춘다.
+    // Phaser 는 창 포커스만 보고 자기 컨텍스트만 멈추고, 앱 웹뷰에서는 visibilitychange 가 안 오기도 해서 둘 다 직접 처리한다
+    document.addEventListener('visibilitychange', () => this.background(document.hidden));
+    if (Capacitor.isNativePlatform()) {
+      import('@capacitor/app').then(({ App }) => App.addListener('appStateChange', ({ isActive }) => this.background(!isActive))).catch(() => {});
+    }
   },
+  background(hidden: boolean) {
+    const ctxs = [(game?.sound as Phaser.Sound.WebAudioSoundManager | undefined)?.context, synth.context()];
+    for (const c of ctxs) {
+      if (!c) continue;
+      if (hidden) { if (c.state === 'running') c.suspend().catch(() => {}); }
+      else if (c.state === 'suspended') c.resume().catch(() => {});
+    }
+  },
+  // 테스트용: [Phaser 컨텍스트, 합성음 컨텍스트] 상태
+  states: () => [(game?.sound as Phaser.Sound.WebAudioSoundManager | undefined)?.context?.state ?? null, synth.context()?.state ?? null],
   sample(key: SampleKey, vol = 1, rate = 1) {
     if (!game || profile.settings.sfx <= 0 || game.sound.locked) return;
     if (!game.cache.audio.exists(key)) return;

@@ -54,12 +54,13 @@ export class ShopScene extends Phaser.Scene {
     const g = inkBox(this.add.graphics(), -146, -116, 292, 224, th.paper, { r: 12, line: equipped ? 7 : 4 });
     g.fillStyle(th.plate).fillRoundedRect(-118, -106, 236, 104, 10);
     c.add(g);
-    const s = 50, k = s / CELL_IN_TEX;
+    // 블록 두 줄을 보드 색 판(-106 ~ -2) 안 가운데에 둔다
+    const s = 42, k = s / CELL_IN_TEX, midY = -54;
     const cells: [number, number, number, boolean, boolean][] = [[-1.5, 0, 0, false, false], [-0.5, 0, 3, false, true], [0.5, 0, 4, false, false], [1.5, 0, 5, false, false], [-0.5, -1, 6, false, false], [0.5, -1, 0, true, false]];
     for (const [cx, cy, col, gold, mag] of cells) {
-      const img = this.add.image(cx * s, -36 + cy * s, blockKey(skin.id, col, gold)).setScale(k);
-      c.add(img);
-      if (mag) c.add(this.add.image(cx * s, -36 + cy * s, 'needle').setScale(k).setRotation(0.8));
+      const by = midY + (cy + 0.5) * s;
+      c.add(this.add.image(cx * s, by, blockKey(skin.id, col, gold)).setScale(k));
+      if (mag) c.add(this.add.image(cx * s, by, 'needle').setScale(k).setRotation(0.8));
     }
     c.add(text(this, 0, 24, t(`skin.${skin.id}` as Key), 26, th.text, { maxW: 260 }));
     const label = equipped ? t('shop.inUse') : owned ? t('shop.use') : skin.price.toLocaleString('en-US');

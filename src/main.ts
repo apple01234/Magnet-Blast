@@ -65,6 +65,7 @@ function exposeTestHooks(game: Phaser.Game) {
     profile: () => JSON.parse(JSON.stringify(profile)),
     // 재생 중인 배경음악 키 목록 (겹침 검사용)
     bgm: () => game.sound.getAllPlaying().map((s) => s.key).filter((k) => k.startsWith('bgm_')),
+    audioStates: () => audio.states(),
     setProfile: (p: Partial<typeof profile>) => { Object.assign(profile, p); save(); },
     // 스킨(테마) 바로 바꾸기. 다음에 여는 씬부터 적용
     lang: () => document.documentElement.lang,
