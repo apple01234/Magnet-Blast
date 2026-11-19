@@ -9,6 +9,7 @@ import { openSettings, openLanguage } from '../settings';
 import { ACHIEVEMENTS } from '../achievements';
 import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView } from '../ui';
 import { t, lang } from '../i18n';
+import { flushPending } from '../ranking';
 
 // 말굽자석 로고: 잉크 외곽선, 어긋난 그림자, 빨강(N)/파랑(S) 끝
 function drawMagnet(scene: Phaser.Scene, s: number) {
@@ -93,6 +94,9 @@ export class TitleScene extends Phaser.Scene {
     const ach = button(this, DW / 2 + 135, 990, 250, 80, t('title.achievements', { a: done, b: ACHIEVEMENTS.length }), () => this.scene.start('Achievements'), { color: C.card, icon: 'k-trophy', size: 24 });
     ach.setName('achievements');
     root.add([shop, ach]);
+    const rank = button(this, DW / 2, 1090, 520, 76, t('title.rank'), () => this.scene.start('Rank'), { color: C.green, icon: 'k-trophy', size: 28 });
+    rank.setName('rank');
+    root.add(rank);
     const redraw = () => this.scene.restart();
     root.add(button(this, 650, 1200, 76, 70, '', () => openSettings(this, { onTutorial: () => this.startGame('tutorial'), onLanguage: redraw }), { color: C.card, icon: 'k-gear', iconOnly: true }).setName('settings'));
     root.add(button(this, 525, 1200, 150, 70, lang().code.toUpperCase(), () => openLanguage(this, redraw), { color: C.card, icon: 'globe', size: 22 }).setName('langOpen'));
@@ -101,6 +105,7 @@ export class TitleScene extends Phaser.Scene {
     root.add(text(this, 40, 1204, 'v1.0', 16, C.dim, { origin: [0, 0.5], font: BODY }));
 
     audio.music('title');
+    flushPending();
     ads.init();
     iap.init().catch(() => {});
   }

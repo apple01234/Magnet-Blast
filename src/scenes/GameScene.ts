@@ -16,6 +16,7 @@ import { openSettings } from '../settings';
 import { Tutorial } from '../tutorial';
 import { DW, C, FONT, BODY, text, button, modal, toast, inkBox, inkOn, hex, reduced, fmt, easeOut, setupView } from '../ui';
 import { t, lang, type Key } from '../i18n';
+import { submitScore, type SubmitResult } from '../ranking';
 
 // 레이아웃 (설계 좌표 720x1280 안)
 const BX = 50, BY = 300, BS = 620, PAD = 11, CS = (BS - PAD * 2) / N;
@@ -80,6 +81,8 @@ export class GameScene extends Phaser.Scene implements Fx {
   paused = false;
   private skinId = 'classic';
   private committed = MagnetGameStatsZero();
+  private runStart = 0; // 순위표 제출용: 판 시작 시각과 일일 도전 날짜
+  private runDay = '';
   private tutorial: Tutorial | null = null;
   private overModal: ReturnType<typeof modal> | null = null;
 
@@ -122,7 +125,9 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.overModal = null;
     for (const v of this.views.values()) v.c.destroy();
     this.views.clear();
-    const seed = mode === 'daily' ? hashSeed('magnet-blast:' + todayKey()) : undefined;
+    this.runStart = performance.now();
+    this.runDay = todayKey();
+    const seed = mode === 'daily' ? hashSeed('magnet-blast:' + this.runDay) : undefined;
     const best = mode === 'daily' ? dailyToday().best : profile.best;
     this.g.newGame(mode, best, seed);
     this.committed = MagnetGameStatsZero();
@@ -605,7 +610,9 @@ export class GameScene extends Phaser.Scene implements Fx {
     const got = checkAchievements(ctxFrom(MagnetGameStatsZero(), g.score, daily));
     this.time.delayedCall(900, () => this.announce(got));
     if (newBest) this.time.delayedCall(700, () => audio.sample('jingle_best', 0.8));
-    this.showGameOver(earned + bonus, bonus, newBest);
+    // 순위표에 보낸다 (결과는 게임 오버 창에 나중에 채운다)
+    const sent = submitScore({ mode: daily ? 'daily' : 'normal', score: g.score, turns: Math.max(1, run.turns), seconds: Math.round((performance.now() - this.runStart) / 1000), day: daily ? this.runDay : undefined });
+    this.showGameOver(earned + bonus, bonus, newBest, sent);
   }
 
   private bumpStreak() {
@@ -614,12 +621,12 @@ export class GameScene extends Phaser.Scene implements Fx {
     profile.streak = { last: today, count: profile.streak.last === todayKey(y) ? profile.streak.count + 1 : profile.streak.last === today ? profile.streak.count : 1 };
   }
 
-  private showGameOver(coins: number, bonus: number, newBest: boolean) {
+  private showGameOver(coins: number, bonus: number, newBest: boolean, sent: Promise<SubmitResult | null>) {
     const g = this.g, daily = this.mode === 'daily';
     // 광고·이어하기 버튼 수에 맞춰 창 높이를 정한다
     const showDouble = ads.rewardedAvailable() && coins > 0;
     const showRevive = !g.revived && ads.rewardedAvailable();
-    const H = 740 + ((showDouble ? 1 : 0) + (showRevive ? 1 : 0)) * 92, T = -H / 2;
+    const H = 830 + ((showDouble ? 1 : 0) + (showRevive ? 1 : 0)) * 92, T = -H / 2;
     const m = modal(this, 600, H);
     this.overModal = m;
     const b = m.box;
@@ -644,7 +651,18 @@ export class GameScene extends Phaser.Scene implements Fx {
     coinRow.add(coinText);
     if (bonus) coinRow.add(text(this, 0, 38, t('over.dailyBonus', { n: bonus }), 18, C.dim, { font: BODY, bold: true }));
     b.add(coinRow);
-    let y = T + 630;
+    // 순위: 보내는 중 → 결과. 누르면 순위표로
+    const rankBtn = button(this, 0, T + 650, 460, 64, t('over.rankSending'), () => { ads.afterGame(); this.scene.start('Rank', { tab: daily ? 'daily' : 'weekly' }); }, { color: C.card, icon: 'k-trophy', size: 22 });
+    rankBtn.setName('overRank');
+    b.add(rankBtn);
+    sent.then((r) => {
+      if (!rankBtn.scene) return;
+      if (!r) { rankBtn.setLabel(t(g.score > 0 ? 'over.rankOffline' : 'title.rank')); return; }
+      const info = daily ? r.daily : r.weekly;
+      rankBtn.setLabel(daily && info ? t('over.rankDaily', { r: fmt(info.rank), n: fmt(info.total) })
+        : info && r.all ? t('over.rankNormal', { r: fmt(info.rank), a: fmt(r.all.rank) }) : t('over.rankOffline'));
+    });
+    let y = T + 720;
     // 코인 2배 (보상형 광고)
     if (showDouble) {
       const dbl = button(this, 0, y, 460, 72, t('over.adDouble'), async () => {

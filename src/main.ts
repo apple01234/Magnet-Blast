@@ -6,6 +6,7 @@ import { TitleScene } from './scenes/TitleScene';
 import { GameScene } from './scenes/GameScene';
 import { ShopScene } from './scenes/ShopScene';
 import { AchievementsScene } from './scenes/AchievementsScene';
+import { RankScene } from './scenes/RankScene';
 import { audio } from './audio';
 import { profile, save } from './save';
 import { DW, DH, ZOOM, C, applyTheme } from './ui';
@@ -30,7 +31,7 @@ async function start() {
     render: { antialias: true, roundPixels: false, maxTextures: 1 },
     input: { activePointers: 2 },
     audio: { disableWebAudio: false },
-    scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene],
+    scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene, RankScene],
   });
   audio.init(game);
   if (Capacitor.getPlatform() === 'android') handleBackButton(game);
@@ -113,6 +114,18 @@ function exposeTestHooks(game: Phaser.Game) {
         }
       }
       return null;
+    },
+    // 지금 켜진 화면의 글자들 (순위표 확인용)
+    texts: () => {
+      const out: string[] = [];
+      const walk = (list: Phaser.GameObjects.GameObject[]) => {
+        for (const o of list) {
+          if (o instanceof Phaser.GameObjects.Text) out.push(o.text);
+          else if (o instanceof Phaser.GameObjects.Container) walk(o.list);
+        }
+      };
+      for (const s of game.scene.getScenes(true)) walk(s.children.list);
+      return out;
     },
   };
 }

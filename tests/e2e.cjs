@@ -4,11 +4,14 @@ const assert = require('assert');
 const path = require('path');
 const { chromium } = require('playwright');
 const { serve } = require('./serve.cjs');
+const { createFake, HOST } = require('./fake-ranking.cjs');
+const fake = createFake();
 
 let URL = '';
 function watchErrors(page, errors) {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  // 가짜 순위표 서버가 일부러 끊거나 거절한 요청의 '불러오기 실패' 로그는 빼고 센다
+  page.on('console', (m) => { if (m.type() === 'error' && !(m.location().url || '').startsWith(HOST)) errors.push('console: ' + m.text()); });
 }
 
 const state = (page) => page.evaluate(() => window.__mb.state());
@@ -563,10 +566,97 @@ async function mobile(browser) {
   return errors;
 }
 
+async function ranking(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 900 } });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await openGame(page);
+  fake.players.clear(); fake.boards.clear(); // 앞 테스트에서 낸 점수는 지우고 시작
+  const texts = () => hook(page, 'texts');
+  // 1) 판이 끝나면 점수를 보내고, 게임 오버 창에 순위가 뜬다. 이름은 처음에 무작위로 정해진다
+  const checker = Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => ((x + y) % 2 ? '.' : '#')).join(''));
+  const over = async (mode, score) => {
+    await hook(page, 'start', mode);
+    await waitState(page, 's => s.tray.length === 3');
+    await hook(page, 'setBoard', checker);
+    await hook(page, 'setScore', score);
+    await hook(page, 'setTray', ['dot0', 'o20', 'o20']);
+    await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 1, 0));
+    await waitState(page, 's => s.over');
+  };
+  fake.calls.length = 0;
+  await over('normal', 4000);
+  await waitFn(page, "mb => mb.texts().some((t) => /This week #\\d+ +All-time #\\d+/.test(t))");
+  let call = fake.calls.find((c) => c.fn === 'submit_score');
+  let prof = await hook(page, 'profile');
+  assert.ok(/^[0-9a-f]{32}$/.test(prof.rankId) && prof.nick.length >= 2, `플레이어 ID·이름 생성 (${prof.nick})`);
+  assert.strictEqual(call.body.p_mode, 'normal');
+  assert.strictEqual(call.body.p_score, (await state(page)).score);
+  assert.ok(call.body.p_turns >= 1 && call.body.p_seconds >= 0 && call.body.p_secret === prof.rankId);
+  assert.ok((await texts()).includes('This week #2   All-time #2'), '봇 9000점 아래 2위');
+  console.log('  ✓ 게임 오버 → 점수 제출 → 이번 주·역대 순위 표시');
+
+  // 2) 일일 도전은 그 날짜 순위표로
+  fake.calls.length = 0;
+  await over('daily', 12000);
+  await waitFn(page, "mb => mb.texts().includes('Daily rank #1 of 3')");
+  call = fake.calls.find((c) => c.fn === 'submit_score');
+  assert.strictEqual(call.body.p_mode, 'daily');
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(call.body.p_day), '일일 도전 날짜');
+  const dailyScore = call.body.p_score.toLocaleString('en-US');
+  console.log('  ✓ 일일 도전 점수는 날짜별 순위로');
+
+  // 3) 게임 오버 창의 순위 버튼 → 순위표 (일일 탭), 내 줄 강조, 탭 바꾸기
+  await clickButton(page, 'overRank');
+  await waitFn(page, "mb => mb.scenes().includes('Rank') && mb.texts().includes('MagnetQueen')");
+  let tx = await texts();
+  assert.ok(tx.includes(prof.nick) && tx.includes('You: #1 of 3') && tx.includes(dailyScore), `일일 순위표에 내 기록 ${tx.join('|')}`);
+  await clickButton(page, 'tab-all');
+  await waitFn(page, "mb => mb.texts().includes('You: #2 of 3')");
+  assert.ok((await texts()).includes('9,000'));
+  console.log('  ✓ 순위표 화면: 일일·역대 탭, 내 순위');
+
+  // 4) 이름 바꾸기: 안 되는 이름은 거절, 되는 이름은 저장되고 순위표에 반영
+  await clickButton(page, 'nickChange');
+  await page.waitForSelector('#nick-input');
+  await page.fill('#nick-input', 'fuck you');
+  await clickButton(page, 'nickSave');
+  await waitFn(page, `mb => mb.texts().includes("That name can't be used. Try another one.")`);
+  await page.fill('#nick-input', 'Magnet Kid');
+  await page.press('#nick-input', 'Enter');
+  await waitFn(page, "mb => mb.texts().includes('Name: Magnet Kid') && mb.texts().includes('Magnet Kid')");
+  assert.strictEqual(await page.$('#nick-input'), null, '입력칸 정리');
+  assert.strictEqual((await hook(page, 'profile')).nick, 'Magnet Kid');
+  console.log('  ✓ 이름 바꾸기 (금지어 거절, 저장)');
+
+  // 5) 연결이 안 되면: 순위표는 다시 시도 버튼, 점수는 저장했다가 다음에 보낸다
+  fake.offline = true;
+  await clickButton(page, 'tab-weekly');
+  await waitFn(page, "mb => mb.texts().includes(\"Couldn't connect. Check your internet.\")");
+  await over('normal', 20000);
+  await waitFn(page, "mb => mb.texts().includes('Rankings unavailable right now')");
+  prof = await hook(page, 'profile');
+  assert.strictEqual(prof.rankPending.length, 1, '못 보낸 점수 보관');
+  fake.offline = false;
+  fake.calls.length = 0;
+  await hook(page, 'go', 'Title');
+  await waitFn(page, "mb => mb.profile().rankPending.length === 0");
+  assert.ok(fake.calls.some((c) => c.fn === 'submit_score' && c.body.p_score === prof.rankPending[0].score), '타이틀에서 다시 보냄');
+  await clickButton(page, 'rank');
+  await waitFn(page, "mb => mb.scenes().includes('Rank') && mb.texts().includes('You: #1 of 3')");
+  console.log('  ✓ 연결 끊김: 다시 시도 안내, 못 보낸 점수는 나중에 전송');
+  await ctx.close();
+  return errors;
+}
+
 (async () => {
   const { server, url } = await serve(path.resolve(__dirname, '..', 'dist'));
   URL = url;
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  // 모든 테스트 창에서 순위표 요청을 가짜 서버로 (실제 순위표에 점수를 남기지 않게)
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (o) => { const c = await newContext(o); await fake.attach(c); return c; };
   let failed = false;
   try {
     console.log('데스크톱');
@@ -577,7 +667,9 @@ async function mobile(browser) {
     const e4 = await fakeAds(browser);
     console.log('모바일 세로');
     const e3 = await mobile(browser);
-    assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3], [], '런타임 예외·콘솔 에러 0건');
+    console.log('순위표');
+    const e5 = await ranking(browser);
+    assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3, ...e5], [], '런타임 예외·콘솔 에러 0건');
     console.log('  ✓ 런타임 예외·콘솔 에러 0건\n\nE2E 통과');
   } catch (err) {
     failed = true;

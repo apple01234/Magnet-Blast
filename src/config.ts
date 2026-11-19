@@ -29,3 +29,10 @@ export const ECONOMY = {
   dailyReward: 60, // 데일리 챌린지 하루 첫 완료 보상
   interstitialEvery: 3, // 광고 제거를 사지 않은 앱 사용자: 3판마다 전면 광고
 };
+
+// 온라인 순위표 (Supabase). 공개용(publishable) 키라 코드에 있어도 된다:
+// 테이블은 직접 읽고 쓸 수 없게 막혀 있고, 점수 제출·순위 보기·이름 바꾸기 함수 세 개만 부를 수 있다 (supabase/migrations)
+export const RANKING = {
+  url: 'https://advjjrygsqxfkmwvrhup.supabase.co',
+  key: 'sb_publishable_Thno3iUWMMiRgzx96dAFLQ_3jRJrNJ-',
+};

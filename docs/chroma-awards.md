@@ -29,7 +29,8 @@ Every move is a small plan: clear a line now, or set up a pair of magnets so the
 
 - Learn it in one minute: an interactive 5-step tutorial you can skip
 - 10 power cards (bombs, hammer, gravity, polarity flip…) earned by clearing lines
-- Daily Board: everyone gets the same 40 blocks each day
+- Daily Board: everyone gets the same 40 blocks each day, with a worldwide daily ranking
+- Online rankings: daily, weekly and all-time, no sign-up needed
 - 6 skins, each changing the whole look, the sound effects and the music
 - 14 trophies, 13 languages, works with mouse and touch
 
@@ -37,7 +38,7 @@ Every move is a small plan: clear a line now, or set up a pair of magnets so the
 Drag a block from the tray onto the board. Fill a full row or column to clear it. Opposite poles touching = 3×3 explosion. Same poles touching = push. The game ends when no block fits and you have no cards left.
 
 **Made with**
-Phaser 4, TypeScript, Vite; Capacitor for the Android build. Built with Claude Code (Anthropic) as the coding partner.
+Phaser 4, TypeScript, Vite; Capacitor for the Android build; Supabase (Postgres) for the online rankings. Built with Claude Code (Anthropic) as the coding partner.
 All music (12 tracks, one title and one in-game track per skin) and all 16 sound effects were generated with ElevenLabs (Music v2.5 and Sound Effects v3), and the key art with ElevenLabs image generation; prompts are in scripts/elevenlabs-prompts.mjs. Particles and UI icons: Kenney (CC0). Card icons: Lorc and Delapouite, game-icons.net (CC BY 3.0). Font: Black Han Sans (OFL). Blocks, cards, logo and app icon are drawn in code. Full list in the in-game credits.
 
 ## 참고
