@@ -25,6 +25,7 @@
     "@capacitor/android": "^8.6.2",
     "@capacitor/cli": "^8.6.2",
     "@capacitor/ios": "^8.6.2",
+    "@elevenlabs/elevenlabs-js": "^2.79.0",
     "typescript": "5.9",
     "vite": "^8.3.8"
   }

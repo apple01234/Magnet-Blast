@@ -129,6 +129,13 @@ tests/e2e.cjs       Playwright
 
 블록, 카드, 로고, 앱 아이콘은 코드로 그렸습니다. 코드 라이브러리 라이선스 전문은 `public/THIRD-PARTY-NOTICES.txt` (빌드에 같이 들어감). 자세한 목록은 `public/assets/CREDITS.txt`, 게임 안에서는 설정 → 만든 사람들.
 
+## ElevenLabs 로 만드는 소리·그림
+
+`scripts/elevenlabs-prompts.mjs` 에 효과음 16개, 배경음악 12곡, 키 아트 프롬프트가 있습니다.
+`ELEVENLABS_API_KEY` 를 환경 변수로 넣고 `node scripts/elevenlabs-audio.mjs` 를 돌리면 없는 소리만 만들어서
+원본은 `assets-src/elevenlabs/`, 게임용(음량 맞춤·모노)은 `public/assets/audio/` 에 넣습니다. 키는 파일이나 코드에 적지 않습니다.
+비용은 효과음 1초에 약 10 크레딧, 음악 1분에 750 크레딧입니다 (전부 약 11,400).
+
 ## 테스트
 
 `npm run build && npm run test:e2e`. 규칙(배치, 줄, 폭탄, 밀기, 고정 극, 고정 극 비율, 회전 중 배치), 카드 10종, 게임 오버와 코인, 이어하기, 일일 도전, 튜토리얼, 상점과 스킨별 테마, 자석 연쇄 배율, 언어 선택과 13개 언어 화면, 배경음악이 한 곡만 나오는지와 스킨마다 곡이 바뀌는지, 모바일 터치를 확인하고 콘솔 에러가 없어야 통과입니다.

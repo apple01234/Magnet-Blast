@@ -1,6 +1,11 @@
 마그넷 블라스트에 쓴 외부 에셋
 ================================================
 
+[ElevenLabs 로 만든 것] (Starter 유료 요금제, 상업적 이용 가능)
+- 효과음: coin  → audio/coin.mp3 (Sound Effects v3)
+- 키 아트·스토어 그래픽 → release/store/, og.png (ElevenLabs Creative 이미지 생성)
+  프롬프트 전체: scripts/elevenlabs-prompts.mjs
+
 [음악] CC0 1.0 (퍼블릭 도메인)
 스킨마다 타이틀·게임 곡이 따로 있다. 네온 게임 곡(Fupi 리믹스)을 빼면 모두 Komiku (Loyalty Freak Music) 곡, OpenGameArt 에서 받음
 - classic: "Chill Out Theme" / "Get Ready"          → audio/bgm_classic_title, bgm_classic_game
@@ -20,7 +25,7 @@
 [효과음] CC0 1.0
 - Interface Sounds — Kenney (www.kenney.nl)        → ui_click, ui_back, ui_toggle, ui_error, ui_buy, drop
   https://opengameart.org/content/interface-sounds
-- 63 Digital Sound Effects — Kenney                → snap, card_use, card_get, coin
+- 63 Digital Sound Effects — Kenney                → snap, card_use, card_get
   https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc
 - 85 Short Music Jingles — Kenney                  → jingle_achieve, jingle_best, jingle_over, jingle_reward
   https://opengameart.org/content/85-short-music-jingles
