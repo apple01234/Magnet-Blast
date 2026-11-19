@@ -94,9 +94,11 @@ export class TitleScene extends Phaser.Scene {
     const ach = button(this, DW / 2 + 135, 990, 250, 80, t('title.achievements', { a: done, b: ACHIEVEMENTS.length }), () => this.scene.start('Achievements'), { color: C.card, icon: 'k-trophy', size: 24 });
     ach.setName('achievements');
     root.add([shop, ach]);
-    const rank = button(this, DW / 2, 1090, 520, 76, t('title.rank'), () => this.scene.start('Rank'), { color: C.green, icon: 'k-trophy', size: 28 });
+    const cards = button(this, DW / 2 - 135, 1090, 250, 76, t('title.cards'), () => this.scene.start('Cards'), { color: C.blue, icon: 'gi-card-joker', size: 26 });
+    cards.setName('cards');
+    const rank = button(this, DW / 2 + 135, 1090, 250, 76, t('title.rank'), () => this.scene.start('Rank'), { color: C.green, icon: 'k-trophy', size: 26 });
     rank.setName('rank');
-    root.add(rank);
+    root.add([cards, rank]);
     const redraw = () => this.scene.restart();
     root.add(button(this, 650, 1200, 76, 70, '', () => openSettings(this, { onTutorial: () => this.startGame('tutorial'), onLanguage: redraw }), { color: C.card, icon: 'k-gear', iconOnly: true }).setName('settings'));
     root.add(button(this, 525, 1200, 150, 70, lang().code.toUpperCase(), () => openLanguage(this, redraw), { color: C.card, icon: 'globe', size: 22 }).setName('langOpen'));

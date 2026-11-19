@@ -2,7 +2,7 @@
 // 연출은 Fx 인터페이스로 요청만 하고, 화면 쪽(GameScene)이 그린다. 좌표는 모두 '칸' 단위.
 import {
   N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, SCORE, CHAIN_STEP, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
-  CARD_INFO, SHAPES, SHAPE_LIST, type CardType,
+  CARD_INFO, SHAPES, SHAPE_LIST, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, keepChance, type CardType,
 } from './data';
 import { mulberry32 } from './rng';
 import { t } from './i18n';
@@ -44,6 +44,7 @@ export interface Fx {
   flyCard(i: number): void;
   turnEnded(): void;
   gameOver(): void;
+  cardUsed(type: CardType): void; // 카드를 쓸 때마다 (경험치)
 }
 
 export const GOLD_HEX = 0xffc83d;
@@ -66,6 +67,11 @@ export class MagnetGame {
   private spinning = 0; // 지금 돌고 있는 자석 룰렛 수
   private queue: (() => Promise<void>)[] = []; // 진행 중인 턴 뒤에 이어서 처리할 턴
   private rng: () => number = mulberry32(Date.now());
+  // 카드 레벨 (화면 쪽이 저장 데이터로 채운다). 레벨 효과의 확률은 Math.random 을 쓴다:
+  // 판 난수를 쓰면 레벨에 따라 일일 도전의 블록 순서가 달라지기 때문
+  cardLevel: (type: CardType) => number = () => 1;
+  keepRoll: () => number = Math.random; // 카드가 남을지 굴리는 난수 (테스트에서 바꿔 끼움)
+  private boost = 1; // 카드 턴 동안 그 카드 레벨만큼 점수 배율
 
   constructor(private fx: Fx) {}
 
@@ -149,7 +155,7 @@ export class MagnetGame {
   // 점수
   // 득점: 기본 점수 × 배율(콤보 등 × 카드 배수). 화면 위 계산대가 이 두 숫자를 세어 올린 뒤 곱한다
   addScore(base: number, o: { mul?: number; x?: number; y?: number; color?: number; label?: string; tally?: boolean } = {}) {
-    const mul = (o.mul || 1) * this.mult;
+    const mul = (o.mul || 1) * this.mult * this.boost;
     const pts = Math.round(base * mul);
     this.score += pts;
     if (o.x != null && o.y != null) this.fx.floatText(o.x, o.y, '+' + pts.toLocaleString(), o.color ?? 0xffffff, pts >= 1000 ? 56 : pts >= 300 ? 46 : 38);
@@ -570,14 +576,28 @@ export class MagnetGame {
     this.fx.play('card');
     const pick = CARD_INFO[type].pick;
     if (pick) { this.selectMode = { cardIndex: i, type, kind: pick, axis: 'row', lines: [] }; this.fx.handChanged(); return; }
-    this.consumeCard(i);
-    this.runBusy(() => this.cardEffect(type));
+    this.cardTurn(i, () => this.cardEffect(type));
   }
+
+  // 카드 한 장을 쓰는 턴: 손에서 빼고, 레벨만큼 점수를 올려 효과를 내고, 운이 좋으면 카드가 다시 손으로
+  private cardTurn(i: number, effect: () => Promise<void>) {
+    const type = this.hand[i];
+    const lv = this.cardLevel(type);
+    const keep = this.keepRoll() < keepChance(type, lv);
+    this.consumeCard(i);
+    this.runBusy(async () => {
+      this.boost = 1 + CARD_PTS_PER_LV * (lv - 1);
+      try { await effect(); } finally { this.boost = 1; }
+      if (keep && !this.over) { this.fx.banner(t('g.cardKept'), 'info'); this.addCard(type); }
+    });
+  }
+  bombLines() { return BOMB_LINES[perkTier(this.cardLevel('bomb'))]; }
 
   cancelSelect() { this.selectMode = null; this.fx.handChanged(); }
 
   private consumeCard(i: number) {
     this.runStats.cards++;
+    this.fx.cardUsed(this.hand[i]);
     this.fx.flyCard(i);
     this.hand.splice(i, 1);
     this.fx.handChanged();
@@ -628,7 +648,14 @@ export class MagnetGame {
 
   private async joker() {
     const buff = this.randInt(4);
+    await this.jokerBuff(buff);
+    // Lv10: 버프 하나 더 (다른 것으로)
+    if (perkTier(this.cardLevel('joker')) >= 3 && !this.over) await this.jokerBuff((buff + 1 + Math.floor(Math.random() * 3)) % 4);
+  }
+
+  private async jokerBuff(buff: number) {
     const fx = this.fx;
+    const tier = perkTier(this.cardLevel('joker'));
     if (buff === 0) {
       fx.banner(t('g.jokerMag'), 'combo');
       const conv: Block[] = [];
@@ -643,9 +670,10 @@ export class MagnetGame {
       fx.banner(t('g.jokerGold'), 'combo');
       this.tray = [this.makePiece('dot0', { gold: true }), this.makePiece('dot0', { gold: true }), this.makePiece('dot0', { gold: true })];
     } else {
-      fx.banner(t('g.jokerX2'), 'overload');
-      this.mult = 2;
-      this.multTurns = 5;
+      // Lv4: 2배가 더 오래, Lv7: 3배
+      fx.banner(t(tier >= 2 ? 'g.jokerX3' : 'g.jokerX2', { n: JOKER_TURNS[tier] }), 'overload');
+      this.mult = tier >= 2 ? 3 : 2;
+      this.multTurns = JOKER_TURNS[tier];
     }
   }
 
@@ -674,6 +702,22 @@ export class MagnetGame {
     this.addScore(pts, { x: x0 + 0.5, y: y0, color: 0xffffff, label });
   }
 
+  // 망치가 부수는 칸 (레벨에 따라 넓어진다). 고른 칸이 맨 앞
+  hammerCells(x: number, y: number): [number, number][] {
+    const shape = HAMMER_SHAPE[perkTier(this.cardLevel('hammer'))];
+    const out: [number, number][] = [[x, y]];
+    const r = shape === 'diamond' ? 2 : shape === 'one' ? 0 : 1;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (!dx && !dy) continue;
+      const d = Math.abs(dx) + Math.abs(dy);
+      if (shape === 'plus' && d > 1) continue;
+      if (shape === 'diamond' && d > 2) continue;
+      const xx = x + dx, yy = y + dy;
+      if (inb(xx, yy) && this.board[yy][xx]) out.push([xx, yy]);
+    }
+    return out;
+  }
+
   // 칸·줄을 고르는 카드: 보드 정리 폭탄(줄 2개), 십자 폭탄·망치·컬러 폭탄(칸 1개)
   setSelectAxis(axis: 'row' | 'col') { if (this.selectMode) { this.selectMode.axis = axis; this.fx.handChanged(); } }
 
@@ -689,11 +733,10 @@ export class MagnetGame {
     if (k >= 0) s.lines.splice(k, 1); else s.lines.push({ axis: s.axis, idx });
     this.fx.play('tick');
     this.fx.handChanged();
-    if (s.lines.length < 2) return;
+    if (s.lines.length < this.bombLines()) return;
     const { cardIndex, lines } = s;
     this.selectMode = null;
-    this.consumeCard(cardIndex);
-    this.runBusy(async () => {
+    this.cardTurn(cardIndex, async () => {
       this.fx.banner(t('g.bombAll'), 'overload');
       this.fx.play('boom');
       this.fx.buzz(true);
@@ -709,8 +752,7 @@ export class MagnetGame {
     const target = this.board[y][x];
     if (type !== 'cross' && !target) { this.fx.banner(t('g.empty'), 'info'); return; }
     this.selectMode = null;
-    this.consumeCard(cardIndex);
-    this.runBusy(async () => {
+    this.cardTurn(cardIndex, async () => {
       if (type === 'cross') {
         this.fx.banner(t('card.cross') + '!', 'overload');
         this.fx.play('boom');
@@ -720,7 +762,8 @@ export class MagnetGame {
         await this.spin(this.allMagnets());
       } else if (type === 'hammer') {
         this.fx.banner(t('g.hammerHit'), 'combo');
-        await this.smash([[x, y]], SCORE.hammer, t('g.hammer'));
+        const cells = this.hammerCells(x, y);
+        await this.smash(cells, SCORE.hammer * cells.length, t('g.hammer'));
       } else {
         const same: [number, number][] = [];
         for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {

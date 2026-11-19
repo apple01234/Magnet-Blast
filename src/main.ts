@@ -7,6 +7,7 @@ import { GameScene } from './scenes/GameScene';
 import { ShopScene } from './scenes/ShopScene';
 import { AchievementsScene } from './scenes/AchievementsScene';
 import { RankScene } from './scenes/RankScene';
+import { CardsScene } from './scenes/CardsScene';
 import { audio } from './audio';
 import { profile, save } from './save';
 import { DW, DH, ZOOM, C, applyTheme } from './ui';
@@ -31,7 +32,7 @@ async function start() {
     render: { antialias: true, roundPixels: false, maxTextures: 1 },
     input: { activePointers: 2 },
     audio: { disableWebAudio: false },
-    scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene, RankScene],
+    scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene, RankScene, CardsScene],
   });
   audio.init(game);
   if (Capacitor.getPlatform() === 'android') handleBackButton(game);

@@ -17,6 +17,8 @@ import { Tutorial } from '../tutorial';
 import { DW, C, FONT, BODY, text, button, modal, toast, inkBox, inkOn, hex, reduced, fmt, easeOut, setupView } from '../ui';
 import { t, lang, type Key } from '../i18n';
 import { submitScore, type SubmitResult } from '../ranking';
+import { levelOf, gainCardXp, perksAt } from '../cards';
+import type { CardType } from '../data';
 
 // 레이아웃 (설계 좌표 720x1280 안)
 const BX = 50, BY = 300, BS = 620, PAD = 11, CS = (BS - PAD * 2) / N;
@@ -102,6 +104,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.skinId = profile.skin;
     ensureSkin(this, this.skinId);
     this.g = new MagnetGame(this);
+    this.g.cardLevel = levelOf;
     this.backdrop = new Backdrop(this);
     this.root = this.add.container(0, 0);
     this.buildHud();
@@ -496,7 +499,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.selectPanel.setVisible(!!s);
     if (s) {
       const msgs: Record<string, string> = {
-        bomb: t('sel.bomb', { n: s.lines.length }),
+        bomb: t('sel.bomb', { n: s.lines.length, m: g.bombLines() }),
         cross: t('sel.cross'),
         hammer: t('sel.hammer'),
         color: t('sel.color'),
@@ -533,6 +536,9 @@ export class GameScene extends Phaser.Scene implements Fx {
       const name = text(this, -3, 43, t(`card.${type}` as Key), 16, '#faf4e6', { stroke: '#1f1d1a', strokeW: 5, maxW: 82 });
       const shine = this.add.image(0, 0, 'card-shine').setScale(CARD_SC).setAlpha(0);
       c.add([face, icon, corner, name, shine]);
+      // 카드 레벨 (Lv2 부터)
+      const lv = levelOf(type);
+      if (lv > 1) c.add(text(this, 26, -45, String(lv), 18, C.yellowS, { stroke: '#1f1d1a', strokeW: 5 }).setName('cardLv'));
       c.setSize(92, 130).setInteractive({ useHandCursor: true });
       c.setData('type', type);
       const cv: CardView = { c, shine, baseX: x, hover: false, i };
@@ -581,6 +587,18 @@ export class GameScene extends Phaser.Scene implements Fx {
       toast(this, achName(a), t('toast.achievement', { n: a.reward }));
       audio.sample('jingle_achieve', 0.7);
     }));
+  }
+
+  // 카드를 쓸 때마다 경험치 +1. 레벨이 오르면 알림 (튜토리얼은 정해진 판이라 세지 않는다)
+  cardUsed(type: CardType) {
+    if (this.mode === 'tutorial') return;
+    const lv = gainCardXp(type);
+    if (!lv) return;
+    const perks = perksAt(type, lv);
+    this.time.delayedCall(600, () => {
+      toast(this, t('toast.cardLevel', { card: t(`card.${type}` as Key), n: lv }), perks[perks.length - 1], CARD_INFO[type].icon);
+      audio.sample('jingle_achieve', 0.6);
+    });
   }
 
   // 게임 오버 / 이어하기

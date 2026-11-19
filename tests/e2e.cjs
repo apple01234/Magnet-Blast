@@ -250,6 +250,7 @@ async function desktop(browser) {
   // 8) 조커 카드 4종 버프
   const seen = new Set();
   for (let seed = 1; seed <= 40 && seen.size < 4; seed++) {
+    await hook(page, 'setProfile', { cardXp: {} }); // 여러 번 써서 레벨이 오르면 2배 턴 수가 바뀌므로 Lv1 로
     await hook(page, 'restart');
     await hook(page, 'setBoard', [EMPTY, '.#......', EMPTY, '...#....', '....#...', EMPTY, '......#.', EMPTY]);
     await hook(page, 'giveCard', 'joker');
@@ -650,6 +651,96 @@ async function ranking(browser) {
   return errors;
 }
 
+async function cardLevels(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 900 } });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await openGame(page);
+  await hook(page, 'start', 'normal');
+  await waitState(page, 's => s.tray.length === 3');
+  const xp = () => hook(page, 'profile').then((p) => p.cardXp);
+  const use = async (type) => { await hook(page, 'giveCard', type); await page.waitForTimeout(520); await clickCard(page, 0); };
+
+  // 1) 카드를 쓰면 경험치 +1, 레벨이 오르면 알림
+  await hook(page, 'setProfile', { cardXp: { reroll: 1 } });
+  await use('reroll');
+  await idle(page);
+  assert.strictEqual((await xp()).reroll, 2);
+  await waitFn(page, "mb => mb.texts().includes('Reroll Lv 2!')");
+  console.log('  ✓ 카드를 쓰면 경험치가 쌓이고 레벨 업 알림');
+
+  // 2) 망치 Lv7: 3x3 을 부수고 점수 +60%
+  await hook(page, 'setProfile', { cardXp: { hammer: 28 } });
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, '.###....', '.###....', '.###....', EMPTY, EMPTY, EMPTY, '......#.']);
+  await use('hammer');
+  await waitState(page, 's => s.select');
+  await tapCell(page, 2, 2);
+  await idle(page);
+  let s = await state(page);
+  assert.deepStrictEqual(s.board.slice(0, 4).map(plain), Array(4).fill(EMPTY), '3x3 이 모두 부서짐');
+  assert.strictEqual(s.board[7], '......#.', '범위 밖은 그대로');
+  assert.strictEqual(s.score, Math.round(50 * 9 * 1.6), `망치 9칸 × 50 × 1.6 = ${s.score}`);
+  console.log('  ✓ 망치 Lv7: 3x3 범위, 카드 점수 +60%');
+
+  // 3) 줄 폭탄 Lv4: 줄 3개를 고른다
+  await hook(page, 'setProfile', { cardXp: { bomb: 9 } });
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', ['#.......', '#.......', '#.......', '#.......', EMPTY, EMPTY, EMPTY, EMPTY]);
+  await use('bomb');
+  await waitState(page, 's => s.select');
+  await tapCell(page, 0, 0);
+  await tapCell(page, 0, 1);
+  s = await state(page);
+  assert.ok(s.select, '2줄로는 아직');
+  await tapCell(page, 0, 2);
+  await idle(page);
+  s = await state(page);
+  assert.ok(!s.select && s.board[3] === '#.......' && s.board.slice(0, 3).every((r) => r === EMPTY), '줄 3개 지움');
+  console.log('  ✓ 줄 폭탄 Lv4: 줄 3개');
+
+  // 4) 조커 Lv7: 2배 대신 3배, 8턴
+  await hook(page, 'setProfile', { cardXp: { joker: 28 } });
+  let tripled = false;
+  for (let seed = 1; seed <= 40 && !tripled; seed++) {
+    await hook(page, 'restart');
+    await hook(page, 'setBoard', [EMPTY, '.#......', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+    await hook(page, 'giveCard', 'joker');
+    await hook(page, 'seed', seed);
+    await page.waitForTimeout(520);
+    await clickCard(page, 0);
+    await idle(page);
+    s = await state(page);
+    if (s.mult === 3 && s.multTurns === 8) tripled = true;
+    assert.ok(s.mult !== 2, '2배는 나오지 않음');
+  }
+  assert.ok(tripled, '조커 3배 8턴');
+  console.log('  ✓ 조커 Lv7: 3배 8턴');
+
+  // 5) 회전 Lv10: 운이 좋으면(50%) 카드가 다시 손으로
+  await hook(page, 'setProfile', { cardXp: { rotate: 65 } });
+  await hook(page, 'restart');
+  await hook(page, 'giveCard', 'rotate');
+  await page.waitForTimeout(520);
+  await page.evaluate(() => { window.__mbScene.g.keepRoll = () => 0; }); // 남는 쪽으로
+  await clickCard(page, 0);
+  await idle(page);
+  await waitState(page, 's => s.hand.length === 1 && s.hand[0] === "rotate"');
+  assert.strictEqual((await xp()).rotate, 66, '남아도 경험치는 쌓임');
+  console.log('  ✓ 회전 Lv10: 카드가 남음');
+
+  // 6) 카드 레벨 화면
+  await hook(page, 'setProfile', { cardXp: { hammer: 28, rotate: 66 } });
+  await hook(page, 'go', 'Cards');
+  await waitFn(page, "mb => mb.scenes().includes('Cards')");
+  const tx = await hook(page, 'texts');
+  assert.ok(tx.includes('Lv 7') && tx.includes('MAX') && tx.includes('Card points +60%  ·  Smashes a 3x3 area'), tx.join('|'));
+  console.log('  ✓ 카드 레벨 화면');
+  await ctx.close();
+  return errors;
+}
+
 (async () => {
   const { server, url } = await serve(path.resolve(__dirname, '..', 'dist'));
   URL = url;
@@ -669,7 +760,9 @@ async function ranking(browser) {
     const e3 = await mobile(browser);
     console.log('순위표');
     const e5 = await ranking(browser);
-    assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3, ...e5], [], '런타임 예외·콘솔 에러 0건');
+    console.log('카드 레벨');
+    const e6 = await cardLevels(browser);
+    assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3, ...e5, ...e6], [], '런타임 예외·콘솔 에러 0건');
     console.log('  ✓ 런타임 예외·콘솔 에러 0건\n\nE2E 통과');
   } catch (err) {
     failed = true;

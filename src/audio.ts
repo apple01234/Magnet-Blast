@@ -20,6 +20,8 @@ const MAJOR = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
 const MINOR = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
 
 // Web Audio 합성 (음정·리듬이 바뀌는 소리)
+let appHidden = false; // 앱이 뒤로 가 있는 동안에는 소리를 되살리지 않는다
+
 const synth = (() => {
   let ac: AudioContext | null = null, master: GainNode | null = null, noiseBuf: AudioBuffer | null = null, lastTick = 0;
   function ensure() {
@@ -36,7 +38,7 @@ const synth = (() => {
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (ac.state === 'suspended') ac.resume();
+    if (ac.state === 'suspended' && !appHidden) ac.resume();
     return ac;
   }
   const ready = () => {
@@ -151,10 +153,12 @@ export const audio = {
     }
   },
   background(hidden: boolean) {
+    appHidden = hidden;
     const ctxs = [(game?.sound as Phaser.Sound.WebAudioSoundManager | undefined)?.context, synth.context()];
     for (const c of ctxs) {
       if (!c) continue;
-      if (hidden) { if (c.state === 'running') c.suspend().catch(() => {}); }
+      // 이미 멈춰 있어도 다시 멈춘다: 진행 중이던 resume() 이 뒤늦게 켜는 것을 막으려고 (요청은 순서대로 처리된다)
+      if (hidden) { if (c.state !== 'closed') c.suspend().catch(() => {}); }
       else if (c.state === 'suspended') c.resume().catch(() => {});
     }
   },

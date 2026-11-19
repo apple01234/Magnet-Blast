@@ -28,7 +28,7 @@ Put a north pole next to a south pole and they snap together and blow up everyth
 Every move is a small plan: clear a line now, or set up a pair of magnets so the next block sets off a chain? Magnet reactions in the same turn chain together, and each step multiplies the score (×1, ×1.5, ×2, ×2.5…). Four blasts in one turn trigger a Magnetic Overload.
 
 - Learn it in one minute: an interactive 5-step tutorial you can skip
-- 10 power cards (bombs, hammer, gravity, polarity flip…) earned by clearing lines
+- 10 power cards (bombs, hammer, gravity, polarity flip…) earned by clearing lines, each leveling up to Lv10 the more you use it (bigger hammer, more bomb lines, triple-score joker)
 - Daily Board: everyone gets the same 40 blocks each day, with a worldwide daily ranking
 - Online rankings: daily, weekly and all-time, no sign-up needed
 - 6 skins, each changing the whole look, the sound effects and the music

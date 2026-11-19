@@ -34,6 +34,26 @@ export const CARD_INFO: Record<CardType, CardDef> = {
   demag: { icon: 'gi-lightning-dissipation', corner: '0', color: 'blue', weight: 0.8 },
 };
 export const CARD_TYPES = Object.keys(CARD_INFO) as CardType[];
+
+// 카드 레벨: 그 카드를 쓴 횟수(경험치)만큼 오르고, 오른 능력은 영구히 남는다 (profile.cardXp)
+export const CARD_MAX_LV = 10;
+export const CARD_XP = [0, 2, 5, 9, 14, 20, 28, 38, 50, 65]; // Lv L 이 되는 누적 사용 횟수 = CARD_XP[L - 1]
+export const CARD_PTS_PER_LV = 0.1; // 레벨마다 그 카드로 얻는 점수 +10% (Lv10 = +90%)
+export const CARD_PERK_LV = [4, 7, 10]; // 특수 강화가 붙는 레벨
+// 특수 강화. 줄 폭탄: 고르는 줄 수 / 망치: 부수는 범위 / 조커: 2배 턴 연장 → 3배 → 버프 두 개 / 나머지: 쓰고도 카드가 남을 확률
+export const CARD_KEEP = [0, 0.2, 0.35, 0.5];
+export const BOMB_LINES = [2, 3, 4, 5];
+export type HammerShape = 'one' | 'plus' | 'square' | 'diamond';
+export const HAMMER_SHAPE: HammerShape[] = ['one', 'plus', 'square', 'diamond'];
+export const JOKER_TURNS = [5, 8, 8, 8];
+export function cardLevel(xp: number) {
+  let lv = 1;
+  while (lv < CARD_MAX_LV && xp >= CARD_XP[lv]) lv++;
+  return lv;
+}
+// 특수 강화 단계 0~3 (Lv4·7·10 에서 하나씩)
+export const perkTier = (lv: number) => CARD_PERK_LV.filter((l) => lv >= l).length;
+export const keepChance = (type: CardType, lv: number) => (type === 'bomb' || type === 'hammer' || type === 'joker' ? 0 : CARD_KEEP[perkTier(lv)]);
 export const CARD_COLORS: Record<CardColor, number> = { red: 0xe8323c, yellow: 0xe9b10c, green: 0x26a345, blue: 0x2a6fe8, black: 0x16161c };
 
 // 블록 모양 (회전 변형 자동 생성)
