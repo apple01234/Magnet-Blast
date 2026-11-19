@@ -73,8 +73,6 @@ export const id: Dict = {
   'over.dailyBonus': 'Termasuk bonus harian {n}',
   'over.adDouble': 'Nonton iklan: koin x2',
   'over.reviveAd': 'Nonton iklan & lanjut',
-  'over.reviveCoins': 'Lanjut pakai {n} koin',
-  'over.noCoins': 'Koin nggak cukup',
   'over.again': 'Lagi',
   'over.home': 'Beranda',
 

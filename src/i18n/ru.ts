@@ -73,8 +73,6 @@ export const ru: Dict = {
   'over.dailyBonus': 'Вместе с бонусом дня {n}',
   'over.adDouble': 'Реклама: монеты x2',
   'over.reviveAd': 'Реклама: продолжить',
-  'over.reviveCoins': 'Продолжить за {n} монет',
-  'over.noCoins': 'Не хватает монет',
   'over.again': 'Ещё раз',
   'over.home': 'Меню',
 

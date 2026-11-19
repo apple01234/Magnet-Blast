@@ -73,8 +73,6 @@ export const zh: Dict = {
   'over.dailyBonus': '含每日奖励 {n}',
   'over.adDouble': '看广告，金币翻倍',
   'over.reviveAd': '看广告，原地复活',
-  'over.reviveCoins': '{n} 金币复活',
-  'over.noCoins': '金币不够',
   'over.again': '再来一局',
   'over.home': '主页',
 

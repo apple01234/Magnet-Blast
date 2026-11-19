@@ -72,8 +72,6 @@ export const en = {
   'over.dailyBonus': 'Includes daily bonus {n}',
   'over.adDouble': 'Watch ad: double coins',
   'over.reviveAd': 'Watch ad to continue',
-  'over.reviveCoins': 'Continue for {n} coins',
-  'over.noCoins': 'Not enough coins',
   'over.again': 'Again',
   'over.home': 'Home',
 

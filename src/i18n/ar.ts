@@ -74,8 +74,6 @@ export const ar: Dict = {
   'over.dailyBonus': 'شاملة مكافأة اليوم {n}',
   'over.adDouble': 'شاهد إعلانًا: العملات ×2',
   'over.reviveAd': 'شاهد إعلانًا وتابع',
-  'over.reviveCoins': 'تابع مقابل {n} عملة',
-  'over.noCoins': 'العملات لا تكفي',
   'over.again': 'مرة ثانية',
   'over.home': 'الرئيسية',
 

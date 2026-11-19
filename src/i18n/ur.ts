@@ -73,8 +73,6 @@ export const ur: Dict = {
   'over.dailyBonus': 'آج کا بونس {n} شامل',
   'over.adDouble': 'اشتہار دیکھیں: سکے ڈبل',
   'over.reviveAd': 'اشتہار دیکھ کر جاری رکھیں',
-  'over.reviveCoins': '{n} سکوں میں جاری رکھیں',
-  'over.noCoins': 'سکے کم ہیں',
   'over.again': 'ایک اور',
   'over.home': 'ہوم',
 

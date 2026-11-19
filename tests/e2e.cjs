@@ -317,7 +317,7 @@ async function desktop(browser) {
   await waitState(page, 's => !s.paused');
   console.log('  ✓ 일시정지·계속하기');
 
-  // 10) 게임 오버 → 코인 지급 → 최고 점수 저장 → 코인으로 이어하기
+  // 10) 게임 오버 → 코인 지급 → 최고 점수 저장 → 광고가 없으면 이어하기 버튼도 없음
   const checker = Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => ((x + y) % 2 ? '.' : '#')).join(''));
   await hook(page, 'restart');
   await hook(page, 'setProfile', { coins: 0 });
@@ -333,13 +333,9 @@ async function desktop(browser) {
   // 점수의 4% + 이번에 달성한 점수 업적 보상(30 + 100)
   assert.strictEqual(prof.coins, Math.floor(finalScore / 25) + 30 + 100, `코인 지급 ${prof.coins}`);
   const coinsBefore = prof.coins;
-  await clickButton(page, 'revive');
-  await waitState(page, 's => !s.over && s.revived && !s.busy');
-  s = await state(page);
-  assert.ok(s.tray.every(Boolean), '이어하기 후 트레이 새로');
-  prof = await hook(page, 'profile');
-  assert.strictEqual(prof.coins, coinsBefore - 150, '이어하기 코인 차감');
-  console.log(`  ✓ 게임 오버 → 코인 ${coinsBefore} 지급·최고 점수 저장 → 150코인으로 이어하기`);
+  await page.waitForTimeout(400);
+  assert.strictEqual(await hook(page, 'button', 'revive'), null, '광고 없는 웹에서는 이어하기 없음 (코인으로 이어하기 없음)');
+  console.log(`  ✓ 게임 오버 → 코인 ${coinsBefore} 지급·최고 점수 저장, 코인 이어하기 없음`);
 
   // 11) 새로고침 후에도 기록 유지 → 다시 게임 오버 → 다시 시작
   await page.reload();

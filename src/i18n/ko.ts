@@ -73,8 +73,6 @@ export const ko: Dict = {
   'over.dailyBonus': '오늘의 판 보너스 {n} 포함',
   'over.adDouble': '광고 보고 코인 두 배',
   'over.reviveAd': '광고 보고 이어하기',
-  'over.reviveCoins': '{n}코인으로 이어하기',
-  'over.noCoins': '코인이 모자라요',
   'over.again': '한 판 더',
   'over.home': '홈',
 

@@ -73,8 +73,6 @@ export const fr: Dict = {
   'over.dailyBonus': 'Bonus du jour {n} inclus',
   'over.adDouble': 'Pub : pièces x2',
   'over.reviveAd': 'Pub : continuer',
-  'over.reviveCoins': 'Continuer pour {n} pièces',
-  'over.noCoins': 'Pas assez de pièces',
   'over.again': 'Encore',
   'over.home': 'Accueil',
 

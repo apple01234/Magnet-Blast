@@ -74,8 +74,6 @@ export const hi: Dict = {
   'over.dailyBonus': 'आज का बोनस {n} शामिल',
   'over.adDouble': 'विज्ञापन देखो: सिक्के डबल',
   'over.reviveAd': 'विज्ञापन देखकर जारी रखो',
-  'over.reviveCoins': '{n} सिक्कों में जारी रखो',
-  'over.noCoins': 'सिक्के कम हैं',
   'over.again': 'एक और',
   'over.home': 'होम',
 

@@ -73,8 +73,6 @@ export const ja: Dict = {
   'over.dailyBonus': '今日のボーナス {n} 込み',
   'over.adDouble': '広告を見てコイン2倍',
   'over.reviveAd': '広告を見てコンティニュー',
-  'over.reviveCoins': '{n}コインでコンティニュー',
-  'over.noCoins': 'コインが足りない…',
   'over.again': 'もう一回',
   'over.home': 'ホーム',
 

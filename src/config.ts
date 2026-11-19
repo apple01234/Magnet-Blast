@@ -24,7 +24,6 @@ export const IAP_PRODUCTS = {
 
 export const ECONOMY = {
   coinsPerScore: 1 / 25, // 판이 끝나면 점수의 4%를 코인으로
-  reviveCost: 150, // 광고 대신 코인으로 이어하기
   dailyReward: 60, // 데일리 챌린지 하루 첫 완료 보상
   interstitialEvery: 3, // 광고 제거를 사지 않은 앱 사용자: 3판마다 전면 광고
 };

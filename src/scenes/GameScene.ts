@@ -618,7 +618,8 @@ export class GameScene extends Phaser.Scene implements Fx {
     const g = this.g, daily = this.mode === 'daily';
     // 광고·이어하기 버튼 수에 맞춰 창 높이를 정한다
     const showDouble = ads.rewardedAvailable() && coins > 0;
-    const H = 740 + ((showDouble ? 1 : 0) + (g.revived ? 0 : 1)) * 92, T = -H / 2;
+    const showRevive = !g.revived && ads.rewardedAvailable();
+    const H = 740 + ((showDouble ? 1 : 0) + (showRevive ? 1 : 0)) * 92, T = -H / 2;
     const m = modal(this, 600, H);
     this.overModal = m;
     const b = m.box;
@@ -658,19 +659,15 @@ export class GameScene extends Phaser.Scene implements Fx {
       b.add(dbl);
       y += 92;
     }
-    // 이어하기: 한 판에 한 번 (광고 또는 코인)
-    if (!g.revived) {
-      const useAd = ads.rewardedAvailable();
-      const label = useAd ? t('over.reviveAd') : t('over.reviveCoins', { n: ECONOMY.reviveCost });
-      const rv = button(this, 0, y, 460, 72, label, async () => {
-        if (!useAd && profile.coins < ECONOMY.reviveCost) { audio.ui('error'); rv.setLabel(t('over.noCoins')); return; }
+    // 이어하기: 한 판에 한 번, 보상형 광고를 끝까지 보면 (광고가 없는 웹에서는 버튼 없음)
+    if (showRevive) {
+      const rv = button(this, 0, y, 460, 72, t('over.reviveAd'), async () => {
         rv.setEnabled(false);
-        const ok = useAd ? await ads.showRewarded(t('ad.revive')) : (addCoins(-ECONOMY.reviveCost), true);
-        if (!ok) { rv.setEnabled(true); return; }
+        if (!(await ads.showRewarded(t('ad.revive')))) { rv.setEnabled(true); return; }
         m.close();
         this.overModal = null;
         this.g.revive();
-      }, { color: C.green, icon: useAd ? 'k-video' : 'gi-two-coins', size: 26 });
+      }, { color: C.green, icon: 'k-video', size: 26 });
       rv.setName('revive');
       b.add(rv);
       y += 92;

@@ -73,8 +73,6 @@ export const bn: Dict = {
   'over.dailyBonus': 'আজকের বোনাস {n} সহ',
   'over.adDouble': 'বিজ্ঞাপন দেখো: কয়েন দ্বিগুণ',
   'over.reviveAd': 'বিজ্ঞাপন দেখে চালিয়ে যাও',
-  'over.reviveCoins': '{n} কয়েনে চালিয়ে যাও',
-  'over.noCoins': 'কয়েন কম',
   'over.again': 'আরেকবার',
   'over.home': 'হোম',
 
