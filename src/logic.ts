@@ -299,7 +299,7 @@ export class MagnetGame {
     for (const [x, y, b] of victims) if (this.board[y][x] === b) this.board[y][x] = null;
     const link = this.chainStep(stats);
     this.addScore(SCORE.bomb + SCORE.bombBlock * victims.length,
-      { x: px, y: py - 0.15, color: GOLD_HEX, mul: link.mul, label: link.tag(label === 'JOKER BOMB' ? t('g.jokerBomb') : t('g.bomb', { n: victims.length })) });
+      { x: px, y: py - 0.15, color: GOLD_HEX, mul: link.mul, label: link.tag(label === 'JOKER BOMB' ? t('g.jokerBomb') : victims.length ? t('g.bomb', { n: victims.length }) : t('g.superBomb')) });
     fx.floatText(px, py + 0.25, label === 'SUPER BOMB' ? t('g.superBomb') : t('g.jokerBomb'), 0xffb020, 28);
   }
 
