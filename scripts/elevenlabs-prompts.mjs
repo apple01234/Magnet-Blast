@@ -37,17 +37,20 @@ export const MUSIC = [
   { key: 'bgm_gem_game', seconds: 90, prompt: `Shimmering fantasy puzzle music, celesta and plucked harp melodies, sparkling synth bells, light tribal percussion, 108 BPM, ${BASE}` },
 ];
 
-// 이미지: ElevenLabs Creative(이미지 생성, gpt-image-2.5-sunburst, 16:9 1K)에서 만든 키 아트. 4장 중 4번째를 골랐다
+// 이미지: ElevenLabs Creative(이미지 생성, gpt-image-2.6-sunburst, 16:9 2K, 품질 xhigh)에서 만든 키 아트. 4장 중 3번째를 골랐다
 // 원본 assets-src/elevenlabs/keyart.png → 제목은 게임 글꼴로 따로 얹어 release/store/, public/og.png, release/chroma/thumbnail.png
 export const IMAGES = [
   {
     key: 'keyart',
-    model: 'gpt-image-2.5-sunburst',
+    model: 'gpt-image-2.6-sunburst',
+    settings: { aspect_ratio: '16:9', resolution: '2K', quality: 'xhigh' },
     prompt: 'Key art for a casual mobile puzzle game, wide 16:9 banner. Scene: warm cream paper background (#f2ead8) with a faint dark grid. '
-      + 'Subject: a chunky red-and-silver horseshoe magnet on the left, its poles labelled N (red) and S (blue), pulling glossy square puzzle blocks '
-      + 'across an 8x8 dark charcoal game board on the right; two blocks collide in a bright orange starburst explosion with confetti-like square sparks, '
-      + 'a few blocks fly off the board edge. Style: flat 2D vector illustration with thick dark outlines (#1f1d1a), bold saturated block colours '
-      + '(red, orange, yellow, green, blue, purple, pink, teal), soft drop shadows, playful and clean, sticker-like. Leave the upper-left third calm '
-      + 'for a title to be added later. Constraints: no text, no letters other than N and S on the magnet, no characters, no watermark.',
+      + 'Subject: a chunky glossy red horseshoe magnet on the left; its north pole cap is red with a white letter N, its south pole cap is blue '
+      + 'with a white letter S. Curved electric field lines flow from the magnet toward an 8x8 dark charcoal game board on the right, pulling '
+      + 'glossy rounded square puzzle blocks through the air. In the middle of the board an orange block and a yellow block collide in a bright '
+      + 'starburst explosion with confetti-like square sparks; a few blocks fly off the board edge. Style: flat 2D vector illustration with thick '
+      + 'dark outlines (#1f1d1a), bold saturated block colours (red, orange, yellow, green, blue, purple, pink, teal), soft drop shadows, playful, '
+      + 'crisp and clean like a polished sticker. Keep the upper-left third calm and empty for a title added later. Constraints: no other text or '
+      + 'letters, no characters or faces, no watermark.',
   },
 ];
