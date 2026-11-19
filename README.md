@@ -134,6 +134,8 @@ tests/e2e.cjs       Playwright
 `scripts/elevenlabs-prompts.mjs` 에 효과음 16개, 배경음악 12곡, 키 아트 프롬프트가 있습니다.
 `ELEVENLABS_API_KEY` 를 환경 변수로 넣고 `node scripts/elevenlabs-audio.mjs` 를 돌리면 없는 소리만 만들어서
 원본은 `assets-src/elevenlabs/`, 게임용(음량 맞춤·모노)은 `public/assets/audio/` 에 넣습니다. 키는 파일이나 코드에 적지 않습니다.
+원본이 이미 있으면 키 없이 음량만 다시 맞춥니다: 효과음 -18 LUFS, 음악 -16 LUFS, 실제 피크 -1 dBTP 이하.
+아주 짧은 클릭 소리는 리미터를 6 dB 넘게 걸면 소리가 뭉개져서, 그 이상은 올리지 않고 조금 작게 둡니다.
 비용은 효과음 1초에 약 10 크레딧, 음악 1분에 750 크레딧입니다 (전부 약 11,400).
 
 ## 테스트

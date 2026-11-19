@@ -4,7 +4,7 @@
 [ElevenLabs 로 만든 것] (Starter 유료 요금제, 상업적 이용 가능)
 - 효과음 16개 → audio/ui_*, drop, snap, crush, shatter, card_*, coin, jingle_* (Sound Effects v3)
 - 배경음악 12곡 → audio/bgm_<스킨>_title, bgm_<스킨>_game (Music v2.5, 가사 없음)
-  (음량 -16 LUFS, 모노로 맞춤. 음악은 끝 1.5초를 페이드해 반복 이음매를 부드럽게)
+  (음량: 효과음 -18 LUFS, 음악 -16 LUFS, 피크 -1 dBTP 이하, 모노로 맞춤. 음악은 끝 1.5초를 페이드해 반복 이음매를 부드럽게)
 - 키 아트·스토어 그래픽 → release/store/, og.png (ElevenLabs Creative 이미지 생성)
   프롬프트 전체: scripts/elevenlabs-prompts.mjs
 
