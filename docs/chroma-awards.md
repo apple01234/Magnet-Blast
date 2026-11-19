@@ -1,0 +1,47 @@
+# Chroma Awards 제출 자료 (Game · Puzzle & Strategy)
+
+제출 페이지: https://submit.chromaawards.com/ · 마감 2027-01-07 (시간대는 제출 페이지에서 확인)
+카테고리는 한 곳에만 낼 수 있습니다. **Puzzle & Strategy** 로 냅니다.
+
+## 체크리스트
+
+- [x] 웹에서 설치 없이 플레이: https://magnet-blast-pi.vercel.app (공개, 로그인·비밀번호 없음)
+- [x] 게임 안 글자 영어 (기본 언어가 영어, 12개 언어 추가 지원)
+- [ ] 게임플레이 영상 다운로드 링크: `magnet-blast-gameplay.mp4` 를 YouTube(공개) 나 Google Drive(링크 있는 모든 사용자) 에 올리고 링크를 넣기
+- [ ] 제출자 만 18세 이상, 제재 국가 아님
+- [ ] (선택) 사용한 도구 태그 + 증빙 → 도구 상 자동 후보
+- [ ] (선택) SNS 공유 + @Chroma Awards 태그 → Submission of the Day
+
+## 붙여 넣을 문구 (영어)
+
+**Title**
+Magnet Blast
+
+**One-liner**
+A block puzzle where every block is a magnet: opposite poles explode, same poles shove whole rows off the board.
+
+**Description**
+Magnet Blast takes the familiar "drag blocks onto an 8×8 board, fill a line to clear it" puzzle and adds one rule: some blocks are magnets.
+
+Put a north pole next to a south pole and they snap together and blow up everything in a 3×3 area. Put two like poles together and they repel, pushing every block behind them one cell over — anything pushed off the edge shatters for points. Spinning magnets pick a random direction each time they land, while fixed N and S blocks always show the same pole, so you can plan around them.
+
+Every move is a small plan: clear a line now, or set up a pair of magnets so the next block sets off a chain? Magnet reactions in the same turn chain together, and each step multiplies the score (×1, ×1.5, ×2, ×2.5…). Four blasts in one turn trigger a Magnetic Overload.
+
+- Learn it in one minute: an interactive 5-step tutorial you can skip
+- 10 power cards (bombs, hammer, gravity, polarity flip…) earned by clearing lines
+- Daily Board: everyone gets the same 40 blocks each day
+- 6 skins, each changing the whole look, the sound effects and the music
+- 14 trophies, 13 languages, works with mouse and touch
+
+**How to play**
+Drag a block from the tray onto the board. Fill a full row or column to clear it. Opposite poles touching = 3×3 explosion. Same poles touching = push. The game ends when no block fits and you have no cards left.
+
+**Made with**
+Phaser 4, TypeScript, Vite; Capacitor for the Android build. Built with Claude Code (Anthropic) as the coding partner.
+Music: Komiku (CC0). Sound effects: Kenney, rubberduck (CC0). Particles and UI icons: Kenney (CC0). Card icons: Lorc and Delapouite, game-icons.net (CC BY 3.0). Font: Black Han Sans (OFL). Blocks, cards, logo and app icon are drawn in code. Full list in the in-game credits.
+
+## 참고
+
+- 심사 기준: Clever Systems(배우기 쉽고 파고들 맛), Clear Rules(긴 튜토리얼 없이 이해), Craft & Technical Execution(손맛, 메커닉, 아트, 오디오, 완성도)
+- 에셋 권리: 대회 규칙은 "명시적 허락을 받은 에셋만" 입니다. 음악·효과음은 CC0, 카드 아이콘은 CC BY 3.0 (게임 안 크레딧에 출처 표기) 이라 해당합니다
+- 도구 상: 대회 추천 도구는 ElevenLabs(음성·효과음·음악), Meshy(3D) 입니다. 지금 게임에는 둘 다 안 쓰였습니다
