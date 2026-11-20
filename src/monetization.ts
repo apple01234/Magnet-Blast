@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { ADMOB, IAP_PRODUCTS, ECONOMY } from './config';
 import { profile, save, addCoins } from './save';
 import { t } from './i18n';
+import { audio } from './audio';
 
 const native = Capacitor.isNativePlatform();
 const platform = Capacitor.getPlatform(); // 'android' | 'ios' | 'web'
@@ -32,6 +33,24 @@ function initAds() {
 
 const unitIds = () => (platform === 'ios' ? ADMOB.ios : ADMOB.android);
 
+// 광고가 떠 있는 동안 게임 소리를 끈다. show() 는 광고가 닫히기 전에 끝나므로
+// (보상형은 보상 순간, 전면은 띄우자마자) 닫힘·표시 실패 이벤트가 올 때까지 기다렸다가 다시 켠다
+async function fullscreen(ev: { Dismissed: string; FailedToShow: string }, show: () => Promise<unknown>) {
+  const { AdMob } = await import('@capacitor-community/admob');
+  let closed!: () => void;
+  const done = new Promise<void>((r) => { closed = r; });
+  const on = AdMob.addListener as (e: string, fn: () => void) => Promise<{ remove: () => void }>;
+  const hs = await Promise.all([on(ev.Dismissed, closed), on(ev.FailedToShow, closed)]);
+  audio.adBreak(true);
+  try {
+    await show();
+    await done;
+  } finally {
+    hs.forEach((h) => h.remove());
+    audio.adBreak(false);
+  }
+}
+
 // 웹 개발용 가짜 광고: 화면을 덮고 2초 뒤 보상
 function fakeAd(label: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -40,7 +59,8 @@ function fakeAd(label: string): Promise<boolean> {
     el.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#000d;color:#fff;font:700 20px system-ui;text-align:center';
     el.textContent = t('ad.test', { label });
     document.body.appendChild(el);
-    setTimeout(() => { el.remove(); resolve(true); }, 2000);
+    audio.adBreak(true);
+    setTimeout(() => { el.remove(); audio.adBreak(false); resolve(true); }, 2000);
   });
 }
 
@@ -55,14 +75,10 @@ export const ads = {
     if (!(await initAds())) { ads.lastFailed = true; return false; }
     try {
       const { AdMob, RewardAdPluginEvents } = await import('@capacitor-community/admob');
-      let rewarded = false;
-      const h1 = await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => { rewarded = true; });
-      try {
-        await AdMob.prepareRewardVideoAd({ adId: unitIds().rewarded, isTesting: ADMOB.testing });
-        await AdMob.showRewardVideoAd();
-        rewarded = true; // showRewardVideoAd 는 보상 지급 시 resolve 된다
-      } finally { h1.remove(); }
-      return rewarded;
+      await AdMob.prepareRewardVideoAd({ adId: unitIds().rewarded, isTesting: ADMOB.testing });
+      // showRewardVideoAd 는 보상 지급 시 resolve, 보상 전에 닫으면 REWARDED_AD_CANCELLED 로 reject 된다
+      await fullscreen(RewardAdPluginEvents, () => AdMob.showRewardVideoAd());
+      return true;
     } catch (e) {
       ads.lastFailed = (e as { code?: string })?.code !== 'REWARDED_AD_CANCELLED';
       return false;
@@ -76,9 +92,9 @@ export const ads = {
     if (profile.gamesSinceAd < ECONOMY.interstitialEvery) return;
     if (!(await initAds())) return;
     try {
-      const { AdMob } = await import('@capacitor-community/admob');
+      const { AdMob, InterstitialAdPluginEvents } = await import('@capacitor-community/admob');
       await AdMob.prepareInterstitial({ adId: unitIds().interstitial, isTesting: ADMOB.testing });
-      await AdMob.showInterstitial();
+      await fullscreen(InterstitialAdPluginEvents, () => AdMob.showInterstitial());
       profile.gamesSinceAd = 0;
       save();
     } catch { /* 광고 로드 실패는 조용히 넘긴다 */ }

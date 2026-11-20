@@ -27,7 +27,8 @@ const MINOR = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
 // Web Audio 합성 (음정·리듬이 바뀌는 소리)
 let appHidden = false; // 앱이 뒤로 가 있는 동안에는 소리를 되살리지 않는다
 let appBlurred = false; // 창이 포커스를 잃은 동안(Alt+Tab 등)도 마찬가지
-const away = () => appHidden || appBlurred;
+let adOn = false; // 전면·보상형 광고가 떠 있는 동안 (광고 창이 반투명이라 앱이 뒤로 간 것으로 잡히지 않는다)
+const away = () => appHidden || appBlurred || adOn;
 
 const synth = (() => {
   let ac: AudioContext | null = null, master: GainNode | null = null, shaper: WaveShaperNode | null = null, noiseBuf: AudioBuffer | null = null, lastTick = 0;
@@ -189,6 +190,10 @@ export const audio = {
   },
   background(hidden: boolean) {
     appHidden = hidden;
+    this.sync();
+  },
+  adBreak(on: boolean) {
+    adOn = on;
     this.sync();
   },
   sync() {

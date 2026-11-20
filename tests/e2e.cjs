@@ -563,7 +563,10 @@ async function fakeAds(browser) {
   const coins = (await hook(page, 'profile')).coins;
   await clickButton(page, 'revive');
   await page.waitForSelector('#fake-ad');
+  await waitFn(page, "mb => mb.audioStates().every((s) => s === 'suspended')");
+  console.log('  ✓ 광고가 떠 있는 동안 게임 소리 멈춤');
   await waitState(page, 's => !s.over && s.revived && !s.busy', 15000);
+  await waitFn(page, "mb => mb.audioStates().every((s) => s === 'running')");
   assert.strictEqual((await hook(page, 'profile')).coins, coins, '광고 이어하기는 코인을 쓰지 않음');
   console.log('  ✓ 보상형 광고(테스트 모드)로 이어하기');
   await ctx.close();
