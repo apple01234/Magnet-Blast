@@ -38,10 +38,10 @@ export const SKINS: Skin[] = [
     colors: ['#ff3b5c', '#ff8a1f', '#ffd21f', '#22d36b', '#1fa2ff', '#9b5bff', '#ff4fb8', '#14d9b6'],
     theme: { paper: 0x2a1220, paper2: 0x52293f, card: 0x4a2438, ink: 0x0e0509, text: '#f7e6cf', dim: '#b5948a', light: '#f7e6cf', plate: 0x14070e, cellA: 0x221019, cellB: 0x1d0d15, rivet: 0xd9a441, red: 0xe23a5a, blue: 0x2d8cf0, yellow: 0xe0b04a, green: 0x1fbf7a, grid: 0xd9a441 },
     voice: { wave: 'sine', pitch: 1.5, rate: 1.12, bell: true } },
-  // 퐁크: 검은 바탕에 보라·핏빛 빨강, 크롬 블록과 VHS 색 번짐. 카우벨·808·디스토션 효과음, 언어마다 다른 노래
+  // 퐁크: 검은 바탕에 보라·핏빛 빨강, 굵은 검정 외곽선의 크롬 블록과 VHS 색 번짐. 카우벨·808·디스토션 효과음, 언어마다 다른 노래
   { id: 'phonk', price: 2500, style: 'phonk', langMusic: true,
-    colors: ['#ff1f4b', '#ff6a1a', '#ffd23f', '#1fe08a', '#21d4ff', '#9b3cff', '#ff2fb0', '#14e0c0'],
-    theme: { paper: 0x09070d, paper2: 0x241133, card: 0x1a0f26, ink: 0x000000, text: '#f3ecff', dim: '#9a86b5', light: '#f3ecff', plate: 0x040306, cellA: 0x120c1a, cellB: 0x0e0915, rivet: 0xff1f4b, red: 0xe0143c, blue: 0x7b2cff, yellow: 0xe8e4f0, green: 0x18c98a, grid: 0x9b3cff },
+    colors: ['#ff1f4b', '#ff6a1a', '#ffd23f', '#46e04a', '#21d4ff', '#9b3cff', '#ff2fb0', '#14e0c0'],
+    theme: { paper: 0x09070d, paper2: 0x241133, card: 0x1a0f26, ink: 0x000000, text: '#f3ecff', dim: '#9a86b5', light: '#f3ecff', plate: 0x07050b, cellA: 0x1d1528, cellB: 0x181121, rivet: 0xff1f4b, red: 0xe0143c, blue: 0x7b2cff, yellow: 0xe8e4f0, green: 0x18c98a, grid: 0x9b3cff },
     voice: { wave: 'square', pitch: 0.84, rate: 0.82, minor: true, cowbell: true, drive: true } },
 ];
 

@@ -83,25 +83,22 @@ function drawBlock(ctx: CanvasRenderingContext2D, s: number, base: string, style
     ctx.fillStyle = 'rgba(255,255,255,0.65)';
     face([[-i, -i], [-i * 0.2, -i], [-i, -i * 0.2]], 'rgba(255,255,255,0.65)');
   } else if (style === 'phonk') {
-    // 퐁크: 각진 크롬 판 + VHS 색 번짐(청록·빨강이 어긋난 테두리) + 주사선 + 옆으로 밀린 글리치 띠
-    const r = s * 0.05, o = s * 0.03, ih = h - s * 0.1;
-    ctx.fillStyle = '#000';
-    rrect(ctx, -h, -h + s * 0.07, h * 2, h * 2, r); ctx.fill();
-    ctx.fillStyle = shade(base, -0.8);
-    rrect(ctx, -h, -h, h * 2, h * 2 - s * 0.04, r); ctx.fill();
-    ctx.lineWidth = s * 0.05;
-    ctx.strokeStyle = 'rgba(0,240,255,0.75)'; rrect(ctx, -h + s * 0.05 - o, -h + s * 0.05, h * 2 - s * 0.1, h * 2 - s * 0.14, r); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,20,70,0.85)'; rrect(ctx, -h + s * 0.05 + o, -h + s * 0.05, h * 2 - s * 0.1, h * 2 - s * 0.14, r); ctx.stroke();
-    // 크롬: 가운데에서 명암이 확 꺾이는 세로 그라데이션
-    const g = ctx.createLinearGradient(0, -ih, 0, ih);
-    g.addColorStop(0, shade(base, 0.6)); g.addColorStop(0.46, shade(base, 0.08)); g.addColorStop(0.5, shade(base, -0.45)); g.addColorStop(1, shade(base, -0.05));
-    ctx.fillStyle = g; rrect(ctx, -ih, -ih, ih * 2, ih * 2 - s * 0.04, r); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    for (let y = -ih + s * 0.03; y < ih - s * 0.04; y += s * 0.06) ctx.fillRect(-ih, y, ih * 2, s * 0.022);
-    ctx.fillStyle = shade(base, 0.35);
-    ctx.fillRect(-ih + s * 0.1, ih * 0.28, ih * 2 - s * 0.06, s * 0.06);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.fillRect(-ih + s * 0.06, -ih + s * 0.06, ih * 0.7, s * 0.035);
+    // 퐁크: 굵은 검정 외곽선 + 바깥에만 살짝 어긋난 청록·빨강(VHS 색 번짐) + 크롬 광택 + 사선 하이라이트.
+    // 색면을 넓게 두어 색 구분이 먼저 보이게 한다
+    const r = s * 0.08, o = s * 0.025, b = s * 0.05, th = s * 0.06;
+    ctx.fillStyle = 'rgba(0,229,255,0.9)'; rrect(ctx, -h - o, -h, h * 2, h * 2 + th, r); ctx.fill();
+    ctx.fillStyle = 'rgba(255,23,68,0.9)'; rrect(ctx, -h + o, -h, h * 2, h * 2 + th, r); ctx.fill();
+    ctx.fillStyle = '#000'; rrect(ctx, -h, -h, h * 2, h * 2 + th, r); ctx.fill();
+    const fx = -h + b, fy = -h + b, fw = h * 2 - b * 2, fh = h * 2 - b * 2 - th * 0.4;
+    const g = ctx.createLinearGradient(0, fy, 0, fy + fh);
+    g.addColorStop(0, shade(base, 0.32)); g.addColorStop(0.5, base); g.addColorStop(1, shade(base, -0.22));
+    ctx.fillStyle = g; rrect(ctx, fx, fy, fw, fh, r * 0.7); ctx.fill();
+    ctx.save();
+    rrect(ctx, fx, fy, fw, fh, r * 0.7); ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(fx, fy, fw, s * 0.05); // 크롬 윗변
+    ctx.fillStyle = 'rgba(255,255,255,0.28)'; // 사선 하이라이트
+    ctx.beginPath(); ctx.moveTo(fx, fy + fh * 0.42); ctx.lineTo(fx + fw * 0.42, fy); ctx.lineTo(fx + fw * 0.62, fy); ctx.lineTo(fx, fy + fh * 0.62); ctx.closePath(); ctx.fill();
+    ctx.restore();
   } else {
     // tile: 평평한 색면 + 잉크 외곽선 + 아래 두께 + 왼쪽 위 짧은 광택 획
     const r = s * 0.14, ink = '#1f1d1a';
