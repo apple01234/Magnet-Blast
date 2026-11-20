@@ -274,4 +274,6 @@ export const zh: Dict = {
   'mis.chest': '打开 {n} 个宝箱',
   'mis.time': '玩一局限时挑战',
   'mis.daily': '完成每日一局',
+  'g.allClear': '全部清空！',
+  'g.allClearLabel': '清空奖励',
 };

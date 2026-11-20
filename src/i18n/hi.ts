@@ -275,4 +275,6 @@ export const hi: Dict = {
   'mis.chest': '{n} ख़ज़ाने खोलो',
   'mis.time': 'एक टाइम अटैक खेलो',
   'mis.daily': 'आज का बोर्ड पूरा करो',
+  'g.allClear': 'बोर्ड साफ़!',
+  'g.allClearLabel': 'बोर्ड साफ़ बोनस',
 };

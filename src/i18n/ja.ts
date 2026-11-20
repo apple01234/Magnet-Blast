@@ -274,4 +274,6 @@ export const ja: Dict = {
   'mis.chest': '宝箱を{n}個開ける',
   'mis.time': 'タイムアタックを1回遊ぶ',
   'mis.daily': '今日の一局をクリア',
+  'g.allClear': 'オールクリア！',
+  'g.allClearLabel': 'オールクリアボーナス',
 };

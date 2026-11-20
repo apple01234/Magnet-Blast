@@ -273,6 +273,8 @@ export const en = {
   'mis.chest': 'Open {n} treasure chests',
   'mis.time': 'Play a Time Attack round',
   'mis.daily': 'Finish the Daily Board',
+  'g.allClear': 'ALL CLEAR!',
+  'g.allClearLabel': 'All clear bonus',
 };
 
 export type Key = keyof typeof en;

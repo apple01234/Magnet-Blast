@@ -274,4 +274,6 @@ export const bn: Dict = {
   'mis.chest': '{n}টা গুপ্তধনের বাক্স খোলো',
   'mis.time': 'একটা টাইম অ্যাটাক খেলো',
   'mis.daily': 'আজকের বোর্ড শেষ করো',
+  'g.allClear': 'বোর্ড ফাঁকা!',
+  'g.allClearLabel': 'বোর্ড ফাঁকা বোনাস',
 };

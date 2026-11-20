@@ -274,4 +274,6 @@ export const fr: Dict = {
   'mis.chest': 'Ouvre {n} coffres',
   'mis.time': 'Joue une partie chrono',
   'mis.daily': 'Termine le défi du jour',
+  'g.allClear': 'PLATEAU NET !',
+  'g.allClearLabel': 'Bonus plateau net',
 };

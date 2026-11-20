@@ -482,6 +482,19 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.backdrop.pulse(0xff7a1a, 0.9);
     this.feverPulse = 0;
   }
+  // 올 클리어: 판 전체에 금빛 폭죽, 큰 섬광, 축하 징글
+  allClear() {
+    audio.sample('jingle_best', 0.9);
+    audio.play('chime', 4, 6);
+    this.flash(0.8);
+    this.shake(10);
+    this.punch(0.06);
+    this.backdrop.pulse(GOLD_HEX, 1);
+    this.ring(N / 2, N / 2, 4.5, GOLD_HEX);
+    this.ring(N / 2, N / 2, 3, 0xffffff);
+    const colors = [GOLD_HEX, 0xffffff, 0xff4d5e, 0x3d8bff, 0x3ccf6e];
+    for (let y = 0; y < N; y += 2) for (let x = 0; x < N; x += 2) this.burst(x + 1, y + 1, colors, 14, 1.2);
+  }
   chestOpened(coins: number) {
     addCoins(coins);
     audio.sample('coin', 0.9);
@@ -1059,7 +1072,7 @@ function graphemes(s: string): string[] {
 }
 
 function MagnetGameStatsZero() {
-  return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, maxChain: 0, cards: 0, overloads: 0, turns: 0, fevers: 0, chests: 0, prisms: 0, coins: 0, counted: false };
+  return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, maxChain: 0, cards: 0, overloads: 0, turns: 0, fevers: 0, chests: 0, prisms: 0, allClears: 0, coins: 0, counted: false };
 }
 
 const hexInt = (css: string) => parseInt(css.slice(1), 16);

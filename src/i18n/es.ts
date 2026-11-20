@@ -274,4 +274,6 @@ export const es: Dict = {
   'mis.chest': 'Abre {n} cofres',
   'mis.time': 'Juega una contrarreloj',
   'mis.daily': 'Termina el reto del día',
+  'g.allClear': '¡TABLERO LIMPIO!',
+  'g.allClearLabel': 'Bonus tablero limpio',
 };

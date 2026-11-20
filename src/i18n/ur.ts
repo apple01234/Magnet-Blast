@@ -274,4 +274,6 @@ export const ur: Dict = {
   'mis.chest': '{n} خزانے کھولو',
   'mis.time': 'ایک ٹائم اٹیک کھیلو',
   'mis.daily': 'آج کا بورڈ مکمل کرو',
+  'g.allClear': 'بورڈ صاف!',
+  'g.allClearLabel': 'بورڈ صاف بونس',
 };

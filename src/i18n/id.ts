@@ -274,4 +274,6 @@ export const id: Dict = {
   'mis.chest': 'Buka {n} peti harta',
   'mis.time': 'Main satu ronde Adu Waktu',
   'mis.daily': 'Selesaikan Papan Harian',
+  'g.allClear': 'PAPAN BERSIH!',
+  'g.allClearLabel': 'Bonus papan bersih',
 };

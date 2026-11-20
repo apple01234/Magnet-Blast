@@ -275,4 +275,6 @@ export const pt: Dict = {
   'mis.chest': 'Abra {n} baús',
   'mis.time': 'Jogue uma partida contra o tempo',
   'mis.daily': 'Termine o desafio do dia',
+  'g.allClear': 'TABULEIRO LIMPO!',
+  'g.allClearLabel': 'Bônus tabuleiro limpo',
 };

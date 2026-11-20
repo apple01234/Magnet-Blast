@@ -324,6 +324,7 @@ async function desktop(browser) {
   // 10) 게임 오버 → 코인 지급 → 최고 점수 저장 → 광고가 없으면 이어하기 버튼도 없음
   const checker = Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => ((x + y) % 2 ? '.' : '#')).join(''));
   await hook(page, 'restart');
+  const achBefore = (await hook(page, 'profile')).achievements;
   await hook(page, 'setProfile', { coins: 0 });
   await hook(page, 'setBoard', checker);
   await hook(page, 'setScore', 5000);
@@ -334,8 +335,9 @@ async function desktop(browser) {
   let prof = await hook(page, 'profile');
   assert.strictEqual(prof.best, finalScore, '최고 점수 저장');
   assert.ok(prof.achievements.score1k && prof.achievements.score5k, '점수 업적');
-  // 점수의 4% + 이번에 달성한 점수 업적 보상(30 + 100)
-  assert.strictEqual(prof.coins, Math.floor(finalScore / 25) + 30 + 100, `코인 지급 ${prof.coins}`);
+  // 점수의 4% + 이번에 새로 달성한 점수 업적 보상(1000점 30, 5000점 100. 앞에서 이미 받았으면 빼고)
+  const achCoins = (achBefore.score1k ? 0 : 30) + (achBefore.score5k ? 0 : 100);
+  assert.strictEqual(prof.coins, Math.floor(finalScore / 25) + achCoins, `코인 지급 ${prof.coins}`);
   const coinsBefore = prof.coins;
   await page.waitForTimeout(400);
   assert.strictEqual(await hook(page, 'button', 'revive'), null, '광고 없는 웹에서는 이어하기 없음 (코인으로 이어하기 없음)');
@@ -764,7 +766,7 @@ async function funFeatures(browser) {
   await drop(1, 7, 0);
   s = await state(page);
   assert.ok(s.feverMs > 9000 && s.fever === 0 && s.runStats.fevers === 1, `피버 시작 ${s.feverMs}`);
-  await hook(page, 'setBoard', ['#######.', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'setBoard', ['#######.', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, '#.......']); // 블록 하나를 남겨 올 클리어는 빼고 잰다
   await setCombo(0);
   const before = s.score;
   await drop(2, 7, 0);
@@ -775,6 +777,22 @@ async function funFeatures(browser) {
   s = await state(page);
   assert.strictEqual(s.feverMs, 0, '10초 뒤 피버 끝');
   console.log('  ✓ 피버: 게이지 충전 → 10초 점수 2배 → 끝');
+
+  // 1-1) 올 클리어: 판을 모두 비우면 보너스 2000. 빈 판에서 카드를 쓰는 건 해당 없음
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', ['#######.', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0']);
+  await drop(0, 7, 0);
+  s = await state(page);
+  assert.strictEqual(s.score, 1 + 100 + 2000, `올 클리어 점수 ${s.score}`);
+  assert.strictEqual(s.runStats.allClears, 1);
+  await hook(page, 'giveCard', 'reroll');
+  await page.waitForTimeout(520);
+  await clickCard(page, 0);
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.runStats.allClears, 1, '이미 빈 판에서는 다시 주지 않음');
+  console.log('  ✓ 올 클리어: 보너스 2000 + 연출, 빈 판에서는 없음');
 
   // 2) 보물상자: 지우면 코인 + 카드 한 장
   await hook(page, 'restart');

@@ -18,7 +18,7 @@ export interface Block {
 export interface PieceCell { x: number; y: number; d: number | null; fixed: Pole | null; special: Special | null }
 export interface Piece { key: string; w: number; h: number; gold: boolean; color: number; cells: PieceCell[] }
 export type Mode = 'normal' | 'daily' | 'tutorial' | 'time';
-export interface RunStats { lines: number; bombs: number; shatter: number; maxCombo: number; maxChain: number; cards: number; overloads: number; turns: number; fevers: number; chests: number; prisms: number }
+export interface RunStats { lines: number; bombs: number; shatter: number; maxCombo: number; maxChain: number; cards: number; overloads: number; turns: number; fevers: number; chests: number; prisms: number; allClears: number }
 export interface SelectMode { cardIndex: number; type: CardType; kind: 'lines' | 'cell'; axis: 'row' | 'col'; lines: { axis: 'row' | 'col'; idx: number }[] }
 interface TurnStats { clears: number; attracts: number; oob: number; chain: number; overloaded?: boolean }
 
@@ -49,6 +49,7 @@ export interface Fx {
   cardUsed(type: CardType): void; // 카드를 쓸 때마다 (경험치)
   feverChanged(on: boolean): void; // 피버 타임 시작·끝
   chestOpened(coins: number): void; // 보물상자를 열어 코인을 얻음 (저장은 화면 쪽)
+  allClear(): void; // 판을 모두 비움 (화면 전체 연출)
 }
 
 export const GOLD_HEX = 0xffc83d;
@@ -84,7 +85,7 @@ export class MagnetGame {
 
   constructor(private fx: Fx) {}
 
-  static emptyStats(): RunStats { return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, maxChain: 0, cards: 0, overloads: 0, turns: 0, fevers: 0, chests: 0, prisms: 0 }; }
+  static emptyStats(): RunStats { return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, maxChain: 0, cards: 0, overloads: 0, turns: 0, fevers: 0, chests: 0, prisms: 0, allClears: 0 }; }
 
   // 난수
   seed(n: number) { this.rng = mulberry32(n); }
@@ -583,6 +584,7 @@ export class MagnetGame {
     const landed = this.landPiece(placed, gx, gy, piece);
     return this.runBusy(async () => {
       await landed;
+      const had = !this.boardEmpty();
       // 앞 턴의 폭발 등으로 이미 사라진 블록은 빼고 돌린다
       const alive = new Set(this.board.flat());
       const placedMagnets = placed.filter((b) => b.mag && alive.has(b));
@@ -590,6 +592,7 @@ export class MagnetGame {
       // 놓아서 줄이 완성되면 자석이 돌기 전에 줄부터 지운다 (지운 뒤에는 남은 자석이 모두 회전)
       if (!(await this.clearFullLines(stats))) await this.spin(placedMagnets);
       await this.cascade(stats);
+      if (had) this.checkAllClear();
       if (stats.clears === 0) this.combo = 0;
       if (this.multTurns > 0 && --this.multTurns === 0) { this.mult = 1; this.fx.banner(t('g.x2End'), 'info'); }
       if (this.tray.every((p) => !p)) this.refillTray();
@@ -630,6 +633,17 @@ export class MagnetGame {
     if (this.hand.length) { this.fx.banner(t('g.stuck'), 'info'); return; }
     if (this.mode === 'time') { this.unjam(); return; }
     this.endGame();
+  }
+
+  boardEmpty() { return this.board.every((r) => r.every((b) => !b)); }
+
+  // 올 클리어: 블록이 있던 판을 이번 턴에 모두 비우면 보너스 (이어하기·타임어택 막힘 정리는 제외: 그 턴에서는 부르지 않는다)
+  private checkAllClear() {
+    if (this.mode === 'tutorial' || this.over || !this.boardEmpty()) return;
+    this.runStats.allClears++;
+    this.fx.allClear();
+    this.fx.banner(t('g.allClear'), 'overload');
+    this.addScore(SCORE.allClear, { x: N / 2, y: N / 2 + 1.4, color: GOLD_HEX, label: t('g.allClearLabel') }); // 숫자는 배너 아래에
   }
 
   // 가장 꽉 찬 가로 2줄 + 세로 2줄
@@ -697,8 +711,10 @@ export class MagnetGame {
     const keep = this.keepRoll() < keepChance(type, lv);
     this.consumeCard(i);
     this.runBusy(async () => {
+      const had = !this.boardEmpty();
       this.boost = 1 + CARD_PTS_PER_LV * (lv - 1);
       try { await effect(); } finally { this.boost = 1; }
+      if (had) this.checkAllClear();
       if (keep && !this.over) { this.fx.banner(t('g.cardKept'), 'info'); this.addCard(type); }
     });
   }

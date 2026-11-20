@@ -274,4 +274,6 @@ export const ru: Dict = {
   'mis.chest': 'Открой {n} сундука',
   'mis.time': 'Сыграй партию на время',
   'mis.daily': 'Пройди задание дня',
+  'g.allClear': 'ПОЛЕ ЧИСТО!',
+  'g.allClearLabel': 'Бонус за чистое поле',
 };

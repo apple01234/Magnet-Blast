@@ -274,4 +274,6 @@ export const ko: Dict = {
   'mis.chest': '보물상자 {n}개 열기',
   'mis.time': '타임어택 한 판 하기',
   'mis.daily': '일일 도전 끝내기',
+  'g.allClear': '올 클리어!',
+  'g.allClearLabel': '올 클리어 보너스',
 };

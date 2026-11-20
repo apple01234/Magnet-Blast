@@ -275,4 +275,6 @@ export const ar: Dict = {
   'mis.chest': 'افتح صناديق الكنز: {n}',
   'mis.time': 'العب جولة ضد الساعة',
   'mis.daily': 'أنهِ تحدّي اليوم',
+  'g.allClear': 'اللوحة نظيفة!',
+  'g.allClearLabel': 'مكافأة اللوحة النظيفة',
 };
