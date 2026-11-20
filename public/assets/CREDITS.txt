@@ -29,4 +29,4 @@
 - Black Han Sans — Zess Type (@fontsource/black-han-sans 로 번들)
 
 [코드 라이브러리]
-- Phaser, Capacitor, AdMob 플러그인, cordova-plugin-purchase (모두 MIT) → THIRD-PARTY-NOTICES.txt
+- Phaser, Capacitor, AdMob 플러그인, cordova-plugin-purchase, @vercel/analytics (모두 MIT) → THIRD-PARTY-NOTICES.txt

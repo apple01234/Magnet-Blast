@@ -18,6 +18,7 @@
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.2",
     "@capacitor/haptics": "^8.0.2",
+    "@vercel/analytics": "^2.0.1",
     "cordova-plugin-purchase": "^13.20.0",
     "phaser": "^4.2.1"
   },

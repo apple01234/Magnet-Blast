@@ -1,6 +1,7 @@
 // 진입점: 글꼴 로드 → Phaser 게임 생성. 테스트용 window.__mb 훅도 여기서 연다
 import Phaser from 'phaser';
 import { Capacitor } from '@capacitor/core';
+import { inject } from '@vercel/analytics';
 import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
 import { GameScene } from './scenes/GameScene';
@@ -38,6 +39,8 @@ async function start() {
   });
   audio.init(game);
   if (Capacitor.getPlatform() === 'android') handleBackButton(game);
+  // Vercel 웹 분석 (쿠키 없는 방문 통계). 웹 배포에서만: 앱과 로컬 테스트 서버에는 수집 스크립트가 없다
+  if (!Capacitor.isNativePlatform() && !['localhost', '127.0.0.1'].includes(location.hostname)) inject();
   exposeTestHooks(game);
 }
 
