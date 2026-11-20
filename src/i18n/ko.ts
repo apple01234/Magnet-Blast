@@ -246,6 +246,7 @@ export const ko: Dict = {
 
   'g.fever': '피버! 2배',
   'g.feverEnd': '피버 끝',
+  'g.levelUp': '난이도 {n}단계',
   'g.chest': '보물상자! +{n}',
   'g.prism': '프리즘! {n}개 와장창',
   'g.prismLabel': '프리즘 x{n}',

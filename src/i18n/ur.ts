@@ -246,6 +246,7 @@ export const ur: Dict = {
 
   'g.fever': 'فیور! 2x',
   'g.feverEnd': 'فیور ختم',
+  'g.levelUp': 'لیول {n}',
   'g.chest': 'خزانہ! +{n}',
   'g.prism': 'پرزم! {n} بلاک',
   'g.prismLabel': 'پرزم x{n}',

@@ -247,6 +247,7 @@ export const ar: Dict = {
 
   'g.fever': 'حُمّى! ×2',
   'g.feverEnd': 'انتهت الحُمّى',
+  'g.levelUp': 'المستوى {n}',
   'g.chest': 'كنز! +{n}',
   'g.prism': 'منشور! {n} مكعبات',
   'g.prismLabel': 'منشور ×{n}',

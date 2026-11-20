@@ -247,6 +247,7 @@ export const pt: Dict = {
 
   'g.fever': 'FEBRE! 2x',
   'g.feverEnd': 'Acabou a febre',
+  'g.levelUp': 'NÍVEL {n}',
   'g.chest': 'TESOURO! +{n}',
   'g.prism': 'PRISMA! {n} BLOCOS',
   'g.prismLabel': 'Prisma x{n}',

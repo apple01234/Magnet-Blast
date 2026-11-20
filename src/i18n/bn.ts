@@ -246,6 +246,7 @@ export const bn: Dict = {
 
   'g.fever': 'ফিভার! 2x',
   'g.feverEnd': 'ফিভার শেষ',
+  'g.levelUp': 'লেভেল {n}',
   'g.chest': 'গুপ্তধন! +{n}',
   'g.prism': 'প্রিজম! {n}টা ব্লক',
   'g.prismLabel': 'প্রিজম x{n}',

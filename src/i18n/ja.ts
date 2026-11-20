@@ -246,6 +246,7 @@ export const ja: Dict = {
 
   'g.fever': 'フィーバー！2倍',
   'g.feverEnd': 'フィーバー終了',
+  'g.levelUp': '難易度レベル{n}',
   'g.chest': '宝箱！+{n}',
   'g.prism': 'プリズム！{n}個まとめて',
   'g.prismLabel': 'プリズム x{n}',

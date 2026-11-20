@@ -20,6 +20,10 @@ export const FEVER = { max: 100, ms: 10000, mul: 2, line: 12, combo: 6, bomb: 8,
 // 특수 블록: 새 블록의 한 칸이 보물상자(지우면 코인 + 카드) 또는 프리즘(지우면 가장 많은 색 블록을 모두 부숨)이 될 확률
 export const SPECIAL = { chance: 0.08, chestShare: 0.55, chestCoins: [10, 25] as const, prismBlock: 40 };
 // 타임어택: 제한 시간, 막혔을 때 줄을 비워 주는 대신 깎는 시간
+// 점점 어려워지기: 놓은 블록 every 개마다 단계가 오른다 (max 까지).
+// 단계 L 에서 모양 가중치 ×(1 + size·L·(칸 수 − 3)), [minW, maxW] 로 자름 → 큰 블록이 자주, 작은 블록이 드물게.
+// 줄을 지웠을 때 운으로 받는 카드 확률은 ×(1 − card·L)
+export const RAMP = { every: 20, max: 8, size: 0.18, minW: 0.1, maxW: 3, card: 0.1 };
 export const TIME_ATTACK = { ms: 60000, jamMs: 5000 };
 
 export type CardType = 'bomb' | 'cross' | 'hammer' | 'color' | 'joker' | 'gravity' | 'reroll' | 'rotate' | 'magnet' | 'demag';

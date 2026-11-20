@@ -863,6 +863,26 @@ async function funFeatures(browser) {
   assert.ok(specials > 100 && specials < 260, `특수 블록 비율 ${specials}/2000`);
   console.log(`  ✓ 특수 블록 등장 비율 ${(specials / 20).toFixed(1)}%`);
 
+  // 3-2) 점점 어려워진다: 블록 20개마다 단계가 오르고, 높은 단계에서는 큰 블록이 더 자주 나온다
+  const ramp = await page.evaluate(() => {
+    const g = window.__mbScene.g;
+    const avg = (turns) => {
+      g.runStats.turns = turns;
+      let cells = 0;
+      for (let i = 0; i < 3000; i++) cells += g.makePiece().cells.length;
+      return cells / 3000;
+    };
+    const res = { lv0: 0, lv1: 0, lv8: 0, size0: avg(0), size8: avg(400) };
+    g.runStats.turns = 19; res.lv0 = g.level();
+    g.runStats.turns = 20; res.lv1 = g.level();
+    g.runStats.turns = 9999; res.lv8 = g.level();
+    g.runStats.turns = 0;
+    return res;
+  });
+  assert.ok(ramp.lv0 === 0 && ramp.lv1 === 1 && ramp.lv8 === 8, `단계 ${JSON.stringify(ramp)}`);
+  assert.ok(ramp.size8 > ramp.size0 + 0.5, `높은 단계 평균 블록 크기 ${ramp.size0.toFixed(2)} → ${ramp.size8.toFixed(2)}`);
+  console.log(`  ✓ 난이도 단계: 20개마다 상승, 평균 블록 크기 ${ramp.size0.toFixed(2)} → ${ramp.size8.toFixed(2)}칸`);
+
   // 4) 타임어택: 타이틀 → 60초, 막히면 -5초 대신 줄 정리, 시간이 다 되면 끝 → 타임어택 순위
   await hook(page, 'go', 'Title');
   await clickButton(page, 'timeAttack');

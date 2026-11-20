@@ -2,7 +2,7 @@
 // 연출은 Fx 인터페이스로 요청만 하고, 화면 쪽(GameScene)이 그린다. 좌표는 모두 '칸' 단위.
 import {
   N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, SCORE, CHAIN_STEP, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
-  CARD_INFO, SHAPES, SHAPE_LIST, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, keepChance, type CardType,
+  CARD_INFO, SHAPES, SHAPE_LIST, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, keepChance, type CardType,
   FEVER, SPECIAL, TIME_ATTACK,
 } from './data';
 import { mulberry32 } from './rng';
@@ -115,6 +115,15 @@ export class MagnetGame {
     this.refillTray();
   }
 
+  // 난이도 단계 (0부터). 튜토리얼은 늘 0
+  level() { return this.mode === 'tutorial' ? 0 : Math.min(RAMP.max, Math.floor(this.runStats.turns / RAMP.every)); }
+  private shapePool() {
+    const L = this.level();
+    if (!L) return SHAPE_LIST;
+    const k = (n: number) => Math.min(RAMP.maxW, Math.max(RAMP.minW, 1 + RAMP.size * L * (n - 3)));
+    return SHAPE_LIST.map((s) => ({ ...s, weight: s.weight * k(s.cells.length) }));
+  }
+
   magnetChance() { return Math.min(MAG.max, MAG.base * Math.pow(2, this.score / MAG.scoreFor2x)); }
 
   newBlock(color: number, gold: boolean, d: number | null, fixed: Pole | null = null, special: Special | null = null): Block {
@@ -125,7 +134,7 @@ export class MagnetGame {
   }
 
   makePiece(key?: string, opts: { gold?: boolean; magnets?: boolean } = {}): Piece {
-    const shape = key ? SHAPES[key] : this.pickWeighted(SHAPE_LIST);
+    const shape = key ? SHAPES[key] : this.pickWeighted(this.shapePool());
     const gold = !!opts.gold, special = !gold && opts.magnets !== false;
     const p = this.magnetChance();
     const cells: PieceCell[] = shape.cells.map(([x, y]) => ({ x, y, d: null, fixed: null, special: null }));
@@ -540,7 +549,7 @@ export class MagnetGame {
     let n = 0;
     if (lines >= 2) n++;
     if (this.combo === 2 || (this.combo >= 4 && this.combo % 4 === 0)) n++;
-    if (!n && this.rand() < 0.3) n++;
+    if (!n && this.rand() < 0.3 * Math.max(0, 1 - RAMP.card * this.level())) n++;
     for (let i = 0; i < n; i++) this.addCard(this.randomCard());
   }
 
@@ -578,7 +587,9 @@ export class MagnetGame {
       b.oy = -0.6;
     }
     this.fx.play('drop');
+    const lv = this.level();
     this.runStats.turns++;
+    if (this.level() > lv) { this.fx.banner(t('g.levelUp', { n: this.level() + 1 }), 'red'); this.fx.buzz(); }
     if (this.mode === 'daily') this.piecesLeft--;
     this.addScore(SCORE.cell * piece.cells.length, { x: gx + piece.w / 2, y: gy, color: 0xcfd6ff, tally: false });
     const landed = this.landPiece(placed, gx, gy, piece);

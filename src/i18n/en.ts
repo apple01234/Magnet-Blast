@@ -245,6 +245,7 @@ export const en = {
 
   'g.fever': 'FEVER! 2x',
   'g.feverEnd': 'Fever over',
+  'g.levelUp': 'LEVEL {n}',
   'g.chest': 'TREASURE! +{n}',
   'g.prism': 'PRISM! {n} BLOCKS',
   'g.prismLabel': 'Prism x{n}',

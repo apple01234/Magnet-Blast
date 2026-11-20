@@ -246,6 +246,7 @@ export const ru: Dict = {
 
   'g.fever': 'ЛИХОРАДКА! x2',
   'g.feverEnd': 'Лихорадка кончилась',
+  'g.levelUp': 'УРОВЕНЬ {n}',
   'g.chest': 'СОКРОВИЩЕ! +{n}',
   'g.prism': 'ПРИЗМА! {n} БЛОКОВ',
   'g.prismLabel': 'Призма x{n}',

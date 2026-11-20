@@ -246,6 +246,7 @@ export const zh: Dict = {
 
   'g.fever': '狂热！双倍',
   'g.feverEnd': '狂热结束',
+  'g.levelUp': '难度 {n} 级',
   'g.chest': '宝箱！+{n}',
   'g.prism': '棱镜！一次 {n} 块',
   'g.prismLabel': '棱镜 x{n}',
