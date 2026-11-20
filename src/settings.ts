@@ -67,7 +67,7 @@ export function openCredits(scene: Phaser.Scene) {
     `${t('cred.music')}  ElevenLabs Music`,
     `${t('cred.sfx')}  ElevenLabs Sound Effects`,
     `${t('cred.fx')}  Kenney (CC0)`,
-    `${t('cred.cards')}  Lorc, Delapouite`,
+    `${t('cred.cards')}  Lorc, Delapouite, Sbed`,
     'game-icons.net (CC BY 3.0)',
     `${t('cred.font')}  Black Han Sans (OFL)`,
     `${t('cred.engine')}  Phaser (MIT)`,

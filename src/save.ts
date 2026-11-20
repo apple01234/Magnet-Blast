@@ -23,8 +23,11 @@ export interface Profile {
   nick: string; // 순위표 이름. 비어 있으면 처음 제출할 때 무작위로 정한다
   rankPending: PendingScore[]; // 인터넷이 안 될 때 못 보낸 점수. 다음에 켤 때 다시 보낸다
   cardXp: Record<string, number>; // 카드 종류별로 쓴 횟수 (카드 레벨 경험치)
+  timeBest: number; // 타임어택 최고 점수
+  missions: MissionState; // 오늘의 미션 진행도
 }
-export interface PendingScore { mode: 'normal' | 'daily'; score: number; turns: number; seconds: number; day?: string }
+export interface MissionState { date: string; progress: number[]; claimed: boolean[]; bonus: boolean }
+export interface PendingScore { mode: 'normal' | 'daily' | 'time'; score: number; turns: number; seconds: number; day?: string }
 
 const KEY = 'magnetBlast.profile';
 const prefersReduced = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,6 +42,7 @@ function fresh(): Profile {
     streak: { last: '', count: 0 },
     tutorialDone: false, langChosen: false, removeAds: false, gamesSinceAd: 0,
     rankId: '', nick: '', rankPending: [], cardXp: {},
+    timeBest: 0, missions: { date: '', progress: [0, 0, 0], claimed: [false, false, false], bonus: false },
   };
 }
 

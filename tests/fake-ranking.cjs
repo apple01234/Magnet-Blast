@@ -30,12 +30,13 @@ function createFake() {
       if (b.p_score < 1 || b.p_score > b.p_turns * 30000) throw 'implausible';
       const nick = fake.players.get(b.p_secret);
       if (b.p_mode === 'daily') { upsert('daily', b.p_day, b.p_secret, b.p_score); return { nick, daily: rankOf('daily', b.p_day, b.p_secret) }; }
+      if (b.p_mode === 'time') { upsert('time', 'W', b.p_secret, b.p_score); return { nick, time: rankOf('time', 'W', b.p_secret) }; }
       upsert('weekly', 'W', b.p_secret, b.p_score);
       upsert('all', 'all', b.p_secret, b.p_score);
       return { nick, weekly: rankOf('weekly', 'W', b.p_secret), all: rankOf('all', 'all', b.p_secret) };
     },
     get_leaderboard(b) {
-      const period = b.p_board === 'daily' ? b.p_day : b.p_board === 'weekly' ? 'W' : 'all';
+      const period = b.p_board === 'daily' ? b.p_day : b.p_board === 'weekly' || b.p_board === 'time' ? 'W' : 'all';
       const list = sorted(rows(b.p_board, period));
       for (const [k, v] of list) if (fake.players.has(k)) v.nick = fake.players.get(k);
       const me = rankOf(b.p_board, period, b.p_secret);

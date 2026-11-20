@@ -1,4 +1,4 @@
-// 온라인 순위표: 일일 도전 · 이번 주 · 역대 탭
+// 온라인 순위표: 일일 도전 · 이번 주 · 역대 · 타임어택(이번 주) 탭
 import Phaser from 'phaser';
 import { profile } from '../save';
 import { todayKey } from '../rng';
@@ -7,7 +7,7 @@ import { getBoard, myNick, setNick, type Board, type BoardData } from '../rankin
 import { DW, ZOOM, C, BODY, text, button, inkBox, inkOn, fmt, setupView, modal } from '../ui';
 import { t } from '../i18n';
 
-const TABS: Board[] = ['daily', 'weekly', 'all'];
+const TABS: Board[] = ['daily', 'weekly', 'all', 'time'];
 const ROWS = 15, ROW_Y = 270, ROW_H = 52;
 
 export class RankScene extends Phaser.Scene {
@@ -28,11 +28,11 @@ export class RankScene extends Phaser.Scene {
     r.add(text(this, DW / 2, 56, t('rank.title'), 48, C.text, { maxW: 480 }));
     TABS.forEach((tab, i) => {
       const on = tab === this.tab;
-      const b = button(this, 130 + i * 230, 150, 210, 66, t(`rank.${tab}`), () => { if (!on) this.scene.restart({ tab }); }, { color: on ? C.red : C.card, size: 26, sound: on ? null : 'click' });
+      const b = button(this, 104 + i * 171, 150, 158, 66, t(`rank.${tab}`), () => { if (!on) this.scene.restart({ tab }); }, { color: on ? C.red : C.card, size: 22, sound: on ? null : 'click' });
       b.setName('tab-' + tab);
       r.add(b);
     });
-    const sub = this.tab === 'daily' ? t('rank.dailySub', { d: todayKey() }) : t(this.tab === 'weekly' ? 'rank.weeklySub' : 'rank.allSub');
+    const sub = this.tab === 'daily' ? t('rank.dailySub', { d: todayKey() }) : t(this.tab === 'weekly' ? 'rank.weeklySub' : this.tab === 'time' ? 'rank.timeSub' : 'rank.allSub');
     r.add(text(this, DW / 2, 218, sub, 20, C.dim, { font: BODY, bold: true, maxW: 640 }));
     this.list = this.add.container(0, 0);
     r.add(this.list);

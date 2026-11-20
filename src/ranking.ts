@@ -3,9 +3,9 @@
 import { RANKING } from './config';
 import { profile, save, type PendingScore } from './save';
 
-export type Board = 'daily' | 'weekly' | 'all';
+export type Board = 'daily' | 'weekly' | 'all' | 'time';
 export interface RankInfo { rank: number; total: number; best: number; period: string }
-export interface SubmitResult { nick: string; daily?: RankInfo; weekly?: RankInfo; all?: RankInfo }
+export interface SubmitResult { nick: string; daily?: RankInfo; weekly?: RankInfo; all?: RankInfo; time?: RankInfo }
 export interface BoardRow { rank: number; nick: string; score: number; me: boolean }
 export interface BoardData { board: Board; period: string; total: number; top: BoardRow[]; me: (RankInfo & { nick: string }) | null }
 

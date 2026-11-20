@@ -15,6 +15,12 @@ export const MAX_CASCADE = 10; // 라인 클리어 → 재회전 → 자력 판�
 export const MAX_PASSES = 6; // 한 번의 자력 판정에서 반복 상한
 export const OVERLOAD_AT = 4; // 한 턴 인력 폭탄 4회 이상 → MAGNETIC OVERLOAD
 export const DAILY_PIECES = 40; // 데일리 챌린지: 놓을 수 있는 블록 수
+// 피버 타임: 줄 지우기·콤보·자석 폭발로 게이지가 차고, 가득 차면 ms 동안 점수 mul 배
+export const FEVER = { max: 100, ms: 10000, mul: 2, line: 12, combo: 6, bomb: 8, oob: 5 };
+// 특수 블록: 새 블록의 한 칸이 보물상자(지우면 코인 + 카드) 또는 프리즘(지우면 가장 많은 색 블록을 모두 부숨)이 될 확률
+export const SPECIAL = { chance: 0.08, chestShare: 0.55, chestCoins: [10, 25] as const, prismBlock: 40 };
+// 타임어택: 제한 시간, 막혔을 때 줄을 비워 주는 대신 깎는 시간
+export const TIME_ATTACK = { ms: 60000, jamMs: 5000 };
 
 export type CardType = 'bomb' | 'cross' | 'hammer' | 'color' | 'joker' | 'gravity' | 'reroll' | 'rotate' | 'magnet' | 'demag';
 export type CardColor = 'red' | 'yellow' | 'green' | 'blue' | 'black';

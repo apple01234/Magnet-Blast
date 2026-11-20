@@ -10,6 +10,7 @@ import { ACHIEVEMENTS } from '../achievements';
 import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView } from '../ui';
 import { t, lang } from '../i18n';
 import { flushPending } from '../ranking';
+import { missionsDone } from '../missions';
 
 // 말굽자석 로고: 잉크 외곽선, 어긋난 그림자, 빨강(N)/파랑(S) 끝
 function drawMagnet(scene: Phaser.Scene, s: number) {
@@ -84,10 +85,13 @@ export class TitleScene extends Phaser.Scene {
     play.setName('play');
     root.add(play);
     const d = dailyToday();
-    const daily = button(this, DW / 2, 820, 420, 84, t('title.daily'), () => this.startGame('daily'), { color: C.blue, icon: 'gi-calendar', size: 32 });
+    const daily = button(this, DW / 2 - 135, 812, 250, 84, t('title.daily'), () => this.startGame('daily'), { color: C.blue, icon: 'gi-calendar', size: 26 });
     daily.setName('daily');
-    root.add(daily);
-    root.add(text(this, DW / 2, 890, d.plays ? t('title.dailyBest', { n: fmt(d.best) }) : t('title.dailySub'), 20, C.dim, { font: BODY, bold: true, maxW: 640 }));
+    const time = button(this, DW / 2 + 135, 812, 250, 84, t('title.time'), () => this.startGame('time'), { color: C.green, icon: 'gi-stopwatch', size: 26 });
+    time.setName('timeAttack');
+    root.add([daily, time]);
+    root.add(text(this, DW / 2 - 135, 880, d.plays ? t('title.dailyBest', { n: fmt(d.best) }) : t('title.dailySub'), 17, C.dim, { font: BODY, bold: true, maxW: 260 }));
+    root.add(text(this, DW / 2 + 135, 880, profile.timeBest ? t('title.timeBest', { n: fmt(profile.timeBest) }) : t('title.timeSub'), 17, C.dim, { font: BODY, bold: true, maxW: 260 }));
     const shop = button(this, DW / 2 - 135, 990, 250, 80, t('title.shop'), () => this.scene.start('Shop'), { color: C.yellow, icon: 'k-shoppingCart', size: 28 });
     shop.setName('shop');
     const done = Object.keys(profile.achievements).length;
@@ -104,7 +108,8 @@ export class TitleScene extends Phaser.Scene {
     root.add(button(this, 525, 1200, 150, 70, lang().code.toUpperCase(), () => openLanguage(this, redraw), { color: C.card, icon: 'globe', size: 22 }).setName('langOpen'));
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
     if (!profile.langChosen) openLanguage(this, redraw);
-    root.add(text(this, 40, 1204, 'v1.0', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    root.add(button(this, 200, 1200, 300, 70, t('title.missions', { a: missionsDone(), b: 3 }), () => this.scene.start('Missions'), { color: C.yellow, icon: 'gi-checklist', size: 24 }).setName('missions'));
+    root.add(text(this, 40, 1256, 'v1.1', 16, C.dim, { origin: [0, 0.5], font: BODY }));
 
     audio.music('title');
     flushPending();
@@ -112,7 +117,7 @@ export class TitleScene extends Phaser.Scene {
     iap.init().catch(() => {});
   }
 
-  private startGame(mode: 'normal' | 'daily' | 'tutorial') {
+  private startGame(mode: 'normal' | 'daily' | 'tutorial' | 'time') {
     this.scene.start('Game', { mode });
   }
 

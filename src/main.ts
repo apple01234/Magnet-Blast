@@ -8,6 +8,8 @@ import { ShopScene } from './scenes/ShopScene';
 import { AchievementsScene } from './scenes/AchievementsScene';
 import { RankScene } from './scenes/RankScene';
 import { CardsScene } from './scenes/CardsScene';
+import { MissionsScene } from './scenes/MissionsScene';
+import { todayMissions } from './missions';
 import { audio } from './audio';
 import { profile, save } from './save';
 import { DW, DH, ZOOM, C, applyTheme } from './ui';
@@ -32,7 +34,7 @@ async function start() {
     render: { antialias: true, roundPixels: false, maxTextures: 1 },
     input: { activePointers: 2 },
     audio: { disableWebAudio: false },
-    scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene, RankScene, CardsScene],
+    scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene, RankScene, CardsScene, MissionsScene],
   });
   audio.init(game);
   if (Capacitor.getPlatform() === 'android') handleBackButton(game);
@@ -79,13 +81,17 @@ function exposeTestHooks(game: Phaser.Game) {
         score: g.score, best: g.best, combo: g.combo, mult: g.mult, multTurns: g.multTurns, busy: g.busy, over: g.over,
         select: !!g.selectMode, hand: g.hand.slice(), mode: g.mode, piecesLeft: g.piecesLeft, revived: g.revived, paused: s.paused,
         tray: g.tray.map((p) => (p ? p.key : null)), traySize: g.tray.map((p) => (p ? [p.w, p.h] : null)),
-        board: g.board.map((r) => r.map((b) => (!b ? '.' : b.gold ? 'G' : b.fixed ? b.fixed.toLowerCase()
+        board: g.board.map((r) => r.map((b) => (!b ? '.' : b.special ? (b.special === 'chest' ? 'C' : 'P') : b.gold ? 'G' : b.fixed ? b.fixed.toLowerCase()
           : b.mag ? String(b.mag.d) : b.color === 4 ? 'B' : '#')).join('')),
         magnetChance: g.magnetChance(), anims: s.animating, log: g.evlog.slice(), shownScore: s.shownScore, runStats: { ...g.runStats },
         tutorial: s.mode === 'tutorial', tally: s.tallyText, canPlace: g.canPlaceNow(),
+        fever: g.fever, feverMs: g.feverMs, timeLeft: g.timeLeft, timeUp: g.timeUp,
       };
     },
     seed: (n: number) => gm().seed(n),
+    advance: (ms: number) => gm().tick(ms), // 게임 시계를 앞으로 (피버·타임어택)
+    setFever: (n: number) => { gm().fever = n; },
+    missions: () => todayMissions().map((m) => ({ id: m.id, goal: m.goal, reward: m.reward })),
     restart: (mode?: Mode) => sc().startRun(mode ?? sc().mode),
     setBoard: (rows: string[]) => sc().setBoardRows(rows),
     setTray: (keys: (string | null)[], specs?: object[][]) => sc().setTrayKeys(keys, specs as never),

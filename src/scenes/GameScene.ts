@@ -2,7 +2,7 @@
 // 규칙은 logic.ts 가 갖고 있고, 여기서는 Fx 를 구현해서 그리기·소리·입력만 한다.
 import Phaser from 'phaser';
 import { MagnetGame, GOLD_HEX, type Fx, type Block, type Piece, type BannerKind, type SoundName, type Mode } from '../logic';
-import { N, CARD_INFO, HAND_MAX, DAILY_PIECES } from '../data';
+import { N, CARD_INFO, HAND_MAX, DAILY_PIECES, FEVER } from '../data';
 import { skinById, hexToInt } from '../skins';
 import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
 import { profile, save, addCoins, dailyToday } from '../save';
@@ -18,7 +18,9 @@ import { DW, C, FONT, BODY, text, button, modal, toast, inkBox, inkOn, hex, redu
 import { t, lang, type Key } from '../i18n';
 import { submitScore, type SubmitResult } from '../ranking';
 import { levelOf, gainCardXp, perksAt } from '../cards';
+import { recordRun, missionText, MISSION_BONUS } from '../missions';
 import type { CardType } from '../data';
+import type { RunStats } from '../logic';
 
 // 레이아웃 (설계 좌표 720x1280 안)
 const BX = 50, BY = 300, BS = 620, PAD = 11, CS = (BS - PAD * 2) / N;
@@ -30,7 +32,7 @@ interface Ring { img: Phaser.GameObjects.Image; t: number; max: number; r: numbe
 interface Float { obj: Phaser.GameObjects.Text; t: number; rot: number; x: number; y: number }
 interface Tw { t: number; ms: number; fn: (p: number) => void; resolve: () => void }
 interface Drag { id: number; slot: number; piece: Piece; x: number; y: number; lift: number; vx: number; tilt: number; grow: number; view: Phaser.GameObjects.Container }
-interface BlockView { c: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; needle: Phaser.GameObjects.Image; pole: Phaser.GameObjects.Image; flash: Phaser.GameObjects.Image; key: string; seen: boolean }
+interface BlockView { c: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; needle: Phaser.GameObjects.Image; pole: Phaser.GameObjects.Image; special: Phaser.GameObjects.Image; flash: Phaser.GameObjects.Image; key: string; seen: boolean }
 interface CardView { c: Phaser.GameObjects.Container; shine: Phaser.GameObjects.Image; baseX: number; hover: boolean; i: number }
 
 export interface GameStartData { mode?: Mode }
@@ -69,6 +71,13 @@ export class GameScene extends Phaser.Scene implements Fx {
   private tLabel!: Phaser.GameObjects.Text;
   private tFire!: Phaser.GameObjects.Image;
   private chips!: Phaser.GameObjects.Container;
+  private feverBar!: Phaser.GameObjects.Graphics;
+  private feverIcon!: Phaser.GameObjects.Image;
+  private feverShown = -1;
+  private feverPulse = 0;
+  private timerText!: Phaser.GameObjects.Text;
+  private timerIcon!: Phaser.GameObjects.Image;
+  private timerShown = -1;
   // 연출 상태
   private tweensQ: Tw[] = [];
   private uiAnims: Tw[] = [];
@@ -131,7 +140,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.runStart = performance.now();
     this.runDay = todayKey();
     const seed = mode === 'daily' ? hashSeed('magnet-blast:' + this.runDay) : undefined;
-    const best = mode === 'daily' ? dailyToday().best : profile.best;
+    const best = mode === 'daily' ? dailyToday().best : mode === 'time' ? profile.timeBest : profile.best;
     this.g.newGame(mode, best, seed);
     this.committed = MagnetGameStatsZero();
     this.tweensQ.length = 0; // 이전 판에서 기다리던 연출은 버린다
@@ -142,7 +151,10 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.setTallyIdle(true);
     this.tBaseText.setText('0'); this.tMultText.setText('×1');
     this.tLabel.setText(mode === 'daily' ? t('hud.dailyTally', { n: DAILY_PIECES }) : '');
-    this.modeText.setText(mode === 'daily' ? t('hud.modeDaily', { date: todayKey().slice(5).replace('-', '/') }) : mode === 'tutorial' ? t('hud.modeTutorial') : '');
+    this.modeText.setText(mode === 'daily' ? t('hud.modeDaily', { date: todayKey().slice(5).replace('-', '/') }) : mode === 'tutorial' ? t('hud.modeTutorial') : mode === 'time' ? t('hud.modeTime') : '');
+    this.timerText.setVisible(mode === 'time'); this.timerIcon.setVisible(mode === 'time');
+    this.timerShown = -1; this.feverShown = -1;
+    this.feverBar.setVisible(mode !== 'tutorial'); this.feverIcon.setVisible(mode !== 'tutorial');
     this.tutorial?.destroy();
     this.tutorial = mode === 'tutorial' ? new Tutorial(this) : null;
     this.statsChanged();
@@ -180,6 +192,40 @@ export class GameScene extends Phaser.Scene implements Fx {
     r.add(this.tLabel);
     this.chips = this.add.container(36, 274);
     r.add(this.chips);
+    // 피버 게이지 (위 가운데). 피버 중에는 남은 시간이 줄어든다
+    this.feverIcon = this.add.image(DW / 2 - 168, 84, 'gi-fire').setDisplaySize(34, 34).setTint(0xff7a1a);
+    this.feverBar = this.add.graphics();
+    r.add([this.feverBar, this.feverIcon]);
+    // 타임어택 남은 시간 (점수 오른쪽)
+    this.timerIcon = this.add.image(560, 140, 'gi-stopwatch').setDisplaySize(44, 44).setTint(hexInt(C.text));
+    this.timerText = text(this, 684, 140, '60', 64, C.text, { origin: [1, 0.5] }).setName('timer');
+    r.add([this.timerIcon, this.timerText]);
+  }
+
+  // 피버 게이지·타이머 그리기 (값이 바뀔 때만)
+  private drawFever() {
+    const g = this.g, on = g.feverMs > 0;
+    const v = on ? g.feverMs / FEVER.ms : g.fever / FEVER.max;
+    const key = Math.round(v * 200) + (on ? 1000 : 0);
+    if (key === this.feverShown) return;
+    this.feverShown = key;
+    const x = DW / 2 - 140, w = 300, b = this.feverBar;
+    b.clear();
+    inkBox(b, x, 72, w, 24, C.paper2, { r: 12, shadow: 3, line: 3 });
+    if (v > 0) b.fillStyle(on ? 0xffc83d : 0xff7a1a).fillRoundedRect(x + 4, 76, Math.max(16, (w - 8) * v), 16, 8);
+  }
+  private drawTimer() {
+    if (this.mode !== 'time') return;
+    const sec = Math.ceil(this.g.timeLeft / 1000);
+    if (sec === this.timerShown) return;
+    const tick = this.timerShown > 0 && sec < this.timerShown;
+    this.timerShown = sec;
+    this.timerText.setText(String(sec)).setColor(sec <= 10 ? C.redS : C.text);
+    this.timerIcon.x = this.timerText.x - this.timerText.width - 34;
+    if (tick && sec <= 10 && sec > 0) {
+      audio.count(5);
+      if (!reduced()) { this.timerText.setScale(1.3); this.tweens.add({ targets: this.timerText, scale: 1, duration: 300, ease: 'Back.Out' }); }
+    }
   }
 
   private buildBoard() {
@@ -228,10 +274,12 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.root.add(c);
   }
 
-  // rows: 8개 문자열. '.' 빈칸, '#' 일반(0번 색), 'B' 일반(4번 색), 'G' 황금, '0'~'7' 회전 자석(N극 방향), 'n'/'s' 고정 극
+  // rows: 8개 문자열. '.' 빈칸, '#' 일반(0번 색), 'B' 일반(4번 색), 'G' 황금, '0'~'7' 회전 자석(N극 방향), 'n'/'s' 고정 극,
+  // 'C' 보물상자, 'P' 프리즘 (둘 다 1번 색)
   setBoardRows(rows: string[]) {
     const g = this.g;
     const make = (ch: string) => (ch === '.' ? null : ch === 'G' ? g.newBlock(-1, true, null)
+      : ch === 'C' || ch === 'P' ? g.newBlock(1, false, null, null, ch === 'C' ? 'chest' : 'prism')
       : ch === '#' ? g.newBlock(0, false, null) : ch === 'B' ? g.newBlock(4, false, null)
         : ch === 'n' || ch === 's' ? g.newBlock(2, false, null, ch.toUpperCase() as 'N' | 'S') : g.newBlock(4, false, Number(ch)));
     g.board = rows.map((r) => [...r].map(make));
@@ -427,6 +475,17 @@ export class GameScene extends Phaser.Scene implements Fx {
   punch(a: number) { if (!reduced()) this.punchA = Math.max(this.punchA, a); }
   pulse(color: number, a: number) { this.backdrop.pulse(color, a); }
   buzz(heavy = false) { audio.buzz(heavy); }
+  feverChanged(on: boolean) {
+    this.feverShown = -1;
+    if (!on) return;
+    audio.sample('jingle_reward', 0.7, 1.15);
+    this.backdrop.pulse(0xff7a1a, 0.9);
+    this.feverPulse = 0;
+  }
+  chestOpened(coins: number) {
+    addCoins(coins);
+    audio.sample('coin', 0.9);
+  }
 
   // 점수판 연출. 게임 진행과 따로 큐로 돈다
   tally(base: number, mul: number, label: string) {
@@ -513,7 +572,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     }
     // 같은 손패면 활성 상태만 갱신
     const sig = g.hand.join(',');
-    const disabled = g.busy || g.over || !!g.selectMode || this.paused;
+    const disabled = g.busy || g.over || g.timeUp || !!g.selectMode || this.paused;
     if (this.handC.getData('sig') === sig && newIndex < 0) {
       for (const cv of this.cards) cv.c.setAlpha(disabled ? 0.5 : 1);
       return;
@@ -605,13 +664,15 @@ export class GameScene extends Phaser.Scene implements Fx {
   gameOver() {
     if (this.mode === 'tutorial') return;
     const g = this.g;
-    const daily = this.mode === 'daily';
+    const daily = this.mode === 'daily', timed = this.mode === 'time';
     // 이번 판 기록을 프로필에 반영 (이어하기 후 다시 끝나면 늘어난 만큼만)
     const run = g.runStats, prev = this.committed;
-    const t = profile.totals;
-    if (!prev.counted) t.games++;
-    t.lines += run.lines - prev.lines; t.bombs += run.bombs - prev.bombs; t.shatter += run.shatter - prev.shatter;
-    t.cards += run.cards - prev.cards; t.overloads += run.overloads - prev.overloads;
+    const delta = Object.fromEntries(Object.entries(run).map(([k, v]) => [k, v - prev[k as keyof RunStats]])) as unknown as RunStats;
+    const missions = recordRun({ mode: this.mode, score: g.score, run, delta, first: !prev.counted });
+    const tot = profile.totals;
+    if (!prev.counted) tot.games++;
+    tot.lines += delta.lines; tot.bombs += delta.bombs; tot.shatter += delta.shatter;
+    tot.cards += delta.cards; tot.overloads += delta.overloads;
     const coinTarget = Math.floor(g.score * ECONOMY.coinsPerScore);
     const earned = coinTarget - prev.coins;
     let bonus = 0;
@@ -621,15 +682,24 @@ export class GameScene extends Phaser.Scene implements Fx {
       if (g.score > d.best) { d.best = g.score; newBest = g.score > 0; }
       if (!prev.counted) d.plays++;
       if (!d.rewarded) { d.rewarded = true; bonus = ECONOMY.dailyReward; this.bumpStreak(); }
+    } else if (timed) {
+      if (g.score > profile.timeBest) { profile.timeBest = g.score; newBest = true; }
     } else if (g.score > profile.best) { profile.best = g.score; newBest = true; }
     this.committed = { ...run, coins: coinTarget, counted: true };
     addCoins(earned + bonus);
     save();
     const got = checkAchievements(ctxFrom(MagnetGameStatsZero(), g.score, daily));
     this.time.delayedCall(900, () => this.announce(got));
+    // 오늘의 미션 (업적 알림 다음에)
+    const misToasts: [string, string][] = missions.done.map((m) => [t('toast.mission', { n: m.reward }), missionText(m)]);
+    if (missions.bonus) misToasts.push([t('toast.missionBonus'), t('toast.missionBonusSub', { n: MISSION_BONUS })]);
+    misToasts.forEach(([title, sub], k) => this.time.delayedCall(900 + (got.length + k) * 2600, () => {
+      toast(this, title, sub, 'gi-checklist');
+      audio.sample('jingle_achieve', 0.7);
+    }));
     if (newBest) this.time.delayedCall(700, () => audio.sample('jingle_best', 0.8));
     // 순위표에 보낸다 (결과는 게임 오버 창에 나중에 채운다)
-    const sent = submitScore({ mode: daily ? 'daily' : 'normal', score: g.score, turns: Math.max(1, run.turns), seconds: Math.round((performance.now() - this.runStart) / 1000), day: daily ? this.runDay : undefined });
+    const sent = submitScore({ mode: daily ? 'daily' : timed ? 'time' : 'normal', score: g.score, turns: Math.max(1, run.turns), seconds: Math.round((performance.now() - this.runStart) / 1000), day: daily ? this.runDay : undefined });
     this.showGameOver(earned + bonus, bonus, newBest, sent);
   }
 
@@ -640,19 +710,19 @@ export class GameScene extends Phaser.Scene implements Fx {
   }
 
   private showGameOver(coins: number, bonus: number, newBest: boolean, sent: Promise<SubmitResult | null>) {
-    const g = this.g, daily = this.mode === 'daily';
-    // 광고·이어하기 버튼 수에 맞춰 창 높이를 정한다
+    const g = this.g, daily = this.mode === 'daily', timed = this.mode === 'time';
+    // 광고·이어하기 버튼 수에 맞춰 창 높이를 정한다 (타임어택은 이어하기 없음)
     const showDouble = ads.rewardedAvailable() && coins > 0;
-    const showRevive = !g.revived && ads.rewardedAvailable();
+    const showRevive = !g.revived && !timed && ads.rewardedAvailable();
     const H = 830 + ((showDouble ? 1 : 0) + (showRevive ? 1 : 0)) * 92, T = -H / 2;
     const m = modal(this, 600, H);
     this.overModal = m;
     const b = m.box;
     const finished = daily && g.piecesLeft <= 0;
-    b.add(text(this, 0, T + 70, finished ? t('over.dailyDone') : t('over.title'), 64, finished ? C.blueS : C.redS, { stroke: C.inkS, strokeW: 9, shadow: 5, maxW: 540 }));
+    b.add(text(this, 0, T + 70, finished ? t('over.dailyDone') : g.timeUp ? t('over.timeUp') : t('over.title'), 64, finished ? C.blueS : C.redS, { stroke: C.inkS, strokeW: 9, shadow: 5, maxW: 540 }));
     const big = text(this, 0, T + 160, '0', 88, C.text);
     b.add(big);
-    b.add(text(this, 0, T + 232, newBest ? t('over.newBest') : t(daily ? 'over.dailyBest' : 'over.best', { n: fmt(daily ? dailyToday().best : profile.best) }), newBest ? 32 : 24, newBest ? C.redS : C.dim, { font: newBest ? FONT : BODY, bold: !newBest }));
+    b.add(text(this, 0, T + 232, newBest ? t('over.newBest') : t(daily ? 'over.dailyBest' : timed ? 'over.timeBest' : 'over.best', { n: fmt(daily ? dailyToday().best : timed ? profile.timeBest : profile.best) }), newBest ? 32 : 24, newBest ? C.redS : C.dim, { font: newBest ? FONT : BODY, bold: !newBest }));
     const rows: [string, number][] = [[t('over.lines'), g.runStats.lines], [t('over.bombs'), g.runStats.bombs], [t('over.out'), g.runStats.shatter], [t('over.combo'), g.runStats.maxCombo], [t('over.chain'), g.runStats.maxChain], [t('over.cards'), g.runStats.cards]];
     const vals = rows.map(([label], i) => {
       const y = T + 292 + i * 40;
@@ -670,14 +740,15 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (bonus) coinRow.add(text(this, 0, 38, t('over.dailyBonus', { n: bonus }), 18, C.dim, { font: BODY, bold: true }));
     b.add(coinRow);
     // 순위: 보내는 중 → 결과. 누르면 순위표로
-    const rankBtn = button(this, 0, T + 650, 460, 64, t('over.rankSending'), () => { ads.afterGame(); this.scene.start('Rank', { tab: daily ? 'daily' : 'weekly' }); }, { color: C.card, icon: 'k-trophy', size: 22 });
+    const rankBtn = button(this, 0, T + 650, 460, 64, t('over.rankSending'), () => { ads.afterGame(); this.scene.start('Rank', { tab: daily ? 'daily' : timed ? 'time' : 'weekly' }); }, { color: C.card, icon: 'k-trophy', size: 22 });
     rankBtn.setName('overRank');
     b.add(rankBtn);
     sent.then((r) => {
       if (!rankBtn.scene) return;
       if (!r) { rankBtn.setLabel(t(g.score > 0 ? 'over.rankOffline' : 'title.rank')); return; }
-      const info = daily ? r.daily : r.weekly;
-      rankBtn.setLabel(daily && info ? t('over.rankDaily', { r: fmt(info.rank), n: fmt(info.total) })
+      const info = daily ? r.daily : timed ? r.time : r.weekly;
+      rankBtn.setLabel(timed && info ? t('over.rankTime', { r: fmt(info.rank), n: fmt(info.total) })
+        : daily && info ? t('over.rankDaily', { r: fmt(info.rank), n: fmt(info.total) })
         : info && r.all ? t('over.rankNormal', { r: fmt(info.rank), a: fmt(r.all.rank) }) : t('over.rankOffline'));
     });
     let y = T + 720;
@@ -745,19 +816,27 @@ export class GameScene extends Phaser.Scene implements Fx {
     const base = this.add.image(0, 0, 'flash');
     const needle = this.add.image(0, 0, 'needle');
     const pole = this.add.image(0, 0, 'pole-N');
+    const special = this.add.image(0, -4, 'gi-locked-chest').setDisplaySize(CELL_IN_TEX * 0.6, CELL_IN_TEX * 0.6).setTint(0x1f1d1a).setVisible(false);
     const flash = this.add.image(0, 0, 'flash').setAlpha(0);
-    const c = this.add.container(0, 0, [base, needle, pole, flash]);
-    return { c, base, needle, pole, flash, key: '', seen: true };
+    const c = this.add.container(0, 0, [base, needle, pole, special, flash]);
+    return { c, base, needle, pole, special, flash, key: '', seen: true };
   }
 
-  private syncBlock(v: BlockView, b: { color: number; gold: boolean; mag: { angle: number } | null; fixed: string | null; flash?: number }) {
+  private syncBlock(v: BlockView, b: { color: number; gold: boolean; mag: { angle: number } | null; fixed: string | null; special?: string | null; flash?: number }) {
     const key = blockKey(this.skinId, b.color, b.gold);
     if (v.key !== key) { v.base.setTexture(key); v.key = key; }
     v.needle.setVisible(!!b.mag);
     if (b.mag) v.needle.setRotation(b.mag.angle);
     v.pole.setVisible(!!b.fixed);
     if (b.fixed && v.pole.texture.key !== `pole-${b.fixed}`) v.pole.setTexture(`pole-${b.fixed}`);
-    v.flash.setAlpha(Math.min(0.85, b.flash ?? 0));
+    v.special.setVisible(!!b.special);
+    let glow = 0;
+    if (b.special) {
+      const key = b.special === 'chest' ? 'gi-locked-chest' : 'gi-crystal-growth';
+      if (v.special.texture.key !== key) v.special.setTexture(key).setDisplaySize(CELL_IN_TEX * 0.6, CELL_IN_TEX * 0.6);
+      glow = reduced() ? 0.15 : 0.12 + 0.14 * Math.sin(this.clock / 260); // 특수 블록은 은은하게 반짝인다
+    }
+    v.flash.setAlpha(Math.min(0.85, Math.max(glow, b.flash ?? 0)));
   }
 
   // 트레이·드래그용 블록 모양 (중심 기준)
@@ -769,7 +848,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     }
     for (const cell of p.cells) {
       const v = this.makeBlockView();
-      this.syncBlock(v, { color: p.color, gold: p.gold, mag: cell.d == null ? null : { angle: cell.d * Math.PI / 4 }, fixed: cell.fixed });
+      this.syncBlock(v, { color: p.color, gold: p.gold, mag: cell.d == null ? null : { angle: cell.d * Math.PI / 4 }, fixed: cell.fixed, special: cell.special });
       v.c.setPosition((cell.x - p.w / 2 + 0.5) * s, (cell.y - p.h / 2 + 0.5) * s).setScale(k);
       c.add(v.c);
     }
@@ -789,6 +868,14 @@ export class GameScene extends Phaser.Scene implements Fx {
     // 히트스톱·일시정지 중에는 게임 시간이 멈춘다 (화면·UI 숫자는 계속 움직인다)
     const dt = this.paused || now < this.freezeUntil ? 0 : real;
     this.clock += dt;
+    if (!this.overModal) this.g.tick(dt);
+    // 피버 중에는 배경이 박자에 맞춰 달아오른다
+    if (this.g.feverMs > 0 && !this.g.over) {
+      this.feverPulse -= dt;
+      if (this.feverPulse <= 0) { this.feverPulse = 600; this.backdrop.pulse(0xff7a1a, 0.35); }
+    }
+    this.drawFever();
+    this.drawTimer();
     for (let i = this.tweensQ.length - 1; i >= 0; i--) {
       const tw = this.tweensQ[i];
       tw.t += dt;
@@ -895,6 +982,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       }
       pv.lineStyle(5, C.yellow, 0.6 + 0.3 * Math.sin(this.clock / 150)).strokeRoundedRect(-BS / 2 + 2, -BS / 2 + 2, BS - 4, BS - 4, 24);
     }
+    if (g.feverMs > 0) pv.lineStyle(8, 0xff7a1a, 0.55 + 0.35 * Math.sin(this.clock / 120)).strokeRoundedRect(-BS / 2 + 3, -BS / 2 + 3, BS - 6, BS - 6, 16);
     this.tutorial?.drawHint(pv, this.clock);
 
     // 블록 동기화
@@ -971,5 +1059,7 @@ function graphemes(s: string): string[] {
 }
 
 function MagnetGameStatsZero() {
-  return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, maxChain: 0, cards: 0, overloads: 0, turns: 0, coins: 0, counted: false };
+  return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, maxChain: 0, cards: 0, overloads: 0, turns: 0, fevers: 0, chests: 0, prisms: 0, coins: 0, counted: false };
 }
+
+const hexInt = (css: string) => parseInt(css.slice(1), 16);

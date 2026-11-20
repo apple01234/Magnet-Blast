@@ -741,6 +741,141 @@ async function cardLevels(browser) {
   return errors;
 }
 
+async function funFeatures(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 900 } });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await openGame(page);
+  await hook(page, 'start', 'normal');
+  await waitState(page, 's => s.tray.length === 3');
+  const drop = async (slot, x, y) => { await mouseDrag(page, await hook(page, 'slot', slot), await hook(page, 'dropPoint', slot, x, y)); await idle(page); };
+  const setCombo = (n) => page.evaluate((c) => { window.__mbScene.g.combo = c; }, n);
+
+  // 1) 피버: 줄을 지우면 게이지가 차고, 가득 차면 10초 동안 점수 2배
+  await hook(page, 'setBoard', ['#######.', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0']);
+  await drop(0, 7, 0);
+  let s = await state(page);
+  assert.strictEqual(s.fever, 12, `줄 하나 = 게이지 12 (${s.fever})`);
+  await hook(page, 'setFever', 95);
+  await hook(page, 'setBoard', ['#######.', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+  await setCombo(0);
+  await drop(1, 7, 0);
+  s = await state(page);
+  assert.ok(s.feverMs > 9000 && s.fever === 0 && s.runStats.fevers === 1, `피버 시작 ${s.feverMs}`);
+  await hook(page, 'setBoard', ['#######.', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+  await setCombo(0);
+  const before = s.score;
+  await drop(2, 7, 0);
+  s = await state(page);
+  assert.strictEqual(s.score - before, (1 + 100) * 2, `피버 중 점수 2배 (+${s.score - before})`);
+  assert.strictEqual(s.fever, 0, '피버 중에는 게이지가 차지 않음');
+  await hook(page, 'advance', 10000);
+  s = await state(page);
+  assert.strictEqual(s.feverMs, 0, '10초 뒤 피버 끝');
+  console.log('  ✓ 피버: 게이지 충전 → 10초 점수 2배 → 끝');
+
+  // 2) 보물상자: 지우면 코인 + 카드 한 장
+  await hook(page, 'restart');
+  const coins0 = (await hook(page, 'profile')).coins;
+  await hook(page, 'setBoard', ['C######.', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0']);
+  await drop(0, 7, 0);
+  s = await state(page);
+  const gained = (await hook(page, 'profile')).coins - coins0;
+  assert.ok(gained >= 10 && gained <= 25, `상자 코인 ${gained}`);
+  assert.ok(s.runStats.chests === 1 && s.hand.length >= 1, '상자 열림 + 카드');
+  console.log(`  ✓ 보물상자: 코인 +${gained}, 카드 한 장`);
+
+  // 3) 프리즘: 지우면 판에 가장 많은 색 블록을 모두 부순다
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', ['P######.', EMPTY, EMPTY, 'BBB.....', EMPTY, 'B.B.....', '##......', EMPTY]);
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0']);
+  await drop(0, 7, 0);
+  s = await state(page);
+  assert.ok(s.runStats.prisms === 1, '프리즘 발동');
+  assert.deepStrictEqual(s.board, [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, '##......', EMPTY], '가장 많은 색(5개)만 부서짐');
+  console.log('  ✓ 프리즘: 가장 많은 색 블록을 한 번에');
+
+  // 3-1) 새 블록 중 일부에 특수 칸이 생긴다 (튜토리얼 제외)
+  const specials = await page.evaluate(() => {
+    const g = window.__mbScene.g;
+    let n = 0;
+    for (let i = 0; i < 2000; i++) if (g.makePiece().cells.some((c) => c.special)) n++;
+    return n;
+  });
+  assert.ok(specials > 100 && specials < 260, `특수 블록 비율 ${specials}/2000`);
+  console.log(`  ✓ 특수 블록 등장 비율 ${(specials / 20).toFixed(1)}%`);
+
+  // 4) 타임어택: 타이틀 → 60초, 막히면 -5초 대신 줄 정리, 시간이 다 되면 끝 → 타임어택 순위
+  await hook(page, 'go', 'Title');
+  await clickButton(page, 'timeAttack');
+  await waitState(page, 's => s.mode === "time" && s.tray.length === 3');
+  s = await state(page);
+  assert.ok(s.timeLeft > 59000, '60초에서 시작');
+  assert.ok((await hook(page, 'texts')).includes('Time Attack'));
+  await hook(page, 'advance', 20000);
+  const checker = ['#.#.#.#.', '.#.#.#.#'];
+  await hook(page, 'setBoard', [0, 1, 0, 1, 0, 1, 0, 1].map((i) => checker[i]));
+  await hook(page, 'setTray', ['o20', 'o20', 'o20']);
+  await hook(page, 'resolve');
+  await waitState(page, 's => s.timeLeft < 36000');
+  await idle(page);
+  s = await state(page);
+  assert.ok(s.timeLeft > 30000 && s.timeLeft < 35500 && !s.over, `막힘: -5초 (${s.timeLeft})`); // 실제 시간도 흐르므로 넉넉히
+  assert.ok(s.board.join('').split('#').length - 1 < 32, '줄 정리됨');
+  await hook(page, 'setScore', 4321);
+  await hook(page, 'advance', 40000);
+  await waitState(page, 's => s.over && s.timeUp');
+  assert.ok((await hook(page, 'texts')).includes("TIME'S UP!"));
+  await waitFn(page, "mb => mb.texts().includes('Time Attack this week #2 of 3')");
+  assert.ok(fake.calls.some((c) => c.fn === 'submit_score' && c.body.p_mode === 'time' && c.body.p_score === 4321), '타임어택으로 제출');
+  assert.strictEqual((await hook(page, 'profile')).timeBest, 4321);
+  assert.strictEqual(await hook(page, 'button', 'revive'), null, '타임어택은 이어하기 없음');
+  await clickButton(page, 'overRank');
+  await waitFn(page, "mb => mb.scenes().includes('Rank') && mb.texts().includes('You: #2 of 3')");
+  console.log('  ✓ 타임어택: 60초, 막히면 -5초, 시간 끝 → 타임어택 순위');
+
+  // 5) 오늘의 미션: 판이 끝나면 진행도 반영 → 보상, 셋 다 채우면 보너스
+  const ms = await hook(page, 'missions');
+  assert.strictEqual(new Set(ms.map((m) => m.id)).size, 3, '미션 3개');
+  const ids = ms.map((m) => m.id);
+  await hook(page, 'setProfile', { missions: { date: '', progress: [0, 0, 0], claimed: [false, false, false], bonus: false } });
+  await hook(page, 'go', 'Missions');
+  await waitFn(page, "mb => mb.scenes().includes('Missions')");
+  const mtx = await hook(page, 'texts');
+  assert.ok(mtx.includes("Today's Missions") && mtx.filter((x) => x === '0/' + ms[0].goal.toLocaleString('en-US')).length >= 1, mtx.join('|'));
+  // 'games' 미션은 2판 해 둔 것으로
+  const p0 = await hook(page, 'profile');
+  await hook(page, 'setProfile', { missions: { ...p0.missions, progress: ids.map((id) => (id === 'games' ? 2 : 0)) } });
+  const mode = ids.includes('daily') ? 'daily' : ids.includes('time') ? 'time' : 'normal';
+  await hook(page, 'start', mode);
+  await waitState(page, `s => s.mode === "${mode}" && s.tray.length === 3`);
+  const coinsBefore = (await hook(page, 'profile')).coins;
+  await page.evaluate(() => {
+    const g = window.__mbScene.g;
+    Object.assign(g.runStats, { lines: 99, bombs: 99, shatter: 99, cards: 99, fevers: 99, chests: 99, maxCombo: 99, turns: 50 });
+    g.score = 99999;
+    g.endGame();
+  });
+  await waitState(page, 's => s.over');
+  const p1 = await hook(page, 'profile');
+  assert.deepStrictEqual(p1.missions.claimed, [true, true, true], '미션 3개 완료');
+  assert.ok(p1.missions.bonus, '보너스');
+  const rewards = ms.reduce((a, m) => a + m.reward, 0) + 100;
+  assert.ok(p1.coins - coinsBefore >= rewards, `미션 보상 ${p1.coins - coinsBefore} >= ${rewards}`);
+  await waitFn(page, "mb => mb.texts().some((t) => t.startsWith('Mission done!'))", 40000); // 업적 알림이 먼저 줄지어 나온다
+  await hook(page, 'go', 'Title');
+  await waitFn(page, "mb => mb.texts().includes('Missions 3/3')");
+  await clickButton(page, 'missions');
+  await waitFn(page, "mb => mb.scenes().includes('Missions')");
+  assert.strictEqual((await hook(page, 'texts')).filter((x) => x === 'Done').length, 3);
+  console.log(`  ✓ 오늘의 미션 (${ids.join(', ')}): 판 끝 → 보상 + 보너스`);
+  await ctx.close();
+  return errors;
+}
+
 (async () => {
   const { server, url } = await serve(path.resolve(__dirname, '..', 'dist'));
   URL = url;
@@ -762,7 +897,9 @@ async function cardLevels(browser) {
     const e5 = await ranking(browser);
     console.log('카드 레벨');
     const e6 = await cardLevels(browser);
-    assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3, ...e5, ...e6], [], '런타임 예외·콘솔 에러 0건');
+    console.log('피버·특수 블록·타임어택·미션');
+    const e7 = await funFeatures(browser);
+    assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3, ...e5, ...e6, ...e7], [], '런타임 예외·콘솔 에러 0건');
     console.log('  ✓ 런타임 예외·콘솔 에러 0건\n\nE2E 통과');
   } catch (err) {
     failed = true;
