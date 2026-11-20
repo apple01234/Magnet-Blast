@@ -78,7 +78,7 @@ Play Console → 앱 만들기
 
 **앱 이름 (30자)**
 ```
-Magnet Blast: Block Puzzle
+Magnet Blast
 ```
 
 **간단한 설명 (80자)**
@@ -118,7 +118,7 @@ Short sessions, big chain reactions. How far can your magnets take you?
 
 **앱 이름 (30자)**
 ```
-마그넷 블라스트: 자석 블록 퍼즐
+Magnet Blast
 ```
 
 **간단한 설명 (80자)**
