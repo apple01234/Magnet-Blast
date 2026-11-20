@@ -214,6 +214,7 @@ export const zh: Dict = {
   'nick.save': '保存',
   'nick.cancel': '取消',
   'nick.bad': '这个名字不能用，换一个吧。',
+  'nick.taken': '这个名字已经有人用了，换一个吧。',
   'over.rankSending': '正在提交分数...',
   'over.rankOffline': '暂时无法连接排行榜',
   'over.rankDaily': '每日挑战 第{r}名 / 共{n}人',

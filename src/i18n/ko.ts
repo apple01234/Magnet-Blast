@@ -214,6 +214,7 @@ export const ko: Dict = {
   'nick.save': '저장',
   'nick.cancel': '취소',
   'nick.bad': '쓸 수 없는 이름이에요. 다른 이름을 써 주세요.',
+  'nick.taken': '이미 다른 사람이 쓰는 이름이에요. 다른 이름을 써 주세요.',
   'over.rankSending': '점수 보내는 중...',
   'over.rankOffline': '지금은 순위표에 연결할 수 없어요',
   'over.rankDaily': '일일 도전 {r}위 / {n}명',

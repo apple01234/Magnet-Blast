@@ -46,11 +46,14 @@ async function rpc<T>(fn: string, body: object): Promise<T> {
   }
 }
 
-const send = (p: PendingScore) => {
+const send = async (p: PendingScore) => {
   const { secret, nick } = me();
-  return rpc<SubmitResult>('submit_score', {
+  const r = await rpc<SubmitResult>('submit_score', {
     p_secret: secret, p_nick: nick, p_mode: p.mode, p_score: p.score, p_turns: p.turns, p_seconds: p.seconds, p_day: p.day ?? null,
   });
+  // 이름은 겹칠 수 없어서, 처음 낼 때 이미 있는 이름이면 서버가 뒤에 번호를 붙인다. 그 이름으로 맞춘다
+  if (r?.nick && r.nick !== profile.nick) { profile.nick = r.nick; save(); }
+  return r;
 };
 
 // 판이 끝나면 점수를 보낸다. 연결이 안 되면 저장해 두었다가 나중에 다시 보낸다 (서버는 최고 점수만 남김)
@@ -88,14 +91,15 @@ export function getBoard(board: Board, day?: string, limit = 15) {
   return rpc<BoardData>('get_leaderboard', { p_board: board, p_day: day ?? null, p_secret: me().secret, p_limit: limit });
 }
 
-// 이름 바꾸기. 'ok' | 'bad' (쓸 수 없는 이름) | 'offline'
-export async function setNick(nick: string): Promise<'ok' | 'bad' | 'offline'> {
+// 이름 바꾸기. 'ok' | 'bad' (쓸 수 없는 이름) | 'taken' (다른 사람이 쓰는 이름) | 'offline'
+export async function setNick(nick: string): Promise<'ok' | 'bad' | 'taken' | 'offline'> {
   try {
     const r = await rpc<{ nick: string }>('set_nickname', { p_secret: me().secret, p_nick: nick });
     profile.nick = r.nick;
     save();
     return 'ok';
   } catch (e) {
-    return e instanceof RankError ? 'bad' : 'offline';
+    if (!(e instanceof RankError)) return 'offline';
+    return e.message === 'nick_taken' ? 'taken' : 'bad';
   }
 }

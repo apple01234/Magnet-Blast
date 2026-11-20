@@ -131,7 +131,7 @@ export class RankScene extends Phaser.Scene {
         close();
         nameText.setText(t('rank.nick', { n: profile.nick }));
         this.fetchBoard();
-      } else err.setText(t(res === 'bad' ? 'nick.bad' : 'rank.offline'));
+      } else err.setText(t(res === 'bad' ? 'nick.bad' : res === 'taken' ? 'nick.taken' : 'rank.offline'));
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') close(); });
     b.add(button(this, -120, H / 2 - 70, 210, 76, t('nick.cancel'), close, { color: C.card, size: 26, sound: 'back' }).setName('nickCancel'));

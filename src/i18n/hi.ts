@@ -215,6 +215,7 @@ export const hi: Dict = {
   'nick.save': 'सेव करो',
   'nick.cancel': 'रद्द करो',
   'nick.bad': 'यह नाम इस्तेमाल नहीं हो सकता। कोई और नाम आज़माओ।',
+  'nick.taken': 'यह नाम पहले से किसी और का है। कोई और नाम आज़माओ।',
   'over.rankSending': 'स्कोर भेजा जा रहा है...',
   'over.rankOffline': 'अभी रैंकिंग उपलब्ध नहीं है',
   'over.rankDaily': 'आज: {n} में से #{r}',

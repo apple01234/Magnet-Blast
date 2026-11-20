@@ -121,6 +121,7 @@ function fadeOutAndDestroy(snd: Phaser.Sound.WebAudioSound, ms = 400) {
 
 // 공개 API
 let game: Phaser.Game | null = null;
+const guarded = new WeakSet<BaseAudioContext>();
 let bgm: Phaser.Sound.BaseSound | null = null;
 let bgmNow: string | null = null;
 const fetching = new Set<string>();
@@ -179,6 +180,11 @@ export const audio = {
     const ctxs = [(game?.sound as Phaser.Sound.WebAudioSoundManager | undefined)?.context, synth.context()];
     for (const c of ctxs) {
       if (!c) continue;
+      // 먼저 보낸 resume() 이 suspend() 보다 늦게 끝나 다시 켜지는 경우가 있다. 비어 있는 동안 켜지면 바로 다시 멈춘다
+      if (!guarded.has(c)) {
+        guarded.add(c);
+        c.addEventListener('statechange', () => { if (away() && c.state === 'running') c.suspend().catch(() => {}); });
+      }
       // 이미 멈춰 있어도 다시 멈춘다: 진행 중이던 resume() 이 뒤늦게 켜는 것을 막으려고 (요청은 순서대로 처리된다)
       if (off) { if (c.state !== 'closed') c.suspend().catch(() => {}); }
       else if (c.state === 'suspended') c.resume().catch(() => {});

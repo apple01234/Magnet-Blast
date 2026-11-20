@@ -214,6 +214,7 @@ export const id: Dict = {
   'nick.save': 'Simpan',
   'nick.cancel': 'Batal',
   'nick.bad': 'Nama itu tidak bisa dipakai. Coba yang lain.',
+  'nick.taken': 'Nama itu sudah dipakai orang lain. Coba yang lain.',
   'over.rankSending': 'Mengirim skor...',
   'over.rankOffline': 'Peringkat sedang tidak tersedia',
   'over.rankDaily': 'Harian: #{r} dari {n}',

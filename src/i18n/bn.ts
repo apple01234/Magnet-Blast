@@ -214,6 +214,7 @@ export const bn: Dict = {
   'nick.save': 'সেভ করো',
   'nick.cancel': 'বাতিল',
   'nick.bad': 'এই নামটা ব্যবহার করা যাবে না। অন্য নাম দাও।',
+  'nick.taken': 'এই নামটা আগেই অন্য কেউ নিয়েছে। অন্য নাম দাও।',
   'over.rankSending': 'স্কোর পাঠানো হচ্ছে...',
   'over.rankOffline': 'এখন র‍্যাঙ্কিং পাওয়া যাচ্ছে না',
   'over.rankDaily': 'আজকের: {n} জনের মধ্যে #{r}',

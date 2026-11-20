@@ -214,6 +214,7 @@ export const ru: Dict = {
   'nick.save': 'Сохранить',
   'nick.cancel': 'Отмена',
   'nick.bad': 'Это имя нельзя использовать. Попробуй другое.',
+  'nick.taken': 'Это имя уже занято. Попробуй другое.',
   'over.rankSending': 'Отправляем результат...',
   'over.rankOffline': 'Рейтинг сейчас недоступен',
   'over.rankDaily': 'День: {r}-е место из {n}',

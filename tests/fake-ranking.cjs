@@ -17,6 +17,10 @@ function createFake() {
     return i < 0 ? null : { rank: i + 1, total: list.length, best: list[i][1].score, period };
   };
   const bad = (n) => !n || n.trim().length < 2 || n.trim().length > 16 || /fuck|shit/i.test(n);
+  // 이름은 대소문자 구분 없이 겹칠 수 없다 (봇 이름 포함)
+  const taken = (n, self) => BOTS.some(([b]) => b.toLowerCase() === n.toLowerCase())
+    || [...fake.players].some(([k, v]) => k !== self && v.toLowerCase() === n.toLowerCase());
+  const unique = (n) => { let c = n, i = 1; while (taken(c)) c = n.slice(0, 15) + String(++i); return c; };
   let tick = 100;
   const upsert = (board, period, secret, score) => {
     const m = rows(board, period), cur = m.get(secret);
@@ -26,7 +30,7 @@ function createFake() {
   };
   const fns = {
     submit_score(b) {
-      if (!fake.players.has(b.p_secret)) { if (bad(b.p_nick)) throw 'bad_nick'; fake.players.set(b.p_secret, b.p_nick.trim()); }
+      if (!fake.players.has(b.p_secret)) { if (bad(b.p_nick)) throw 'bad_nick'; fake.players.set(b.p_secret, unique(b.p_nick.trim())); }
       if (b.p_score < 1 || b.p_score > b.p_turns * 30000) throw 'implausible';
       const nick = fake.players.get(b.p_secret);
       if (b.p_mode === 'daily') { upsert('daily', b.p_day, b.p_secret, b.p_score); return { nick, daily: rankOf('daily', b.p_day, b.p_secret) }; }
@@ -48,6 +52,7 @@ function createFake() {
     },
     set_nickname(b) {
       if (bad(b.p_nick)) throw 'bad_nick';
+      if (taken(b.p_nick.trim(), b.p_secret)) throw 'nick_taken';
       fake.players.set(b.p_secret, b.p_nick.trim());
       return { nick: b.p_nick.trim() };
     },

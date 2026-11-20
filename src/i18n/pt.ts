@@ -215,6 +215,7 @@ export const pt: Dict = {
   'nick.save': 'Salvar',
   'nick.cancel': 'Cancelar',
   'nick.bad': 'Esse nome não pode ser usado. Tente outro.',
+  'nick.taken': 'Esse nome já está em uso. Tente outro.',
   'over.rankSending': 'Enviando sua pontuação...',
   'over.rankOffline': 'Ranking indisponível no momento',
   'over.rankDaily': 'Diário: #{r} de {n}',

@@ -215,6 +215,7 @@ export const ar: Dict = {
   'nick.save': 'حفظ',
   'nick.cancel': 'إلغاء',
   'nick.bad': 'لا يمكن استخدام هذا الاسم. جرّب اسمًا آخر.',
+  'nick.taken': 'هذا الاسم مستخدم بالفعل. جرّب اسمًا آخر.',
   'over.rankSending': 'جارٍ إرسال نتيجتك...',
   'over.rankOffline': 'الترتيب غير متاح الآن',
   'over.rankDaily': 'اليومي: #{r} من {n}',

@@ -595,12 +595,14 @@ async function ranking(browser) {
     await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 1, 0));
     await waitState(page, 's => s.over');
   };
+  await hook(page, 'setProfile', { nick: 'bob' }); // 이미 있는 이름(봇 Bob)으로 처음 내면 서버가 번호를 붙인다
   fake.calls.length = 0;
   await over('normal', 4000);
   await waitFn(page, "mb => mb.texts().some((t) => /This week #\\d+ +All-time #\\d+/.test(t))");
   let call = fake.calls.find((c) => c.fn === 'submit_score');
   let prof = await hook(page, 'profile');
   assert.ok(/^[0-9a-f]{32}$/.test(prof.rankId) && prof.nick.length >= 2, `플레이어 ID·이름 생성 (${prof.nick})`);
+  assert.strictEqual(prof.nick, 'bob2', '겹치는 이름은 번호가 붙고 기기에도 반영');
   assert.strictEqual(call.body.p_mode, 'normal');
   assert.strictEqual(call.body.p_score, (await state(page)).score);
   assert.ok(call.body.p_turns >= 1 && call.body.p_seconds >= 0 && call.body.p_secret === prof.rankId);
@@ -633,12 +635,15 @@ async function ranking(browser) {
   await page.fill('#nick-input', 'fuck you');
   await clickButton(page, 'nickSave');
   await waitFn(page, `mb => mb.texts().includes("That name can't be used. Try another one.")`);
+  await page.fill('#nick-input', 'magnetqueen'); // 다른 사람(봇)이 쓰는 이름: 대소문자만 달라도 거절
+  await clickButton(page, 'nickSave');
+  await waitFn(page, `mb => mb.texts().includes('Someone already has that name. Try another one.')`);
   await page.fill('#nick-input', 'Magnet Kid');
   await page.press('#nick-input', 'Enter');
   await waitFn(page, "mb => mb.texts().includes('Name: Magnet Kid') && mb.texts().includes('Magnet Kid')");
   assert.strictEqual(await page.$('#nick-input'), null, '입력칸 정리');
   assert.strictEqual((await hook(page, 'profile')).nick, 'Magnet Kid');
-  console.log('  ✓ 이름 바꾸기 (금지어 거절, 저장)');
+  console.log('  ✓ 이름 바꾸기 (금지어·중복 이름 거절, 저장)');
 
   // 5) 연결이 안 되면: 순위표는 다시 시도 버튼, 점수는 저장했다가 다음에 보낸다
   fake.offline = true;

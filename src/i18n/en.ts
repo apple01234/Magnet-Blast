@@ -213,6 +213,7 @@ export const en = {
   'nick.save': 'Save',
   'nick.cancel': 'Cancel',
   'nick.bad': 'That name can\'t be used. Try another one.',
+  'nick.taken': 'Someone already has that name. Try another one.',
   'over.rankSending': 'Sending your score...',
   'over.rankOffline': 'Rankings unavailable right now',
   'over.rankDaily': 'Daily rank #{r} of {n}',
