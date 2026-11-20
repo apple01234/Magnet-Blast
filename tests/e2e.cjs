@@ -424,6 +424,31 @@ async function desktop(browser) {
   await hook(page, 'go', 'Title');
   await waitFn(page, "mb => mb.bgm().join() === 'bgm_classic_title'", 15000);
   console.log('  ✓ 스킨마다 배경음악이 바뀜');
+  // 퐁크 스킨(2,500코인): 타이틀·게임 모두 지금 언어의 노래, 언어를 바꾸면 노래도 바뀐다
+  await hook(page, 'go', 'Shop');
+  await waitFn(page, "mb => mb.scenes().includes('Shop')");
+  await hook(page, 'setProfile', { coins: 2500 });
+  await clickButton(page, 'skin-phonk');
+  prof = await hook(page, 'profile');
+  assert.ok(prof.skin === 'phonk' && prof.coins === 0, `퐁크 스킨 구매 ${prof.skin} ${prof.coins}`);
+  const lang0 = await hook(page, 'lang');
+  await waitFn(page, `mb => mb.bgm().join() === 'bgm_phonk_${lang0}'`, 15000);
+  await hook(page, 'go', 'Title');
+  await waitFn(page, "mb => mb.scenes().includes('Title')");
+  await clickButton(page, 'langOpen');
+  await clickButton(page, 'lang-ja');
+  await waitFn(page, "mb => mb.bgm().join() === 'bgm_phonk_ja'", 15000);
+  await hook(page, 'go', 'Game', { mode: 'normal' });
+  await page.waitForTimeout(700);
+  assert.deepStrictEqual(await hook(page, 'bgm'), ['bgm_phonk_ja'], '퐁크: 게임 중에도 언어 노래');
+  await hook(page, 'go', 'Title');
+  await waitFn(page, "mb => mb.scenes().includes('Title')");
+  await clickButton(page, 'langOpen');
+  await clickButton(page, `lang-${lang0}`);
+  await hook(page, 'setSkin', 'classic');
+  await hook(page, 'go', 'Title');
+  await waitFn(page, "mb => mb.bgm().join() === 'bgm_classic_title'", 15000);
+  console.log('  ✓ 퐁크 스킨: 언어별 노래, 언어를 바꾸면 노래도 바뀜');
   // 탭을 가리면(앱 백그라운드) 소리가 멈추고, 돌아오면 다시 난다
   await page.mouse.click(5, 5); // 합성음 컨텍스트 만들기
   const setHidden = (h) => page.evaluate((hidden) => {

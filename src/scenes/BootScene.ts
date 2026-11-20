@@ -32,7 +32,7 @@ export class BootScene extends Phaser.Scene {
     for (const k of GI_ICONS) this.load.svg(`gi-${k}`, `${base}icons/gi-${k}.svg`, { width: 128, height: 128 });
     for (const k of SAMPLE_KEYS) this.load.audio(k, `${base}audio/${k}.mp3`);
     // 배경음악은 지금 스킨 것만 먼저 받는다. 다른 스킨 곡은 스킨을 바꿀 때 받는다
-    for (const kind of ['title', 'game'] as const) { const k = bgmKey(profile.skin, kind); this.load.audio(k, `${base}audio/${k}.mp3`); }
+    for (const k of new Set([bgmKey(profile.skin, 'title'), bgmKey(profile.skin, 'game')])) this.load.audio(k, `${base}audio/${k}.mp3`);
   }
 
   create() {

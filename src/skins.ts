@@ -1,5 +1,5 @@
 // 블록 스킨. 색 순서는 스킨끼리 같아야 한다 (컬러 폭탄이 색 번호로 판정함)
-export type SkinStyle = 'tile' | 'neon' | 'candy' | 'metal' | 'gem';
+export type SkinStyle = 'tile' | 'neon' | 'candy' | 'metal' | 'gem' | 'phonk';
 // 화면 테마: 스킨을 바꾸면 배경·보드·패널·버튼 색도 같이 바뀐다
 export interface Theme {
   paper: number; paper2: number; card: number; ink: number; // 배경, 진한 배경, 패널, 테두리·그림자
@@ -8,9 +8,10 @@ export interface Theme {
   red: number; blue: number; yellow: number; green: number;
   grid: number; // 배경 모눈 색
 }
-// 효과음 음색: 합성음 파형, 음 높이 배수, 샘플 재생 속도, 단조 음계, 종소리 배음
-export interface Voice { wave: OscillatorType; pitch: number; rate: number; minor?: boolean; bell?: boolean }
-export interface Skin { id: string; price: number; style: SkinStyle; colors: string[]; theme: Theme; voice: Voice } // 이름은 i18n 의 skin.<id>
+// 효과음 음색: 합성음 파형, 음 높이 배수, 샘플 재생 속도, 단조 음계, 종소리 배음, 808 카우벨 배음, 찌그러뜨린 소리
+export interface Voice { wave: OscillatorType; pitch: number; rate: number; minor?: boolean; bell?: boolean; cowbell?: boolean; drive?: boolean }
+// langMusic: 타이틀·게임 모두 지금 언어의 노래를 튼다 (bgm_<스킨>_<언어>.mp3)
+export interface Skin { id: string; price: number; style: SkinStyle; colors: string[]; theme: Theme; voice: Voice; langMusic?: boolean } // 이름은 i18n 의 skin.<id>
 
 export const SKINS: Skin[] = [
   { id: 'classic', price: 0, style: 'tile',
@@ -37,6 +38,11 @@ export const SKINS: Skin[] = [
     colors: ['#ff3b5c', '#ff8a1f', '#ffd21f', '#22d36b', '#1fa2ff', '#9b5bff', '#ff4fb8', '#14d9b6'],
     theme: { paper: 0x2a1220, paper2: 0x52293f, card: 0x4a2438, ink: 0x0e0509, text: '#f7e6cf', dim: '#b5948a', light: '#f7e6cf', plate: 0x14070e, cellA: 0x221019, cellB: 0x1d0d15, rivet: 0xd9a441, red: 0xe23a5a, blue: 0x2d8cf0, yellow: 0xe0b04a, green: 0x1fbf7a, grid: 0xd9a441 },
     voice: { wave: 'sine', pitch: 1.5, rate: 1.12, bell: true } },
+  // 퐁크: 검은 바탕에 보라·핏빛 빨강, 크롬 블록과 VHS 색 번짐. 카우벨·808·디스토션 효과음, 언어마다 다른 노래
+  { id: 'phonk', price: 2500, style: 'phonk', langMusic: true,
+    colors: ['#ff1f4b', '#ff6a1a', '#ffd23f', '#1fe08a', '#21d4ff', '#9b3cff', '#ff2fb0', '#14e0c0'],
+    theme: { paper: 0x09070d, paper2: 0x241133, card: 0x1a0f26, ink: 0x000000, text: '#f3ecff', dim: '#9a86b5', light: '#f3ecff', plate: 0x040306, cellA: 0x120c1a, cellB: 0x0e0915, rivet: 0xff1f4b, red: 0xe0143c, blue: 0x7b2cff, yellow: 0xe8e4f0, green: 0x18c98a, grid: 0x9b3cff },
+    voice: { wave: 'square', pitch: 0.84, rate: 0.82, minor: true, cowbell: true, drive: true } },
 ];
 
 export const skinById = (id: string) => SKINS.find((s) => s.id === id) || SKINS[0];

@@ -8,6 +8,9 @@
 - 키 아트·스토어 그래픽 → release/store/, og.png (ElevenLabs Creative 이미지 생성)
   프롬프트 전체: scripts/elevenlabs-prompts.mjs
 
+[오리지널 퐁크 노래] 프로젝트 소유자 제공
+- 언어별 퐁크 13곡 → audio/bgm_phonk_<언어>.mp3 (퐁크 스킨 전용, -16 LUFS·96kbps 로 변환)
+
 [그래픽] CC0 1.0
 - Particle Pack — Kenney  → fx/*.png (128px로 축소, 휘도를 알파로 변환)
   https://opengameart.org/content/particle-pack-80-sprites

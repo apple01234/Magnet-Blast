@@ -51,6 +51,7 @@ export function openLanguage(scene: Phaser.Scene, onPicked: () => void) {
       profile.langChosen = true;
       save();
       setLang(l.code);
+      audio.music(audio.musicKind()); // 언어별 노래가 있는 스킨이면 그 언어 노래로 바꾼다
       m.close();
       onPicked();
     }, { color: l.code === lang().code ? C.yellow : C.card, size: 26, font: `lang:${l.code}` });

@@ -173,6 +173,8 @@ export const bn: Dict = {
   'skin.candy': 'ক্যান্ডি',
   'skin.metal': 'মেটাল',
   'skin.gem': 'রত্ন',
+  'skin.phonk': 'ফোঙ্ক',
+  'shop.langSong': 'তোমার ভাষায় গান',
 
   'tut.1t': 'লাইন ভরলেই উধাও',
   'tut.1b': 'নিচের ব্লকটা জ্বলজ্বলে ঘরে টেনে আনো।',

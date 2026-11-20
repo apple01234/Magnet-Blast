@@ -173,6 +173,8 @@ export const ko: Dict = {
   'skin.candy': '캔디',
   'skin.metal': '메탈',
   'skin.gem': '보석',
+  'skin.phonk': '퐁크',
+  'shop.langSong': '내 언어로 부르는 노래',
 
   'tut.1t': '줄을 채우면 사라져요',
   'tut.1b': '아래 블록을 반짝이는 칸으로 끌어다 놓으세요.',

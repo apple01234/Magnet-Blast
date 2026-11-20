@@ -174,6 +174,8 @@ export const hi: Dict = {
   'skin.candy': 'कैंडी',
   'skin.metal': 'मेटल',
   'skin.gem': 'रत्न',
+  'skin.phonk': 'फ़ोंक',
+  'shop.langSong': 'आपकी भाषा में गाना',
 
   'tut.1t': 'लाइन भरी, लाइन गायब',
   'tut.1b': 'नीचे वाला ब्लॉक चमकते खाने पर खींचो।',

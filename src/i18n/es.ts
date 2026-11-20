@@ -173,6 +173,8 @@ export const es: Dict = {
   'skin.candy': 'Caramelo',
   'skin.metal': 'Metal',
   'skin.gem': 'Gema',
+  'skin.phonk': 'Phonk',
+  'shop.langSong': 'Canción en tu idioma',
 
   'tut.1t': 'Llena una línea y desaparece',
   'tut.1b': 'Arrastra el bloque a la casilla que brilla.',

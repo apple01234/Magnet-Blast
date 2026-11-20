@@ -172,6 +172,8 @@ export const en = {
   'skin.candy': 'Candy',
   'skin.metal': 'Metal',
   'skin.gem': 'Gem',
+  'skin.phonk': 'Phonk',
+  'shop.langSong': 'Song in your language',
 
   'tut.1t': 'Fill a line, it vanishes',
   'tut.1b': 'Drag the block onto the glowing cell.',

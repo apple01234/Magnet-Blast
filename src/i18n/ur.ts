@@ -173,6 +173,8 @@ export const ur: Dict = {
   'skin.candy': 'کینڈی',
   'skin.metal': 'میٹل',
   'skin.gem': 'جوہر',
+  'skin.phonk': 'فونک',
+  'shop.langSong': 'آپ کی زبان میں گانا',
 
   'tut.1t': 'لائن بھری، لائن غائب',
   'tut.1b': 'نیچے والا بلاک چمکتے خانے پر کھینچیں۔',

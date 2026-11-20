@@ -173,6 +173,8 @@ export const id: Dict = {
   'skin.candy': 'Permen',
   'skin.metal': 'Metal',
   'skin.gem': 'Permata',
+  'skin.phonk': 'Phonk',
+  'shop.langSong': 'Lagu dalam bahasamu',
 
   'tut.1t': 'Baris penuh langsung hilang',
   'tut.1b': 'Seret blok ke kotak yang menyala.',

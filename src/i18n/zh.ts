@@ -173,6 +173,8 @@ export const zh: Dict = {
   'skin.candy': '糖果',
   'skin.metal': '金属',
   'skin.gem': '宝石',
+  'skin.phonk': 'Phonk',
+  'shop.langSong': '用你的语言演唱的歌',
 
   'tut.1t': '填满一行就消失',
   'tut.1b': '把下面的方块拖到发光的格子里。',

@@ -174,6 +174,8 @@ export const ar: Dict = {
   'skin.candy': 'حلوى',
   'skin.metal': 'معدن',
   'skin.gem': 'جوهرة',
+  'skin.phonk': 'فونك',
+  'shop.langSong': 'أغنية بلغتك',
 
   'tut.1t': 'املأ الصف فيختفي',
   'tut.1b': 'اسحب القطعة إلى الخانة المضيئة.',

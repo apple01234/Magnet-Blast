@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { Capacitor } from '@capacitor/core';
 import { profile } from './save';
 import { skinById } from './skins';
+import { lang } from './i18n';
 import type { SoundName } from './logic';
 
 export const SAMPLE_KEYS = [
@@ -11,8 +12,12 @@ export const SAMPLE_KEYS = [
 ] as const;
 export type SampleKey = typeof SAMPLE_KEYS[number];
 // 배경음악은 스킨마다 타이틀용·게임용 두 곡. 파일 이름은 bgm_<스킨>_<title|game>.mp3
+// 언어별 노래가 있는 스킨(퐁크)은 두 자리 모두 지금 언어의 노래: bgm_<스킨>_<언어>.mp3
 export type BgmKind = 'title' | 'game';
-export const bgmKey = (skinId: string, kind: BgmKind) => `bgm_${skinId}_${kind}`;
+export const bgmKey = (skinId: string, kind: BgmKind) => {
+  const skin = skinById(skinId);
+  return `bgm_${skin.id}_${skin.langMusic ? lang().code : kind}`;
+};
 const bgmUrl = (key: string) => `assets/audio/${key}.mp3`;
 // 스킨마다 음색이 다르다. 합성음은 파형·음 높이·음계를, 샘플은 재생 속도를 바꾼다
 const voice = () => skinById(profile.skin).voice;
@@ -25,7 +30,9 @@ let appBlurred = false; // 창이 포커스를 잃은 동안(Alt+Tab 등)도 마
 const away = () => appHidden || appBlurred;
 
 const synth = (() => {
-  let ac: AudioContext | null = null, master: GainNode | null = null, noiseBuf: AudioBuffer | null = null, lastTick = 0;
+  let ac: AudioContext | null = null, master: GainNode | null = null, shaper: WaveShaperNode | null = null, noiseBuf: AudioBuffer | null = null, lastTick = 0;
+  // 퐁크 스킨의 찌그러뜨린 소리 (tanh 클리핑)
+  const DRIVE = new Float32Array(1024).map((_, i) => Math.tanh(((i / 1023) * 2 - 1) * 4));
   function ensure() {
     if (!ac) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -34,7 +41,9 @@ const synth = (() => {
       const comp = ac.createDynamicsCompressor();
       comp.threshold.value = -16; comp.ratio.value = 5;
       master = ac.createGain();
-      master.connect(comp);
+      shaper = ac.createWaveShaper(); // 곡선이 없으면 그대로 통과한다
+      master.connect(shaper);
+      shaper.connect(comp);
       comp.connect(ac.destination);
       noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const d = noiseBuf.getChannelData(0);
@@ -45,7 +54,9 @@ const synth = (() => {
   }
   const ready = () => {
     if (!ac || ac.state !== 'running' || !master) return false;
-    master.gain.value = 0.55 * profile.settings.sfx;
+    const drive = !!voice().drive;
+    master.gain.value = (drive ? 0.42 : 0.55) * profile.settings.sfx;
+    if (shaper && !!shaper.curve !== drive) shaper.curve = drive ? DRIVE : null;
     return profile.settings.sfx > 0;
   };
   function tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
@@ -53,6 +64,8 @@ const synth = (() => {
     f0 *= v.pitch; f1 *= v.pitch;
     // 보석 스킨: 배음이 어긋난 맑은 종소리를 살짝 겹친다
     if (v.bell && vol > 0.06) toneRaw('sine', f0 * 2.76, f1 * 2.76, dur * 1.6, vol * 0.3, delay);
+    // 퐁크 스킨: 808 카우벨처럼 5도 남짓 위의 사각파를 겹친다
+    if (v.cowbell && vol > 0.06) toneRaw('square', f0 * 1.48, f1 * 1.48, dur * 0.85, vol * 0.5, delay);
     toneRaw(type, f0, f1, dur, vol, delay);
   }
   function toneRaw(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay: number) {
@@ -79,6 +92,8 @@ const synth = (() => {
     src.start(t); src.stop(t + dur + 0.02);
   }
   const lead = () => voice().wave; // 음이 있는 소리에 쓰는 파형
+  // 퐁크 스킨: 길게 꺼지는 808 저음
+  const sub = (dur: number, vol: number) => { if (voice().drive) toneRaw('sine', 62, 38, dur, vol, 0); };
   return {
     unlock: ensure,
     context: () => ac,
@@ -93,7 +108,7 @@ const synth = (() => {
       tone('square', 2100, 1900, 0.022, 0.05);
     },
     snap() { if (ready()) { tone('square', 1500, 2600, 0.05, 0.1); noise(0.04, 0.12, 6000, 0.02); } },
-    boom() { if (ready()) { noise(0.6, 0.5, 2600); tone('sine', 130, 38, 0.55, 0.55); tone('sawtooth', 70, 30, 0.4, 0.18); } },
+    boom() { if (ready()) { noise(0.6, 0.5, 2600); tone('sine', 130, 38, 0.55, 0.55); tone('sawtooth', 70, 30, 0.4, 0.18); sub(1.1, 0.5); } },
     push() { if (ready()) noise(0.14, 0.18, 1100); },
     shatter() { if (ready()) tone(lead(), 1500, 260, 0.18, 0.1); },
     chime(lines: number, comboN: number) {
@@ -105,7 +120,7 @@ const synth = (() => {
     pluck(i: number) { if (ready()) { const f = 392 * Math.pow(2, Math.min(i, 24) / 12); tone(lead(), f, f * 1.01, 0.09, 0.09); tone('square', f * 2, f * 2, 0.03, 0.025); } },
     count(i: number) { if (ready()) tone('square', 880 + i * 70, 880 + i * 70, 0.02, 0.03); },
     slam(m: number) { if (ready()) { tone('sawtooth', 110 + Math.min(m, 8) * 25, 55, 0.18, 0.18); noise(0.08, 0.2, 3000); } },
-    land() { if (ready()) { tone('sine', 180, 70, 0.12, 0.25); noise(0.05, 0.12, 900); } },
+    land() { if (ready()) { tone('sine', 180, 70, 0.12, 0.25); noise(0.05, 0.12, 900); sub(0.35, 0.3); } },
     over() { if (ready()) { tone('sawtooth', 330, 110, 0.9, 0.12); } },
   };
 })();
@@ -124,6 +139,7 @@ let game: Phaser.Game | null = null;
 const guarded = new WeakSet<BaseAudioContext>();
 let bgm: Phaser.Sound.BaseSound | null = null;
 let bgmNow: string | null = null;
+let kindNow: BgmKind | null = null;
 const fetching = new Set<string>();
 
 // 아직 안 받은 곡은 내려받아 디코드한다. 씬 로더를 쓰지 않아서 씬이 바뀌어도 끊기지 않는다
@@ -222,8 +238,9 @@ export const audio = {
   slam: (m: number) => synth.slam(m),
   ui(kind: 'click' | 'back' | 'toggle' | 'error' | 'buy' = 'click') { this.sample(`ui_${kind}` as SampleKey, 0.8); },
   // 지금 스킨의 타이틀/게임 곡을 튼다. 스킨을 바꾼 뒤 다시 부르면 그 스킨 곡으로 넘어간다
-  music(kind: BgmKind | null) { this.musicKey(kind && bgmKey(profile.skin, kind)); },
-  musicKind(): BgmKind | null { return bgmNow ? (bgmNow.endsWith('_game') ? 'game' : 'title') : null; },
+  // 언어를 바꾼 뒤 다시 불러도 그 언어 노래로 넘어간다 (언어별 노래가 있는 스킨일 때)
+  music(kind: BgmKind | null) { kindNow = kind; this.musicKey(kind && bgmKey(profile.skin, kind)); },
+  musicKind(): BgmKind | null { return bgmNow ? kindNow : null; },
   musicKey(key: string | null) {
     if (!game || bgmNow === key) return;
     const prev = bgm;

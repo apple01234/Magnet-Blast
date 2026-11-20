@@ -173,6 +173,8 @@ export const ja: Dict = {
   'skin.candy': 'キャンディ',
   'skin.metal': 'メタル',
   'skin.gem': '宝石',
+  'skin.phonk': 'フォンク',
+  'shop.langSong': 'あなたの言語で歌う曲',
 
   'tut.1t': 'ラインがそろうと消える',
   'tut.1b': '下のブロックを光っているマスへドラッグしてね。',

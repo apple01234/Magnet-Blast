@@ -174,6 +174,8 @@ export const pt: Dict = {
   'skin.candy': 'Bala',
   'skin.metal': 'Metal',
   'skin.gem': 'Joia',
+  'skin.phonk': 'Phonk',
+  'shop.langSong': 'Música no seu idioma',
 
   'tut.1t': 'Encheu a linha, ela some',
   'tut.1b': 'Arraste o bloco até a casa que brilha.',
