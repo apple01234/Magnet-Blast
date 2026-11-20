@@ -104,9 +104,9 @@ FEATURES
 • Daily Board: one new puzzle every day, the same for everyone
 • Time Attack: 60 seconds, go fast
 • Daily missions and trophies
-• Online rankings: daily, weekly, all-time and Time Attack
+• Rankings for every mode: daily, weekly, all-time and Time Attack
 • 7 skins that change the blocks, colors, sound effects and music
-• Phonk skin: an original phonk song in your language
+• Phonk skin: equip it and the song changes with the language you choose
 • Play in 13 languages
 • No sign-up. Your progress stays on your phone
 
@@ -144,9 +144,9 @@ Short sessions, big chain reactions. How far can your magnets take you?
 • 일일 도전: 매일 모두에게 같은 판
 • 타임어택: 60초 안에 최고 점수
 • 오늘의 미션과 업적
-• 온라인 순위표: 일일·이번 주·역대·타임어택
+• 모드별 랭킹: 일일·이번 주·역대·타임어택
 • 블록·화면 색·효과음·음악까지 바뀌는 스킨 7종
-• 퐁크 스킨: 내 언어로 부르는 오리지널 퐁크 노래
+• 퐁크 스킨: 장착하면 선택한 언어별로 노래가 바뀌어요
 • 13개 언어 지원
 • 가입 없이 바로 시작, 기록은 내 폰에 저장
 
