@@ -109,7 +109,7 @@ const synth = (() => {
       tone('square', 2100, 1900, 0.022, 0.05);
     },
     snap() { if (ready()) { tone('square', 1500, 2600, 0.05, 0.1); noise(0.04, 0.12, 6000, 0.02); } },
-    boom() { if (ready()) { noise(0.6, 0.5, 2600); tone('sine', 130, 38, 0.55, 0.55); tone('sawtooth', 70, 30, 0.4, 0.18); sub(1.1, 0.5); } },
+    boom() { if (ready()) { noise(0.6, 0.25, 2600); tone('sine', 130, 38, 0.55, 0.3); tone('sawtooth', 70, 30, 0.4, 0.09); sub(1.1, 0.28); } },
     push() { if (ready()) noise(0.14, 0.18, 1100); },
     shatter() { if (ready()) tone(lead(), 1500, 260, 0.18, 0.1); },
     chime(lines: number, comboN: number) {
@@ -142,6 +142,7 @@ let bgm: Phaser.Sound.BaseSound | null = null;
 let bgmNow: string | null = null;
 let kindNow: BgmKind | null = null;
 const fetching = new Set<string>();
+let lastBoom = 0;
 
 // 아직 안 받은 곡은 내려받아 디코드한다. 씬 로더를 쓰지 않아서 씬이 바뀌어도 끊기지 않는다
 function fetchBgm(key: string) {
@@ -228,7 +229,14 @@ export const audio = {
       case 'back': return synth.back();
       case 'tick': return synth.tick();
       case 'snap': synth.snap(); return this.sample('snap', 0.55);
-      case 'boom': synth.boom(); return this.sample('crush', 0.9, 0.9 + Math.random() * 0.2);
+      case 'boom': {
+        // 연쇄 폭발이 한꺼번에 터지면 소리가 겹쳐 커지므로, 0.12초 안에 또 오면 한 번만 낸다
+        const now = performance.now();
+        if (now - lastBoom < 120) return;
+        lastBoom = now;
+        synth.boom();
+        return this.sample('crush', 0.45, 0.9 + Math.random() * 0.2);
+      }
       case 'push': return synth.push();
       case 'shatter': synth.shatter(); return this.sample('shatter', 0.8, 0.95 + Math.random() * 0.15);
       case 'chime': return synth.chime(a, b);
