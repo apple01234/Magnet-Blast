@@ -1,0 +1,11 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.magnetblast.game",
+      "sha256_cert_fingerprints":
+        ["98:76:EE:41:A5:F6:B2:0D:5F:82:B4:09:DD:61:80:AF:F3:86:AE:28:5F:66:FD:47:6A:23:2E:8F:D2:FE:F3:5B"]
+    }
+  }
+]
