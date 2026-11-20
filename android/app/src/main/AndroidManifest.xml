@@ -12,7 +12,7 @@
         <!-- AdMob 앱 ID: 지금은 Google 공개 테스트 ID. 출시 전 AdMob 콘솔의 실제 앱 ID로 교체 -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-5675573589406258~5283875905" />
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"

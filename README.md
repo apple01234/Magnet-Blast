@@ -92,7 +92,7 @@ npm run cap:sync   # 빌드해서 android/ios 에 복사
 ## 돈 버는 부분
 
 - 판이 끝나면 점수의 4%를 코인으로 줍니다. 코인으로는 스킨을 삽니다. 이어하기는 한 판에 한 번, 보상형 광고를 보면 됩니다 (광고가 없는 웹 버전에는 이어하기가 없음). 스킨을 바꾸면 블록, 화면 색, 효과음 음색, 배경음악(타이틀·게임 각각)이 함께 바뀝니다. 점수에는 영향이 없습니다.
-- 앱에서만: 보상형 광고(이어하기, 코인 두 배), 3판마다 전면 광고, 인앱 결제(광고 제거, 코인 1,000개).
+- 앱에서만: 보상형 광고(이어하기, 코인 두 배), 2판마다 전면 광고, 인앱 결제(광고 제거, 코인 1,000개).
 - 수치는 `src/config.ts` 의 `ECONOMY` 에 있습니다.
 - 웹에서 광고 흐름을 보려면 주소 뒤에 `?fakeads=1`.
 
@@ -121,8 +121,8 @@ npm run cap:sync   # 빌드해서 android/ios 에 복사
 
 올리기 전에 바꿀 것:
 
-- `src/config.ts` 광고 단위 ID (지금은 Google 테스트 ID), `testing: false`
-- AdMob 앱 ID: `android/app/src/main/AndroidManifest.xml`, `ios/App/App/Info.plist`
+- 광고: Android 는 실제 AdMob ID 를 넣었습니다(`src/config.ts`, 앱 ID 는 `android/app/src/main/AndroidManifest.xml`). iOS 는 아직 테스트 ID 라 iOS 앱을 AdMob 에 등록하면 `src/config.ts` 와 `ios/App/App/Info.plist` 를 바꿉니다
+- 내 폰으로 시험할 때는 AdMob 콘솔 → 설정 → 테스트 기기에 폰을 등록해 두세요 (실제 광고를 직접 누르면 무효 클릭으로 계정이 제한될 수 있음)
 - 인앱 상품 `remove_ads`, `coins_1000` 를 스토어에 같은 ID로 등록
 - 앱 ID `com.magnetblast.game` (`capacitor.config.ts`, `android/app/build.gradle`). 한 번 올리면 못 바꿉니다
 - 개인정보 처리방침: `public/privacy.html` 의 `[CONTACT EMAIL]` 을 바꿔서 웹에 올리고(GitHub Pages, itch.io 페이지 등), 그 주소를 `src/config.ts` 의 `PRIVACY_URL` 과 스토어 등록 화면에 넣습니다. 넣으면 설정 창에 버튼이 생깁니다

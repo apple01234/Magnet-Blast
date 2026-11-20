@@ -1,15 +1,16 @@
 // 출시 전에 바꿀 값들.
-// 광고 ID는 지금 Google 테스트 ID다. AdMob 에서 받은 ID로 바꿀 것.
+// 광고 ID: Android 는 실제 AdMob ID (앱 ID 는 AndroidManifest.xml 의 APPLICATION_ID).
+// iOS 는 아직 Google 테스트 ID 다 (iOS 앱을 AdMob 에 등록하면 바꿀 것. 테스트 ID 는 항상 테스트 광고만 나온다)
 export const ADMOB = {
   android: {
-    rewarded: 'ca-app-pub-3940256099942544/5224354917',
-    interstitial: 'ca-app-pub-3940256099942544/1033173712',
+    rewarded: 'ca-app-pub-5675573589406258/8181501985', // 보상형: 이어하기·코인 2배
+    interstitial: 'ca-app-pub-5675573589406258/1616093631', // 전면: 판이 끝날 때
   },
   ios: {
     rewarded: 'ca-app-pub-3940256099942544/1712485313',
     interstitial: 'ca-app-pub-3940256099942544/4411468910',
   },
-  testing: true, // 실제 ID로 바꾼 뒤 false
+  testing: false, // true 면 실제 ID 로도 테스트 광고만 받는다
   // 광고 수위 상한. 스토어 연령 등급(전체이용가·Everyone·4+)에 맞춰 전 연령용 광고만 받는다
   maxContentRating: 'General' as const,
 };
@@ -27,7 +28,7 @@ export const IAP_PRODUCTS = {
 export const ECONOMY = {
   coinsPerScore: 1 / 25, // 판이 끝나면 점수의 4%를 코인으로
   dailyReward: 60, // 데일리 챌린지 하루 첫 완료 보상
-  interstitialEvery: 3, // 광고 제거를 사지 않은 앱 사용자: 3판마다 전면 광고
+  interstitialEvery: 2, // 광고 제거를 사지 않은 앱 사용자: 2판마다 전면 광고
 };
 
 // 온라인 순위표 (Supabase). 공개용(publishable) 키라 코드에 있어도 된다:
