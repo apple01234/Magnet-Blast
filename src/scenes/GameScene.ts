@@ -276,6 +276,8 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   // rows: 8개 문자열. '.' 빈칸, '#' 일반(0번 색), 'B' 일반(4번 색), 'G' 황금, '0'~'7' 회전 자석(N극 방향), 'n'/'s' 고정 극,
   // 'C' 보물상자, 'P' 프리즘 (둘 다 1번 색)
+  // 광고를 못 불러왔을 때 (버튼이 반응 없는 것처럼 보이지 않게)
+  private adFailToast() { if (ads.lastFailed) toast(this, t('ad.fail'), t('ad.failSub'), 'k-video'); }
   setBoardRows(rows: string[]) {
     const g = this.g;
     const make = (ch: string) => (ch === '.' ? null : ch === 'G' ? g.newBlock(-1, true, null)
@@ -774,7 +776,7 @@ export class GameScene extends Phaser.Scene implements Fx {
           coinText.setText(`+${coins * 2}`);
           audio.sample('jingle_reward', 0.8);
           dbl.destroy();
-        } else dbl.setEnabled(true);
+        } else { dbl.setEnabled(true); this.adFailToast(); }
       }, { color: C.strong, icon: 'k-video', size: 26 });
       b.add(dbl);
       y += 92;
@@ -783,7 +785,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (showRevive) {
       const rv = button(this, 0, y, 460, 72, t('over.reviveAd'), async () => {
         rv.setEnabled(false);
-        if (!(await ads.showRewarded(t('ad.revive')))) { rv.setEnabled(true); return; }
+        if (!(await ads.showRewarded(t('ad.revive')))) { rv.setEnabled(true); this.adFailToast(); return; }
         m.close();
         this.overModal = null;
         this.g.revive();

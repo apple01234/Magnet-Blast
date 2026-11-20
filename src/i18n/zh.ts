@@ -195,6 +195,8 @@ export const zh: Dict = {
   'ad.test': '测试广告（{label}）',
   'ad.double': '金币翻倍',
   'ad.revive': '复活',
+  'ad.fail': '广告加载失败',
+  'ad.failSub': '请稍后再试。',
   'title.rank': '排行榜',
   'rank.title': '排行榜',
   'rank.daily': '每日',

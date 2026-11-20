@@ -195,6 +195,8 @@ export const ru: Dict = {
   'ad.test': 'Тестовая реклама ({label})',
   'ad.double': 'монеты x2',
   'ad.revive': 'продолжить',
+  'ad.fail': 'Не удалось загрузить рекламу',
+  'ad.failSub': 'Попробуй ещё раз чуть позже.',
   'title.rank': 'Рейтинг',
   'rank.title': 'Рейтинг',
   'rank.daily': 'День',

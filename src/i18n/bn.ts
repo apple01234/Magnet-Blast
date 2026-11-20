@@ -195,6 +195,8 @@ export const bn: Dict = {
   'ad.test': 'টেস্ট বিজ্ঞাপন ({label})',
   'ad.double': 'কয়েন দ্বিগুণ',
   'ad.revive': 'চালিয়ে যাও',
+  'ad.fail': 'বিজ্ঞাপন লোড হয়নি',
+  'ad.failSub': 'একটু পরে আবার চেষ্টা করো।',
   'title.rank': 'র‍্যাঙ্কিং',
   'rank.title': 'র‍্যাঙ্কিং',
   'rank.daily': 'আজকের',

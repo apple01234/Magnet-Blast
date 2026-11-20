@@ -195,6 +195,8 @@ export const id: Dict = {
   'ad.test': 'Iklan tes ({label})',
   'ad.double': 'koin x2',
   'ad.revive': 'lanjut',
+  'ad.fail': 'Iklan gagal dimuat',
+  'ad.failSub': 'Coba lagi sebentar lagi.',
   'title.rank': 'Peringkat',
   'rank.title': 'Peringkat',
   'rank.daily': 'Harian',

@@ -195,6 +195,8 @@ export const ko: Dict = {
   'ad.test': '테스트 광고 ({label})',
   'ad.double': '코인 두 배',
   'ad.revive': '이어하기',
+  'ad.fail': '광고를 불러오지 못했어요',
+  'ad.failSub': '잠시 후 다시 시도해 주세요.',
   'title.rank': '순위표',
   'rank.title': '순위표',
   'rank.daily': '일일 도전',

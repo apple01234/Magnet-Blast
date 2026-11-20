@@ -195,6 +195,8 @@ export const ur: Dict = {
   'ad.test': 'ٹیسٹ اشتہار ({label})',
   'ad.double': 'سکے ڈبل',
   'ad.revive': 'جاری رکھیں',
+  'ad.fail': 'اشتہار لوڈ نہیں ہو سکا',
+  'ad.failSub': 'تھوڑی دیر بعد دوبارہ کوشش کریں۔',
   'title.rank': 'رینکنگ',
   'rank.title': 'رینکنگ',
   'rank.daily': 'آج کا',

@@ -196,6 +196,8 @@ export const ar: Dict = {
   'ad.test': 'إعلان تجريبي ({label})',
   'ad.double': 'العملات ×2',
   'ad.revive': 'المتابعة',
+  'ad.fail': 'تعذّر تحميل الإعلان',
+  'ad.failSub': 'حاول مرة أخرى بعد قليل.',
   'title.rank': 'الترتيب',
   'rank.title': 'الترتيب',
   'rank.daily': 'اليومي',

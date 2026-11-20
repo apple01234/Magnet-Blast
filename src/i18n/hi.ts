@@ -196,6 +196,8 @@ export const hi: Dict = {
   'ad.test': 'टेस्ट विज्ञापन ({label})',
   'ad.double': 'सिक्के डबल',
   'ad.revive': 'जारी रखो',
+  'ad.fail': 'विज्ञापन लोड नहीं हुआ',
+  'ad.failSub': 'थोड़ी देर बाद फिर कोशिश करो।',
   'title.rank': 'रैंकिंग',
   'rank.title': 'रैंकिंग',
   'rank.daily': 'आज',

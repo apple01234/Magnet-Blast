@@ -195,6 +195,8 @@ export const fr: Dict = {
   'ad.test': 'Pub de test ({label})',
   'ad.double': 'pièces x2',
   'ad.revive': 'continuer',
+  'ad.fail': 'Impossible de charger la pub',
+  'ad.failSub': 'Réessaie dans un instant.',
   'title.rank': 'Classement',
   'rank.title': 'Classement',
   'rank.daily': 'Du jour',

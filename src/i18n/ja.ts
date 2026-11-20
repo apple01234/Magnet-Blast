@@ -195,6 +195,8 @@ export const ja: Dict = {
   'ad.test': 'テスト広告（{label}）',
   'ad.double': 'コイン2倍',
   'ad.revive': 'コンティニュー',
+  'ad.fail': '広告を読み込めませんでした',
+  'ad.failSub': '少し待ってからもう一度お試しください。',
   'title.rank': 'ランキング',
   'rank.title': 'ランキング',
   'rank.daily': 'デイリー',

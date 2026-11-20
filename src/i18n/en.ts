@@ -194,6 +194,8 @@ export const en = {
   'ad.test': 'Test ad ({label})',
   'ad.double': 'double coins',
   'ad.revive': 'continue',
+  'ad.fail': 'Couldn\'t load an ad',
+  'ad.failSub': 'Please try again in a moment.',
   'title.rank': 'Rankings',
   'rank.title': 'Rankings',
   'rank.daily': 'Daily',

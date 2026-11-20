@@ -46,10 +46,13 @@ function fakeAd(label: string): Promise<boolean> {
 
 export const ads = {
   init: initAds,
+  // 마지막 보상형 광고가 '불러오기 실패'였는지 (중간에 닫은 건 실패가 아님). 화면에서 안내를 띄울 때 쓴다
+  lastFailed: false,
   rewardedAvailable: () => native || fakeAds,
   async showRewarded(label = ''): Promise<boolean> {
+    ads.lastFailed = false;
     if (!native) return fakeAds ? fakeAd(label) : false;
-    if (!(await initAds())) return false;
+    if (!(await initAds())) { ads.lastFailed = true; return false; }
     try {
       const { AdMob, RewardAdPluginEvents } = await import('@capacitor-community/admob');
       let rewarded = false;
@@ -60,7 +63,10 @@ export const ads = {
         rewarded = true; // showRewardVideoAd 는 보상 지급 시 resolve 된다
       } finally { h1.remove(); }
       return rewarded;
-    } catch { return false; }
+    } catch (e) {
+      ads.lastFailed = (e as { code?: string })?.code !== 'REWARDED_AD_CANCELLED';
+      return false;
+    }
   },
   // 판이 끝날 때 호출: 광고 제거를 사지 않았다면 N판마다 전면 광고
   async afterGame() {
