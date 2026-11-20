@@ -437,6 +437,13 @@ async function desktop(browser) {
   await setHidden(false);
   await waitFn(page, "mb => mb.audioStates().every((s) => s === 'running')");
   console.log('  ✓ 백그라운드에서는 소리 멈춤, 돌아오면 다시 재생');
+  // Alt+Tab (창 포커스만 잃음): 합성음까지 같이 멈추고, 돌아오면 같이 켜진다
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.waitForTimeout(300); // 화면이 다시 보인 직후 Phaser 가 0.1초 뒤 다시 켜는 것도 막혀야 한다
+  await waitFn(page, "mb => mb.audioStates().every((s) => s === 'suspended')");
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await waitFn(page, "mb => mb.audioStates().every((s) => s === 'running')");
+  console.log('  ✓ 창 포커스를 잃으면 소리 전부 멈춤, 돌아오면 다시 재생');
 
   // 15) 언어: 기본은 영어, 처음 켜면 선택창, 고른 언어로 바뀌고 새로고침해도 유지
   assert.strictEqual(await hook(page, 'lang'), 'en', '기본 영어');

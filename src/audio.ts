@@ -21,6 +21,8 @@ const MINOR = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
 
 // Web Audio 합성 (음정·리듬이 바뀌는 소리)
 let appHidden = false; // 앱이 뒤로 가 있는 동안에는 소리를 되살리지 않는다
+let appBlurred = false; // 창이 포커스를 잃은 동안(Alt+Tab 등)도 마찬가지
+const away = () => appHidden || appBlurred;
 
 const synth = (() => {
   let ac: AudioContext | null = null, master: GainNode | null = null, noiseBuf: AudioBuffer | null = null, lastTick = 0;
@@ -38,7 +40,7 @@ const synth = (() => {
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (ac.state === 'suspended' && !appHidden) ac.resume();
+    if (ac.state === 'suspended' && !away()) ac.resume();
     return ac;
   }
   const ready = () => {
@@ -145,24 +147,40 @@ export const audio = {
     // Phaser 는 창 포커스만 있으면 매 프레임 자기 컨텍스트를 다시 켠다 (onFocus). 앱이 뒤로 가 있는 동안에는 막는다
     const sm = g.sound as unknown as { onFocus?: () => void };
     const onFocus = sm.onFocus;
-    if (onFocus) sm.onFocus = function (this: unknown) { if (!appHidden) onFocus.call(this); };
+    if (onFocus) sm.onFocus = function (this: unknown) { if (!away()) onFocus.call(this); };
+    // 화면이 다시 보이면 Phaser 는 0.1초 뒤 무조건 컨텍스트를 다시 켠다. 그때도 창이 비어 있으면 켜지 않는다
+    const wsm = g.sound as Phaser.Sound.WebAudioSoundManager & { onGameVisible?: () => void };
+    if (wsm.onGameVisible) {
+      g.events.off(Phaser.Core.Events.VISIBLE, wsm.onGameVisible, wsm);
+      g.events.on(Phaser.Core.Events.VISIBLE, () => setTimeout(() => {
+        const c = wsm.context;
+        if (c && !away()) { c.suspend(); c.resume(); }
+      }, 100));
+    }
     const unlock = () => synth.unlock();
     window.addEventListener('pointerdown', unlock, true);
     window.addEventListener('keydown', unlock, true);
     // 탭을 바꾸거나 앱이 백그라운드로 가면 소리를 전부 멈춘다.
     // Phaser 는 창 포커스만 보고 자기 컨텍스트만 멈추고, 앱 웹뷰에서는 visibilitychange 가 안 오기도 해서 둘 다 직접 처리한다
     document.addEventListener('visibilitychange', () => this.background(document.hidden));
+    // 창 포커스: Phaser 는 자기 컨텍스트만 멈추고 합성음은 계속 나서, 둘을 같이 멈추고 같이 켠다
+    g.events.on(Phaser.Core.Events.BLUR, () => { appBlurred = true; this.sync(); });
+    g.events.on(Phaser.Core.Events.FOCUS, () => { appBlurred = false; this.sync(); });
     if (Capacitor.isNativePlatform()) {
       import('@capacitor/app').then(({ App }) => App.addListener('appStateChange', ({ isActive }) => this.background(!isActive))).catch(() => {});
     }
   },
   background(hidden: boolean) {
     appHidden = hidden;
+    this.sync();
+  },
+  sync() {
+    const off = away();
     const ctxs = [(game?.sound as Phaser.Sound.WebAudioSoundManager | undefined)?.context, synth.context()];
     for (const c of ctxs) {
       if (!c) continue;
       // 이미 멈춰 있어도 다시 멈춘다: 진행 중이던 resume() 이 뒤늦게 켜는 것을 막으려고 (요청은 순서대로 처리된다)
-      if (hidden) { if (c.state !== 'closed') c.suspend().catch(() => {}); }
+      if (off) { if (c.state !== 'closed') c.suspend().catch(() => {}); }
       else if (c.state === 'suspended') c.resume().catch(() => {});
     }
   },
@@ -171,6 +189,8 @@ export const audio = {
   sample(key: SampleKey, vol = 1, rate = 1) {
     if (!game || profile.settings.sfx <= 0 || game.sound.locked) return;
     if (!game.cache.audio.exists(key)) return;
+    // 컨텍스트가 멈춘 동안 틀면 시작 시각이 멈춘 채로 쌓였다가, 다시 켜질 때 한꺼번에 터진다
+    if ((game.sound as Phaser.Sound.WebAudioSoundManager).context?.state !== 'running') return;
     game.sound.play(key, { volume: vol * profile.settings.sfx, rate: rate * voice().rate });
   },
   // 게임 로직이 요청하는 소리
