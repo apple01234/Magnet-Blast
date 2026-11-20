@@ -1,6 +1,7 @@
 // 저장 데이터. localStorage 키 하나에 JSON 으로 넣는다
 // (앱에서도 WebView localStorage 가 유지됨)
 import { todayKey } from './rng';
+import { cardLevel } from './data';
 
 export interface Settings { bgm: number; sfx: number; vibrate: boolean; reduceMotion: boolean; lang: string }
 export interface Totals { games: number; lines: number; bombs: number; shatter: number; cards: number; overloads: number }
@@ -23,6 +24,7 @@ export interface Profile {
   nick: string; // 순위표 이름. 비어 있으면 처음 제출할 때 무작위로 정한다
   rankPending: PendingScore[]; // 인터넷이 안 될 때 못 보낸 점수. 다음에 켤 때 다시 보낸다
   cardXp: Record<string, number>; // 카드 종류별로 쓴 횟수 (카드 레벨 경험치)
+  cardLv: Record<string, number>; // 카드 종류별 레벨 (경험치를 채우고 코인을 내야 오른다. 없으면 Lv1)
   timeBest: number; // 타임어택 최고 점수
   missions: MissionState; // 오늘의 미션 진행도
 }
@@ -41,7 +43,7 @@ function fresh(): Profile {
     daily: { date: '', best: 0, plays: 0, rewarded: false },
     streak: { last: '', count: 0 },
     tutorialDone: false, langChosen: false, removeAds: false, gamesSinceAd: 0,
-    rankId: '', nick: '', rankPending: [], cardXp: {},
+    rankId: '', nick: '', rankPending: [], cardXp: {}, cardLv: {},
     timeBest: 0, missions: { date: '', progress: [0, 0, 0], claimed: [false, false, false], bonus: false },
   };
 }
@@ -52,6 +54,8 @@ function load(): Profile {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const d = JSON.parse(raw);
+      // 이전 버전은 쓴 횟수만으로 레벨이 올랐다. 그때 오른 레벨은 그대로 둔다
+      if (!d.cardLv && d.cardXp) d.cardLv = Object.fromEntries(Object.entries(d.cardXp as Record<string, number>).map(([k, xp]) => [k, cardLevel(xp)]));
       return { ...p, ...d, settings: { ...p.settings, ...d.settings }, totals: { ...p.totals, ...d.totals }, daily: { ...p.daily, ...d.daily }, streak: { ...p.streak, ...d.streak } };
     }
     // 이전 버전(단일 index.html)의 최고 점수 이어받기

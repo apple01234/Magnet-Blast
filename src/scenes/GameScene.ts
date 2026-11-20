@@ -17,7 +17,7 @@ import { Tutorial } from '../tutorial';
 import { DW, C, FONT, BODY, text, button, modal, toast, inkBox, inkOn, hex, reduced, fmt, easeOut, setupView } from '../ui';
 import { t, lang, type Key } from '../i18n';
 import { submitScore, type SubmitResult } from '../ranking';
-import { levelOf, gainCardXp, perksAt } from '../cards';
+import { levelOf, gainCardXp } from '../cards';
 import { recordRun, missionText, MISSION_BONUS } from '../missions';
 import type { CardType } from '../data';
 import type { RunStats } from '../logic';
@@ -277,7 +277,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   // rows: 8개 문자열. '.' 빈칸, '#' 일반(0번 색), 'B' 일반(4번 색), 'G' 황금, '0'~'7' 회전 자석(N극 방향), 'n'/'s' 고정 극,
   // 'C' 보물상자, 'P' 프리즘 (둘 다 1번 색)
   // 광고를 못 불러왔을 때 (버튼이 반응 없는 것처럼 보이지 않게)
-  private adFailToast() { if (ads.lastFailed) toast(this, t('ad.fail'), t('ad.failSub'), 'k-video'); }
+  private adFailToast() { if (ads.lastFailed) toast(this, t('ad.fail'), `${t('ad.failSub')} (${ads.lastFailed})`, 'k-video'); }
   setBoardRows(rows: string[]) {
     const g = this.g;
     const make = (ch: string) => (ch === '.' ? null : ch === 'G' ? g.newBlock(-1, true, null)
@@ -663,14 +663,13 @@ export class GameScene extends Phaser.Scene implements Fx {
     }));
   }
 
-  // 카드를 쓸 때마다 경험치 +1. 레벨이 오르면 알림 (튜토리얼은 정해진 판이라 세지 않는다)
+  // 카드를 쓸 때마다 경험치 +1. 횟수를 다 채우면 카드 화면에서 코인으로 올릴 수 있다고 알림
+  // (튜토리얼은 정해진 판이라 세지 않는다)
   cardUsed(type: CardType) {
     if (this.mode === 'tutorial') return;
-    const lv = gainCardXp(type);
-    if (!lv) return;
-    const perks = perksAt(type, lv);
+    if (!gainCardXp(type)) return;
     this.time.delayedCall(600, () => {
-      toast(this, t('toast.cardLevel', { card: t(`card.${type}` as Key), n: lv }), perks[perks.length - 1], CARD_INFO[type].icon);
+      toast(this, t('toast.cardReady', { card: t(`card.${type}` as Key), n: levelOf(type) + 1 }), t('toast.cardReadySub'), CARD_INFO[type].icon);
       audio.sample('jingle_achieve', 0.6);
     });
   }
@@ -767,6 +766,7 @@ export class GameScene extends Phaser.Scene implements Fx {
         : info && r.all ? t('over.rankNormal', { r: fmt(info.rank), a: fmt(r.all.rank) }) : t('over.rankOffline'));
     });
     let y = T + 720;
+    if (showDouble || showRevive) ads.preload();
     // 코인 2배 (보상형 광고)
     if (showDouble) {
       const dbl = button(this, 0, y, 460, 72, t('over.adDouble'), async () => {

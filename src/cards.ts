@@ -1,20 +1,34 @@
 // 카드 레벨: 쓴 횟수(경험치) 저장과 화면에 보여 줄 강화 설명. 수치는 data.ts
 import {
-  CARD_MAX_LV, CARD_PERK_LV, CARD_PTS_PER_LV, CARD_KEEP, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, cardLevel, perkTier, type CardType,
+  CARD_MAX_LV, CARD_PERK_LV, CARD_PTS_PER_LV, CARD_KEEP, CARD_XP, CARD_COST, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, type CardType,
 } from './data';
 import { profile, save } from './save';
 import { t, type Key } from './i18n';
 
 export const cardXp = (type: CardType) => profile.cardXp[type] ?? 0;
-export const levelOf = (type: CardType) => cardLevel(cardXp(type));
+export const levelOf = (type: CardType) => Math.min(CARD_MAX_LV, Math.max(1, profile.cardLv[type] ?? 1));
+// 다음 레벨로 올리는 데 드는 코인
+export const levelCost = (lv: number) => CARD_COST[lv - 1];
+// 쓴 횟수를 다 채워서 코인만 내면 올릴 수 있는지
+export const canLevel = (type: CardType) => levelOf(type) < CARD_MAX_LV && cardXp(type) >= CARD_XP[levelOf(type)];
 
-// 카드를 한 번 쓰면 경험치 +1. 레벨이 올랐으면 새 레벨을 돌려준다
-export function gainCardXp(type: CardType): number | null {
-  const before = levelOf(type);
+// 카드를 한 번 쓰면 경험치 +1. 이번에 처음으로 레벨 업이 가능해졌으면 true
+export function gainCardXp(type: CardType): boolean {
+  const before = canLevel(type);
   profile.cardXp = { ...profile.cardXp, [type]: cardXp(type) + 1 };
   save();
-  const after = levelOf(type);
-  return after > before ? after : null;
+  return !before && canLevel(type);
+}
+
+// 코인을 내고 한 레벨 올린다. 올렸으면 새 레벨, 횟수나 코인이 모자라면 null
+export function buyLevel(type: CardType): number | null {
+  if (!canLevel(type)) return null;
+  const lv = levelOf(type), cost = levelCost(lv);
+  if (profile.coins < cost) return null;
+  profile.coins -= cost;
+  profile.cardLv = { ...profile.cardLv, [type]: lv + 1 };
+  save();
+  return lv + 1;
 }
 
 const pts = (lv: number) => t('perk.points', { n: Math.round(CARD_PTS_PER_LV * (lv - 1) * 100) });

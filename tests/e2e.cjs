@@ -704,16 +704,17 @@ async function cardLevels(browser) {
   const xp = () => hook(page, 'profile').then((p) => p.cardXp);
   const use = async (type) => { await hook(page, 'giveCard', type); await page.waitForTimeout(520); await clickCard(page, 0); };
 
-  // 1) 카드를 쓰면 경험치 +1, 레벨이 오르면 알림
-  await hook(page, 'setProfile', { cardXp: { reroll: 1 } });
+  // 1) 카드를 쓰면 경험치 +1. 횟수를 채우면 '올릴 수 있음' 알림 (레벨은 코인을 내야 오른다)
+  await hook(page, 'setProfile', { cardXp: { reroll: 1 }, cardLv: {} });
   await use('reroll');
   await idle(page);
   assert.strictEqual((await xp()).reroll, 2);
-  await waitFn(page, "mb => mb.texts().includes('Reroll Lv 2!')");
-  console.log('  ✓ 카드를 쓰면 경험치가 쌓이고 레벨 업 알림');
+  await waitFn(page, "mb => mb.texts().includes('Reroll can reach Lv 2!')");
+  assert.strictEqual((await hook(page, 'profile')).cardLv.reroll, undefined, '쓰기만 해서는 레벨이 오르지 않음');
+  console.log('  ✓ 카드를 쓰면 경험치가 쌓이고, 다 채우면 레벨 업 가능 알림');
 
   // 2) 망치 Lv7: 3x3 을 부수고 점수 +60%
-  await hook(page, 'setProfile', { cardXp: { hammer: 28 } });
+  await hook(page, 'setProfile', { cardXp: { hammer: 28 }, cardLv: { hammer: 7 } });
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, '.###....', '.###....', '.###....', EMPTY, EMPTY, EMPTY, '......#.']);
   await use('hammer');
@@ -727,7 +728,7 @@ async function cardLevels(browser) {
   console.log('  ✓ 망치 Lv7: 3x3 범위, 카드 점수 +60%');
 
   // 3) 줄 폭탄 Lv4: 줄 3개를 고른다
-  await hook(page, 'setProfile', { cardXp: { bomb: 9 } });
+  await hook(page, 'setProfile', { cardXp: { bomb: 9 }, cardLv: { bomb: 4 } });
   await hook(page, 'restart');
   await hook(page, 'setBoard', ['#.......', '#.......', '#.......', '#.......', EMPTY, EMPTY, EMPTY, EMPTY]);
   await use('bomb');
@@ -743,7 +744,7 @@ async function cardLevels(browser) {
   console.log('  ✓ 줄 폭탄 Lv4: 줄 3개');
 
   // 4) 조커 Lv7: 2배 대신 3배, 8턴
-  await hook(page, 'setProfile', { cardXp: { joker: 28 } });
+  await hook(page, 'setProfile', { cardXp: { joker: 28 }, cardLv: { joker: 7 } });
   let tripled = false;
   for (let seed = 1; seed <= 40 && !tripled; seed++) {
     await hook(page, 'restart');
@@ -761,7 +762,7 @@ async function cardLevels(browser) {
   console.log('  ✓ 조커 Lv7: 3배 8턴');
 
   // 5) 회전 Lv10: 운이 좋으면(50%) 카드가 다시 손으로
-  await hook(page, 'setProfile', { cardXp: { rotate: 65 } });
+  await hook(page, 'setProfile', { cardXp: { rotate: 65 }, cardLv: { rotate: 10 } });
   await hook(page, 'restart');
   await hook(page, 'giveCard', 'rotate');
   await page.waitForTimeout(520);
@@ -773,12 +774,47 @@ async function cardLevels(browser) {
   console.log('  ✓ 회전 Lv10: 카드가 남음');
 
   // 6) 카드 레벨 화면
-  await hook(page, 'setProfile', { cardXp: { hammer: 28, rotate: 66 } });
+  await hook(page, 'setProfile', { cardXp: { hammer: 28, rotate: 66, reroll: 2 }, cardLv: { hammer: 7, rotate: 10 }, coins: 150 });
   await hook(page, 'go', 'Cards');
   await waitFn(page, "mb => mb.scenes().includes('Cards')");
   const tx = await hook(page, 'texts');
   assert.ok(tx.includes('Lv 7') && tx.includes('MAX') && tx.includes('Card points +60%  ·  Smashes a 3x3 area'), tx.join('|'));
+  assert.ok(tx.includes('Lv 1 → 2') && tx.includes('150'), '레벨 업 가능 표시와 코인 잔액');
   console.log('  ✓ 카드 레벨 화면');
+
+  // 7) 코인을 내고 레벨 업. 레벨이 오를수록 비싸진다 (Lv1→2: 100, Lv2→3: 200)
+  const prof = () => hook(page, 'profile');
+  await clickButton(page, 'levelUp-reroll');
+  await waitFn(page, "mb => mb.texts().includes('Reroll Lv 2!')");
+  let pr = await prof();
+  assert.strictEqual(pr.cardLv.reroll, 2);
+  assert.strictEqual(pr.coins, 50, '100 코인');
+  assert.ok(!(await hook(page, 'button', 'levelUp-reroll')), '다음 레벨은 횟수를 다시 채워야 함');
+  await hook(page, 'setProfile', { cardXp: { ...pr.cardXp, reroll: 5 } });
+  await hook(page, 'go', 'Cards');
+  await clickButton(page, 'levelUp-reroll');
+  await waitFn(page, "mb => mb.texts().includes('Not enough coins')");
+  pr = await prof();
+  assert.ok(pr.cardLv.reroll === 2 && pr.coins === 50, '코인이 모자라면 그대로');
+  await hook(page, 'setProfile', { coins: 230 });
+  await hook(page, 'go', 'Cards');
+  await clickButton(page, 'levelUp-reroll');
+  await waitFn(page, "mb => mb.texts().includes('Reroll Lv 3!')");
+  pr = await prof();
+  assert.ok(pr.cardLv.reroll === 3 && pr.coins === 30, `Lv2→3 은 200 코인 (${pr.coins})`);
+  console.log('  ✓ 코인으로 레벨 업 (100 → 200, 모자라면 거절)');
+
+  // 8) 이전 버전 저장(쓴 횟수만 있음)은 그때 레벨을 그대로 이어받는다
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('magnetBlast.profile'));
+    delete p.cardLv; p.cardXp = { hammer: 28, bomb: 1 };
+    localStorage.setItem('magnetBlast.profile', JSON.stringify(p));
+  });
+  await page.reload();
+  await waitFn(page, "mb => mb.scenes().includes('Title')", 20000);
+  pr = await prof();
+  assert.deepStrictEqual(pr.cardLv, { hammer: 7, bomb: 1 });
+  console.log('  ✓ 이전 저장의 카드 레벨 이어받기');
   await ctx.close();
   return errors;
 }

@@ -45,9 +45,11 @@ export const CARD_INFO: Record<CardType, CardDef> = {
 };
 export const CARD_TYPES = Object.keys(CARD_INFO) as CardType[];
 
-// 카드 레벨: 그 카드를 쓴 횟수(경험치)만큼 오르고, 오른 능력은 영구히 남는다 (profile.cardXp)
+// 카드 레벨: 그 카드를 쓴 횟수(경험치)를 채우면 카드 화면에서 코인을 내고 올린다. 오른 능력은 영구히 남는다
+// (profile.cardXp 쓴 횟수, profile.cardLv 레벨)
 export const CARD_MAX_LV = 10;
 export const CARD_XP = [0, 2, 5, 9, 14, 20, 28, 38, 50, 65]; // Lv L 이 되는 누적 사용 횟수 = CARD_XP[L - 1]
+export const CARD_COST = [100, 200, 350, 550, 800, 1100, 1500, 2000, 2600]; // Lv L → L+1 에 드는 코인 = CARD_COST[L - 1]
 export const CARD_PTS_PER_LV = 0.1; // 레벨마다 그 카드로 얻는 점수 +10% (Lv10 = +90%)
 export const CARD_PERK_LV = [4, 7, 10]; // 특수 강화가 붙는 레벨
 // 특수 강화. 줄 폭탄: 고르는 줄 수 / 망치: 부수는 범위 / 조커: 2배 턴 연장 → 3배 → 버프 두 개 / 나머지: 쓰고도 카드가 남을 확률

@@ -27,8 +27,22 @@ function initAds() {
         return true;
       } catch { return false; }
     })();
+    adsReady.then((ok) => { if (!ok) adsReady = null; }); // 초기화에 실패했으면 다음에 다시 시도
   }
   return adsReady;
+}
+
+// 보상형 광고는 받아 오는 데 몇 초 걸려서, 게임 오버 화면이 뜰 때 미리 받아 둔다.
+// 실패하면 비워서 다음 번에 다시 받는다
+let rewardedLoad: Promise<void> | null = null;
+function loadRewarded() {
+  if (!rewardedLoad) {
+    rewardedLoad = import('@capacitor-community/admob')
+      .then(({ AdMob }) => AdMob.prepareRewardVideoAd({ adId: unitIds().rewarded, isTesting: ADMOB.testing }))
+      .then(() => {});
+    rewardedLoad.catch(() => { rewardedLoad = null; });
+  }
+  return rewardedLoad;
 }
 
 const unitIds = () => (platform === 'ios' ? ADMOB.ios : ADMOB.android);
@@ -66,21 +80,29 @@ function fakeAd(label: string): Promise<boolean> {
 
 export const ads = {
   init: initAds,
-  // 마지막 보상형 광고가 '불러오기 실패'였는지 (중간에 닫은 건 실패가 아님). 화면에서 안내를 띄울 때 쓴다
-  lastFailed: false,
+  // 마지막 보상형 광고가 실패했으면 그 오류 코드 (중간에 닫은 건 실패가 아님, 성공이면 '').
+  // 화면 안내에 같이 보여 준다. AdMob 코드: 0 내부 오류, 1 잘못된 요청, 2 네트워크, 3 보여 줄 광고 없음
+  lastFailed: '',
   rewardedAvailable: () => native || fakeAds,
+  // 게임 오버 화면이 뜰 때 보상형 광고를 미리 받아 둔다
+  preload() {
+    if (native) initAds().then((ok) => (ok ? loadRewarded() : undefined)).catch(() => {});
+  },
   async showRewarded(label = ''): Promise<boolean> {
-    ads.lastFailed = false;
+    ads.lastFailed = '';
     if (!native) return fakeAds ? fakeAd(label) : false;
-    if (!(await initAds())) { ads.lastFailed = true; return false; }
+    if (!(await initAds())) { ads.lastFailed = 'init'; return false; }
     try {
       const { AdMob, RewardAdPluginEvents } = await import('@capacitor-community/admob');
-      await AdMob.prepareRewardVideoAd({ adId: unitIds().rewarded, isTesting: ADMOB.testing });
+      try { await loadRewarded(); } catch { await loadRewarded(); } // 받기에 실패하면 한 번 더
+      rewardedLoad = null; // 한 번 보여 준 광고는 다시 못 쓴다
       // showRewardVideoAd 는 보상 지급 시 resolve, 보상 전에 닫으면 REWARDED_AD_CANCELLED 로 reject 된다
       await fullscreen(RewardAdPluginEvents, () => AdMob.showRewardVideoAd());
       return true;
     } catch (e) {
-      ads.lastFailed = (e as { code?: string })?.code !== 'REWARDED_AD_CANCELLED';
+      const code = String((e as { code?: string | number })?.code ?? '');
+      rewardedLoad = null;
+      ads.lastFailed = code === 'REWARDED_AD_CANCELLED' ? '' : code || '?';
       return false;
     }
   },
