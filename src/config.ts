@@ -3,8 +3,8 @@
 // iOS 는 아직 Google 테스트 ID 다 (iOS 앱을 AdMob 에 등록하면 바꿀 것. 테스트 ID 는 항상 테스트 광고만 나온다)
 export const ADMOB = {
   android: {
-    rewarded: 'ca-app-pub-5675573589406258/8181501985', // 보상형: 이어하기·코인 2배
-    interstitial: 'ca-app-pub-5675573589406258/1616093631', // 전면: 판이 끝날 때
+    rewarded: 'ca-app-pub-5675573589406258/4639600381', // 보상형: 이어하기·코인 2배
+    interstitial: 'ca-app-pub-5675573589406258/7410280135', // 전면: 판이 끝날 때
   },
   ios: {
     rewarded: 'ca-app-pub-3940256099942544/1712485313',

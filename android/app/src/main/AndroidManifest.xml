@@ -9,10 +9,10 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
-        <!-- AdMob 앱 ID: 지금은 Google 공개 테스트 ID. 출시 전 AdMob 콘솔의 실제 앱 ID로 교체 -->
+        <!-- AdMob 앱 ID (src/config.ts 의 광고 단위 ID 와 같은 AdMob 앱이어야 한다) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-5675573589406258~5283875905" />
+            android:value="ca-app-pub-5675573589406258~5057780664" />
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
