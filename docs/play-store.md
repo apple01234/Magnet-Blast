@@ -1,6 +1,6 @@
 # Google Play 등록 정보 모음 · 등록 방법
 
-패키지 `com.magnetblast.game` · 버전 1.1.0 (versionCode 2) · 무료 + 광고 + 인앱 구매
+패키지 `com.magnetblast.game` · 버전 1.1.0 (versionCode 3) · 무료 + 광고 + 인앱 구매
 
 ## 0. 준비물 (파일 위치)
 
@@ -12,7 +12,7 @@
 | 휴대폰 스크린샷 | `release/store/screenshots/ko/*.png`, `en/*.png` | 1080×1920, 8장씩 |
 | 출시 노트 | `release/store/release-notes-1.1.0.txt` | 13개 언어, 언어 태그 형식 |
 | 홍보 영상 (선택) | `release/chroma/magnet-blast-gameplay.mp4` | YouTube 에 올린 뒤 주소만 입력 |
-| 개인정보처리방침 | https://magnet-blast-pi.vercel.app/privacy.html | **연락처 이메일을 채워야 함** (아래 2-1) |
+| 개인정보처리방침 | https://magnet-blast-pi.vercel.app/privacy.html | 연락처 copycats0324@gmail.com |
 
 ## 1. 앱 만들기
 
@@ -27,7 +27,7 @@ Play Console → 앱 만들기
 
 ### 2-1. 개인정보처리방침
 - 주소: `https://magnet-blast-pi.vercel.app/privacy.html`
-- **지금은 페이지에 `[CONTACT EMAIL]` 자리표시자가 그대로 있습니다.** 공개해도 되는 연락용 이메일을 정해 채운 뒤 배포해야 심사를 통과합니다.
+- 연락처: copycats0324@gmail.com (게임 설정 화면에도 개인정보 처리방침 버튼이 있음)
 
 ### 2-2. 앱 액세스
 - "모든 기능을 특별한 액세스 권한 없이 이용할 수 있음" (로그인 없음)
@@ -68,7 +68,7 @@ Play Console → 앱 만들기
 ### 2-9. 앱 카테고리 · 연락처
 - 앱 유형: 게임 / 카테고리: **퍼즐**
 - 태그 (최대 5개): 퍼즐, 블록 퍼즐, 캐주얼, 싱글 플레이어, 오프라인
-- 이메일 주소: (공개 연락처, 필수)
+- 이메일 주소: `copycats0324@gmail.com`
 - 웹사이트: `https://magnet-blast-pi.vercel.app`
 
 ## 3. 기본 스토어 등록정보
@@ -178,7 +178,7 @@ Short sessions, big chain reactions. How far can your magnets take you?
 
 1. **내부 테스트**: 테스트 → 내부 테스트 → 새 버전 만들기
    - "Play 앱 서명" 사용 (Google 이 앱 서명 키 관리, 지금 AAB 는 업로드 키로 서명됨)
-   - AAB 업로드, 출시 이름 `1.1.0 (2)`, 출시 노트 붙여넣기
+   - AAB 업로드, 출시 이름 `1.1.0 (3)`, 출시 노트 붙여넣기
    - 테스터 이메일을 넣고 링크로 설치해 광고·결제를 확인
 2. **비공개 테스트 (개인 개발자 계정이면 필수)**: 2023년 11월 13일 이후 만든 개인 계정은 **테스터 12명 이상이 14일 연속** 참여한 비공개 테스트를 거쳐야 프로덕션 액세스를 신청할 수 있습니다. 조직 계정은 해당 없음.
 3. **프로덕션**: 국가/지역 선택 → 새 버전 만들기 (같은 AAB 또는 테스트 버전 승격) → 검토 전송. 첫 검토는 보통 며칠 걸립니다.
