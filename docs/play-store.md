@@ -13,6 +13,7 @@
 | 출시 노트 | `release/store/release-notes-1.1.0.txt` | 13개 언어, 언어 태그 형식 |
 | 홍보 영상 (선택) | `release/chroma/magnet-blast-gameplay.mp4` | YouTube 에 올린 뒤 주소만 입력 |
 | 개인정보처리방침 | https://magnet-blast-pi.vercel.app/privacy.html | 연락처 copycats0324@gmail.com |
+| 서비스 약관 | https://magnet-blast-pi.vercel.app/terms.html | 영어·한국어, 준거법 대한민국 |
 
 ## 1. 앱 만들기
 
