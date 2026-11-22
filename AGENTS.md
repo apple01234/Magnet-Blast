@@ -19,6 +19,7 @@
 - GitHub Actions 「Android release」(.github/workflows/android-release.yml, 수동 실행 또는 v* 태그)가 APK·AAB 를
   만들어 GitHub 릴리즈 v<versionName> 에 올린다. 서명 키 Secret 4개가 다 있으면 서명, 없으면 -unsigned 파일.
   2026-11-22: ANDROID_KEYSTORE_BASE64 는 아직 없음(사용자가 준 값이 키 파일이 아니었음) → 1.2.0 은 서명 없이 올렸고 사용자가 직접 서명.
+  진짜 키가 없으면 GitHub Secret 의 테스트 키(ANDROID_TEST_KEYSTORE_*)로 서명한 -test.apk 도 올린다(폰 설치용, Play 업로드 불가).
 - 웹은 Vercel(magnet-blast-pi.vercel.app)이 GitHub apple01234/Nexon_GAKI_AI 에 올라온 커밋을 자동 빌드한다.
   커밋 작성자가 사용자 GitHub 계정이 아니면 Vercel 이 막으므로 apple01234 noreply 메일로 커밋한다.
   사용자 결정(2026-11-22): 브랜치·PR 없이 항상 main 에서 작업하고 main 에 바로 올린다(= 실제 사이트 반영).
