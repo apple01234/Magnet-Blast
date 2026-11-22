@@ -16,13 +16,15 @@ export type SampleKey = typeof SAMPLE_KEYS[number];
 export type BgmKind = 'title' | 'game';
 export const bgmKey = (skinId: string, kind: BgmKind) => {
   const skin = skinById(skinId);
-  return `bgm_${skin.id}_${skin.langMusic ? lang().code : kind}`;
+  const src = skin.music ? skinById(skin.music) : skin; // 전용 곡이 없는 스킨은 빌려 온 스킨의 곡
+  return `bgm_${src.id}_${src.langMusic ? lang().code : kind}`;
 };
 const bgmUrl = (key: string) => `assets/audio/${key}.mp3`;
 // 스킨마다 음색이 다르다. 합성음은 파형·음 높이·음계를, 샘플은 재생 속도를 바꾼다
 const voice = () => skinById(profile.skin).voice;
 const MAJOR = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
 const MINOR = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
+const PENTA = [392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5]; // 솔라도레미 (수묵 스킨)
 
 // Web Audio 합성 (음정·리듬이 바뀌는 소리)
 let appHidden = false; // 앱이 뒤로 가 있는 동안에는 소리를 되살리지 않는다
@@ -114,11 +116,11 @@ const synth = (() => {
     shatter() { if (ready()) tone(lead(), 1500, 260, 0.18, 0.1); },
     chime(lines: number, comboN: number) {
       if (!ready()) return;
-      const sc = voice().minor ? MINOR : MAJOR;
+      const v = voice(), sc = v.pentatonic ? PENTA : v.minor ? MINOR : MAJOR;
       const k = Math.min(sc.length - 3, Math.max(0, comboN - 1));
       for (let i = 0; i < Math.min(3, lines + 1); i++) tone(lead(), sc[k + i], sc[k + i], 0.32, 0.14, i * 0.07);
     },
-    pluck(i: number) { if (ready()) { const f = 392 * Math.pow(2, Math.min(i, 24) / 12); tone(lead(), f, f * 1.01, 0.09, 0.09); tone('square', f * 2, f * 2, 0.03, 0.025); } },
+    pluck(i: number) { if (ready()) { const n = Math.min(i, 24), semi = voice().pentatonic ? Math.min(24, Math.floor(n / 5) * 12 + [0, 2, 4, 7, 9][n % 5]) : n, f = 392 * Math.pow(2, semi / 12); tone(lead(), f, f * 1.01, 0.09, 0.09); tone('square', f * 2, f * 2, 0.03, 0.025); } },
     count(i: number) { if (ready()) tone('square', 880 + i * 70, 880 + i * 70, 0.02, 0.03); },
     slam(m: number) { if (ready()) { tone('sawtooth', 110 + Math.min(m, 8) * 25, 55, 0.18, 0.18); noise(0.08, 0.2, 3000); } },
     land() { if (ready()) { tone('sine', 180, 70, 0.12, 0.25); noise(0.05, 0.12, 900); sub(0.35, 0.3); } },

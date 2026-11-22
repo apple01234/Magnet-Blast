@@ -21,6 +21,7 @@ import { levelOf, gainCardXp } from '../cards';
 import { recordRun, missionText, MISSION_BONUS } from '../missions';
 import type { CardType } from '../data';
 import type { RunStats } from '../logic';
+import { STAGES, stageById, stageGoalText, starRuleText, starsFor, STAGE_REWARD, type StageDef } from '../stages';
 
 // 레이아웃 (설계 좌표 720x1280 안)
 const BX = 50, BY = 300, BS = 620, PAD = 11, CS = (BS - PAD * 2) / N;
@@ -35,7 +36,7 @@ interface Drag { id: number; slot: number; piece: Piece; x: number; y: number; l
 interface BlockView { c: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; needle: Phaser.GameObjects.Image; pole: Phaser.GameObjects.Image; special: Phaser.GameObjects.Image; flash: Phaser.GameObjects.Image; key: string; seen: boolean }
 interface CardView { c: Phaser.GameObjects.Container; shine: Phaser.GameObjects.Image; baseX: number; hover: boolean; i: number }
 
-export interface GameStartData { mode?: Mode }
+export interface GameStartData { mode?: Mode; stage?: number }
 
 export class GameScene extends Phaser.Scene implements Fx {
   g!: MagnetGame;
@@ -101,7 +102,11 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   init(data: GameStartData) {
     this.mode = data.mode ?? 'normal';
+    if (data.stage) this.stageId = data.stage;
   }
+  stageId = 1; // 스테이지 모드에서 지금 스테이지
+  private bestLabel!: Phaser.GameObjects.Text;
+  stageDef() { return stageById(this.stageId) ?? STAGES[0]; }
 
   create() {
     this.views.clear();
@@ -139,9 +144,9 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.views.clear();
     this.runStart = performance.now();
     this.runDay = todayKey();
-    const seed = mode === 'daily' ? hashSeed('magnet-blast:' + this.runDay) : undefined;
-    const best = mode === 'daily' ? dailyToday().best : mode === 'time' ? profile.timeBest : profile.best;
-    this.g.newGame(mode, best, seed);
+    const seed = mode === 'daily' ? hashSeed('magnet-blast:' + this.runDay) : mode === 'stage' ? this.stageDef().seed : undefined;
+    const best = mode === 'daily' ? dailyToday().best : mode === 'time' ? profile.timeBest : mode === 'stage' ? 0 : profile.best;
+    this.g.newGame(mode, best, seed, mode === 'stage' ? this.stageDef() : null);
     this.committed = MagnetGameStatsZero();
     this.tweensQ.length = 0; // 이전 판에서 기다리던 연출은 버린다
     this.shownScore = 0;
@@ -150,8 +155,9 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.tallyQ.length = 0;
     this.setTallyIdle(true);
     this.tBaseText.setText('0'); this.tMultText.setText('×1');
-    this.tLabel.setText(mode === 'daily' ? t('hud.dailyTally', { n: DAILY_PIECES }) : '');
-    this.modeText.setText(mode === 'daily' ? t('hud.modeDaily', { date: todayKey().slice(5).replace('-', '/') }) : mode === 'tutorial' ? t('hud.modeTutorial') : mode === 'time' ? t('hud.modeTime') : '');
+    this.tLabel.setText(mode === 'daily' ? t('hud.dailyTally', { n: DAILY_PIECES }) : mode === 'stage' ? stageGoalText(this.stageDef()) : '');
+    this.modeText.setText(mode === 'daily' ? t('hud.modeDaily', { date: todayKey().slice(5).replace('-', '/') }) : mode === 'tutorial' ? t('hud.modeTutorial') : mode === 'time' ? t('hud.modeTime') : mode === 'stage' ? t('stage.hud', { n: this.stageId }) : '');
+    this.bestLabel.setText(mode === 'stage' ? t(`stage.k.${this.stageDef().goal.kind}` as Key) : t('common.best'));
     this.timerText.setVisible(mode === 'time'); this.timerIcon.setVisible(mode === 'time');
     this.timerShown = -1; this.feverShown = -1;
     this.feverBar.setVisible(mode !== 'tutorial'); this.feverIcon.setVisible(mode !== 'tutorial');
@@ -168,7 +174,8 @@ export class GameScene extends Phaser.Scene implements Fx {
     r.add(pause);
     this.modeText = text(this, DW / 2, 40, '', 22, C.dim);
     r.add(this.modeText);
-    r.add(text(this, 684, 30, t('common.best'), 18, C.dim, { origin: [1, 0.5] }));
+    this.bestLabel = text(this, 684, 30, t('common.best'), 18, C.dim, { origin: [1, 0.5] });
+    r.add(this.bestLabel);
     this.bestText = text(this, 684, 62, '0', 32, C.text, { origin: [1, 0.5] });
     r.add(this.bestText);
     this.scoreText = text(this, 36, 140, '0', 84, C.text, { origin: [0, 0.5] });
@@ -549,10 +556,13 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   statsChanged() {
     const g = this.g;
-    this.bestText.setText(fmt(g.best));
+    if (g.mode === 'stage' && g.stage) {
+      const n = g.stage.goal.n, v = Math.min(n, g.stageProgress());
+      this.bestText.setText(`${fmt(v)}/${fmt(n)}`).setColor(v >= n ? hex(C.green) : C.text);
+    } else this.bestText.setText(fmt(g.best)).setColor(C.text);
     this.chips.removeAll(true);
     const chips: [string, number][] = [];
-    if (g.mode === 'daily') chips.push([t('hud.blocksLeft', { n: Math.max(0, g.piecesLeft) }), C.blue]);
+    if (g.mode === 'daily' || g.mode === 'stage') chips.push([t('hud.blocksLeft', { n: Math.max(0, g.piecesLeft) }), C.blue]);
     if (g.mult > 1) chips.push([t('hud.x2', { n: g.multTurns }), C.yellow]);
     if (g.combo >= 2) chips.push([t('hud.combo', { n: g.combo }), C.red]);
     let x = 0;
@@ -577,6 +587,8 @@ export class GameScene extends Phaser.Scene implements Fx {
         cross: t('sel.cross'),
         hammer: t('sel.hammer'),
         color: t('sel.color'),
+        vortex: t('sel.vortex'),
+        laser: t('sel.laser'),
       };
       this.selectMsg.setText(msgs[s.type] ?? '');
       const lines = s.kind === 'lines';
@@ -652,8 +664,9 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (this.mode === 'tutorial' || this.g.over) return;
     // 이어하기 전에 이미 프로필에 반영한 몫은 빼고 센다
     const r = this.g.runStats, c = this.committed;
-    const live = { ...r, lines: r.lines - c.lines, bombs: r.bombs - c.bombs, shatter: r.shatter - c.shatter, cards: r.cards - c.cards, overloads: r.overloads - c.overloads };
-    this.announce(checkAchievements(ctxFrom(live, this.g.score)));
+    const live = { ...r, lines: r.lines - c.lines, bombs: r.bombs - c.bombs, shatter: r.shatter - c.shatter, cards: r.cards - c.cards, overloads: r.overloads - c.overloads,
+      fevers: r.fevers - c.fevers, chests: r.chests - c.chests, prisms: r.prisms - c.prisms, allClears: r.allClears - c.allClears };
+    this.announce(checkAchievements(ctxFrom(live, this.g.score, false, this.mode)));
   }
 
   private announce(list: typeof ACHIEVEMENTS) {
@@ -679,6 +692,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (this.mode === 'tutorial') return;
     const g = this.g;
     const daily = this.mode === 'daily', timed = this.mode === 'time';
+    const stageRes = this.mode === 'stage' ? this.commitStage() : null; // 별·보상을 먼저 저장 (업적이 읽도록)
     // 이번 판 기록을 프로필에 반영 (이어하기 후 다시 끝나면 늘어난 만큼만)
     const run = g.runStats, prev = this.committed;
     const delta = Object.fromEntries(Object.entries(run).map(([k, v]) => [k, v - prev[k as keyof RunStats]])) as unknown as RunStats;
@@ -687,8 +701,9 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (!prev.counted) tot.games++;
     tot.lines += delta.lines; tot.bombs += delta.bombs; tot.shatter += delta.shatter;
     tot.cards += delta.cards; tot.overloads += delta.overloads;
+    tot.fevers += delta.fevers; tot.chests += delta.chests; tot.prisms += delta.prisms; tot.allClears += delta.allClears;
     const coinTarget = Math.floor(g.score * ECONOMY.coinsPerScore);
-    const earned = coinTarget - prev.coins;
+    const earned = stageRes ? 0 : coinTarget - prev.coins; // 스테이지는 점수 코인 대신 별 보상
     let bonus = 0;
     let newBest = false;
     if (daily) {
@@ -698,11 +713,11 @@ export class GameScene extends Phaser.Scene implements Fx {
       if (!d.rewarded) { d.rewarded = true; bonus = ECONOMY.dailyReward; this.bumpStreak(); }
     } else if (timed) {
       if (g.score > profile.timeBest) { profile.timeBest = g.score; newBest = true; }
-    } else if (g.score > profile.best) { profile.best = g.score; newBest = true; }
+    } else if (!stageRes && g.score > profile.best) { profile.best = g.score; newBest = true; }
     this.committed = { ...run, coins: coinTarget, counted: true };
     addCoins(earned + bonus);
     save();
-    const got = checkAchievements(ctxFrom(MagnetGameStatsZero(), g.score, daily));
+    const got = checkAchievements(ctxFrom(MagnetGameStatsZero(), g.score, daily, this.mode));
     this.time.delayedCall(900, () => this.announce(got));
     // 오늘의 미션 (업적 알림 다음에)
     const misToasts: [string, string][] = missions.done.map((m) => [t('toast.mission', { n: m.reward }), missionText(m)]);
@@ -712,9 +727,78 @@ export class GameScene extends Phaser.Scene implements Fx {
       audio.sample('jingle_achieve', 0.7);
     }));
     if (newBest) this.time.delayedCall(700, () => audio.sample('jingle_best', 0.8));
+    if (stageRes) { this.showStageResult(stageRes); return; } // 스테이지는 순위표에 보내지 않는다
     // 순위표에 보낸다 (결과는 게임 오버 창에 나중에 채운다)
     const sent = submitScore({ mode: daily ? 'daily' : timed ? 'time' : 'normal', score: g.score, turns: Math.max(1, run.turns), seconds: Math.round((performance.now() - this.runStart) / 1000), day: daily ? this.runDay : undefined });
     this.showGameOver(earned + bonus, bonus, newBest, sent);
+  }
+
+  // 스테이지 결과: 별 기록과 보상(새로 딴 별마다 + 10·20·30 스테이지 첫 성공 보너스)을 저장
+  private commitStage() {
+    const st = this.stageDef(), g = this.g;
+    const stars = g.stageWon ? starsFor(st, Math.max(0, g.piecesLeft)) : 0;
+    const key = String(st.id);
+    if (!profile.stages) profile.stages = {};
+    const prevStars = profile.stages[key] ?? 0;
+    const milestone = stars > 0 && prevStars === 0 && st.id % 10 === 0 ? STAGE_REWARD.milestone : 0;
+    const coins = Math.max(0, stars - prevStars) * STAGE_REWARD.perStar + milestone;
+    if (stars > prevStars) profile.stages[key] = stars;
+    if (coins) addCoins(coins); else save();
+    return { st, stars, prevStars, coins, milestone };
+  }
+
+  private showStageResult(r: { st: StageDef; stars: number; prevStars: number; coins: number; milestone: number }) {
+    const g = this.g, won = r.stars > 0, next = won ? stageById(r.st.id + 1) : null;
+    const H = won ? (next ? 860 : 770) : 700, T = -H / 2;
+    const m = modal(this, 600, H);
+    this.overModal = m;
+    m.layer.setName('stageResult');
+    const b = m.box;
+    if (won) this.time.delayedCall(250, () => audio.sample('jingle_best', 0.8));
+    b.add(text(this, 0, T + 70, won ? t('stage.clear') : t('stage.fail'), 60, won ? C.yellowS : C.redS, { stroke: C.inkS, strokeW: 9, shadow: 5, maxW: 540 }));
+    b.add(text(this, 0, T + 140, `${t('stage.hud', { n: r.st.id })} · ${stageGoalText(r.st)}`, 22, C.dim, { font: BODY, bold: true, maxW: 540 }));
+    // 별 3개: 딴 별이 하나씩 튀어나온다
+    const stars = [-1, 0, 1].map((k, i) => {
+      const x = k * 150, y = T + 250 + (k ? 14 : 0), s = k ? 104 : 124;
+      b.add(this.add.image(x + 6, y + 6, 'k-star').setDisplaySize(s, s).setTint(C.ink));
+      const img = this.add.image(x, y, 'k-star').setDisplaySize(s, s).setTint(i < r.stars ? GOLD_HEX : C.paper2);
+      img.setName(`stageStar${i}`);
+      b.add(img);
+      return img;
+    });
+    stars.forEach((img, i) => {
+      if (i >= r.stars || reduced()) return;
+      const sc = img.scale;
+      img.setScale(0).setAngle(-40);
+      this.tweens.add({ targets: img, scale: sc, angle: 0, delay: 350 + i * 260, duration: 380, ease: 'Back.Out', onStart: () => audio.play('chime', i + 1, i + 2) });
+    });
+    b.add(text(this, 0, T + 340, starRuleText(r.st), 18, C.dim, { font: BODY, bold: true, maxW: 540 }));
+    const rows: [string, string][] = [
+      [t(`stage.k.${r.st.goal.kind}` as Key), `${fmt(Math.min(r.st.goal.n, g.stageProgress()))}/${fmt(r.st.goal.n)}`],
+      [t('stage.leftLabel'), fmt(Math.max(0, g.piecesLeft))],
+      [t('stage.scoreLabel'), fmt(g.score)],
+    ];
+    rows.forEach(([label, v], i) => {
+      const y = T + 400 + i * 44;
+      b.add(text(this, -230, y, label, 24, C.dim, { origin: [0, 0.5], font: BODY, bold: true, maxW: 300 }));
+      b.add(text(this, 230, y, v, 30, C.text, { origin: [1, 0.5] }));
+    });
+    if (won) {
+      const coinRow = this.add.container(0, T + 560);
+      coinRow.add(this.add.circle(-80, 0, 20, C.yellow).setStrokeStyle(4, C.ink));
+      coinRow.add(text(this, -80, 0, 'C', 20, inkOn(C.yellow)));
+      coinRow.add(text(this, -46, 0, `+${r.coins}`, 40, C.text, { origin: [0, 0.5] }));
+      const note = r.milestone ? t('stage.milestone', { n: r.milestone }) : !r.coins ? t('stage.noReward') : r.stars > r.prevStars && r.prevStars ? t('stage.newStars') : '';
+      if (note) coinRow.add(text(this, 0, 40, note, 18, C.dim, { font: BODY, bold: true, maxW: 520 }));
+      b.add(coinRow);
+    }
+    const list = () => { ads.afterGame(); this.scene.start('Stage'); };
+    const again = () => { ads.afterGame(); this.startRun('stage'); };
+    if (next) {
+      b.add(button(this, 0, H / 2 - 170, 460, 84, t('stage.next'), () => { ads.afterGame(); this.stageId = next.id; this.startRun('stage'); }, { color: C.red, icon: 'k-right', size: 32 }).setName('stageNext'));
+    }
+    b.add(button(this, -120, H / 2 - 70, 220, 80, t('over.again'), again, { color: next ? C.blue : C.red, size: 30 }).setName('stageAgain'));
+    b.add(button(this, 125, H / 2 - 70, 200, 80, t('stage.list'), list, { color: C.card, icon: 'k-star', size: 26, sound: 'back' }).setName('stageList'));
   }
 
   private bumpStreak() {
@@ -822,7 +906,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     b.add(button(this, 0, -120, 380, 80, t('pause.resume'), resume, { color: C.red, size: 32 }).setName('resume'));
     b.add(button(this, 0, -15, 380, 76, t('pause.restart'), () => { m.close(); this.paused = false; this.startRun(this.mode === 'tutorial' ? 'normal' : this.mode); }, { color: C.blue, size: 28 }));
     b.add(button(this, 0, 85, 380, 76, t('pause.settings'), () => openSettings(this), { color: C.card, icon: 'k-gear', size: 28 }));
-    b.add(button(this, 0, 185, 380, 76, t('pause.quit'), () => { this.scene.start('Title'); }, { color: C.card, icon: 'k-home', size: 28, sound: 'back' }));
+    b.add(button(this, 0, 185, 380, 76, t('pause.quit'), () => { this.scene.start(this.mode === 'stage' ? 'Stage' : 'Title'); }, { color: C.card, icon: 'k-home', size: 28, sound: 'back' }));
   }
 
   // 그리기

@@ -963,13 +963,13 @@ async function funFeatures(browser) {
   // 'games' 미션은 2판 해 둔 것으로
   const p0 = await hook(page, 'profile');
   await hook(page, 'setProfile', { missions: { ...p0.missions, progress: ids.map((id) => (id === 'games' ? 2 : 0)) } });
-  const mode = ids.includes('daily') ? 'daily' : ids.includes('time') ? 'time' : 'normal';
+  const mode = ids.includes('daily') ? 'daily' : ids.includes('time') || ids.includes('timeLines') ? 'time' : 'normal';
   await hook(page, 'start', mode);
   await waitState(page, `s => s.mode === "${mode}" && s.tray.length === 3`);
   const coinsBefore = (await hook(page, 'profile')).coins;
   await page.evaluate(() => {
     const g = window.__mbScene.g;
-    Object.assign(g.runStats, { lines: 99, bombs: 99, shatter: 99, cards: 99, fevers: 99, chests: 99, maxCombo: 99, turns: 50 });
+    Object.assign(g.runStats, { lines: 99, bombs: 99, shatter: 99, cards: 99, fevers: 99, chests: 99, maxCombo: 99, turns: 99, prisms: 99, allClears: 99, maxChain: 99 });
     g.score = 99999;
     g.endGame();
   });

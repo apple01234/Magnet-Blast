@@ -7,7 +7,9 @@ import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
 import { Backdrop } from '../backdrop';
 import { openSettings, openLanguage } from '../settings';
 import { ACHIEVEMENTS } from '../achievements';
-import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView } from '../ui';
+import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView, inkBox, inkOn } from '../ui';
+import { GOLD_HEX } from '../logic';
+import { totalStars } from './StageScene';
 import { t, lang } from '../i18n';
 import { flushPending } from '../ranking';
 import { missionsDone } from '../missions';
@@ -81,9 +83,18 @@ export class TitleScene extends Phaser.Scene {
     root.add(text(this, 684, 38, t('common.best'), 18, C.dim, { origin: [1, 0.5] }));
     root.add(text(this, 684, 70, fmt(profile.best), 32, C.text, { origin: [1, 0.5] }));
 
-    const play = button(this, DW / 2, 690, 420, 100, profile.tutorialDone ? t('title.start') : t('title.startFirst'), () => this.startGame(profile.tutorialDone ? 'normal' : 'tutorial'), { color: C.red, size: 46 });
+    const play = button(this, DW / 2 - 85, 690, 350, 100, profile.tutorialDone ? t('title.start') : t('title.startFirst'), () => this.startGame(profile.tutorialDone ? 'normal' : 'tutorial'), { color: C.red, size: 46 });
     play.setName('play');
     root.add(play);
+    // 스테이지 모드: 모은 별 딱지를 모서리에 붙인다
+    const stage = button(this, DW / 2 + 180, 690, 160, 100, t('title.stage'), () => this.scene.start('Stage'), { color: C.yellow, size: 26 });
+    stage.setName('stage');
+    const sb = this.add.container(58, -50).setAngle(8);
+    sb.add(inkBox(this.add.graphics(), -46, -18, 92, 36, C.card, { r: 18, shadow: 3, line: 3 }));
+    sb.add(this.add.image(-24, 0, 'k-star').setDisplaySize(24, 24).setTint(GOLD_HEX));
+    sb.add(text(this, 12, 0, String(totalStars()), 20, inkOn(C.card), { maxW: 50 }));
+    stage.add(sb);
+    root.add(stage);
     const d = dailyToday();
     const daily = button(this, DW / 2 - 135, 812, 250, 84, t('title.daily'), () => this.startGame('daily'), { color: C.blue, icon: 'gi-calendar', size: 26 });
     daily.setName('daily');
@@ -109,7 +120,7 @@ export class TitleScene extends Phaser.Scene {
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
     if (!profile.langChosen) openLanguage(this, redraw);
     root.add(button(this, 200, 1200, 300, 70, t('title.missions', { a: missionsDone(), b: 3 }), () => this.scene.start('Missions'), { color: C.yellow, icon: 'gi-checklist', size: 24 }).setName('missions'));
-    root.add(text(this, 40, 1256, 'v1.1', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    root.add(text(this, 40, 1256, 'v1.2', 16, C.dim, { origin: [0, 0.5], font: BODY }));
 
     audio.music('title');
     flushPending();

@@ -39,10 +39,11 @@ export class ShopScene extends Phaser.Scene {
 
   private drawGrid() {
     this.grid.removeAll(true);
-    // 두 칸씩 놓고, 남는 마지막 스킨(퐁크)은 가로로 넓은 특별 카드
-    SKINS.forEach((skin, i) => {
-      const last = i === SKINS.length - 1 && i % 2 === 0;
-      const x = last ? DW / 2 : DW / 2 + (i % 2 ? 165 : -165), y = 262 + Math.floor(i / 2) * 228;
+    // 값 순서로 세 칸씩 놓고, 남는 마지막 스킨(가장 비싼 퐁크)은 가로로 넓은 특별 카드
+    const list = [...SKINS].sort((a, b) => a.price - b.price);
+    list.forEach((skin, i) => {
+      const last = i === list.length - 1 && i % 3 === 0;
+      const x = last ? DW / 2 : DW / 2 + ((i % 3) - 1) * 227, y = 264 + Math.floor(i / 3) * 228;
       this.grid.add(this.skinCard(skin, x, y, last));
     });
   }
@@ -54,24 +55,24 @@ export class ShopScene extends Phaser.Scene {
     const th = skin.theme;
     // 카드 바탕 = 그 스킨의 배경색, 블록 뒤 = 그 스킨의 보드 색
     // 넓은 카드: 왼쪽에 블록, 오른쪽에 이름·설명·버튼
-    const W = wide ? 622 : 292, px = wide ? -150 : 0;
-    const g = inkBox(this.add.graphics(), -W / 2, -116, W, 224, th.paper, { r: 12, line: equipped ? 7 : 4 });
-    if (wide) g.fillStyle(th.plate).fillRoundedRect(px - 140, -102, 280, 196, 10);
-    else g.fillStyle(th.plate).fillRoundedRect(-118, -106, 236, 104, 10);
+    const W = wide ? 666 : 212, px = wide ? -170 : 0;
+    const g = inkBox(this.add.graphics(), -W / 2, -110, W, 216, th.paper, { r: 12, line: equipped ? 7 : 4 });
+    if (wide) g.fillStyle(th.plate).fillRoundedRect(px - 145, -97, 290, 190, 10).fillStyle(th.cellA).fillRoundedRect(px - 139, -91, 278, 178, 6);
+    else g.fillStyle(th.plate).fillRoundedRect(-94, -98, 188, 96, 10).fillStyle(th.cellA).fillRoundedRect(-89, -93, 178, 86, 6);
     c.add(g);
-    // 블록 두 줄을 보드 색 판(-106 ~ -2) 안 가운데에 둔다
-    const s = wide ? 56 : 42, k = s / CELL_IN_TEX, midY = wide ? -4 : -54;
+    // 블록 두 줄을 보드 색 판(-98 ~ -2) 안 가운데에 둔다
+    const s = wide ? 56 : 38, k = s / CELL_IN_TEX, midY = wide ? -2 : -50;
     const cells: [number, number, number, boolean, boolean][] = [[-1.5, 0, 0, false, false], [-0.5, 0, 3, false, true], [0.5, 0, 4, false, false], [1.5, 0, 5, false, false], [-0.5, -1, 6, false, false], [0.5, -1, 0, true, false]];
     for (const [cx, cy, col, gold, mag] of cells) {
       const by = midY + (cy + 0.5) * s;
       c.add(this.add.image(px + cx * s, by, blockKey(skin.id, col, gold)).setScale(k));
       if (mag) c.add(this.add.image(px + cx * s, by, 'needle').setScale(k).setRotation(0.8));
     }
-    const tx = wide ? 150 : 0;
-    c.add(text(this, tx, wide ? -66 : 24, t(`skin.${skin.id}` as Key), wide ? 40 : 26, th.text, { maxW: 260 }));
+    const tx = wide ? 160 : 0;
+    c.add(text(this, tx, wide ? -62 : 22, t(`skin.${skin.id}` as Key), wide ? 40 : 24, th.text, { maxW: wide ? 280 : 192 }));
     if (skin.langMusic) c.add(text(this, tx, -18, t('shop.langSong'), 20, th.dim, { font: BODY, bold: true, maxW: 280 }));
     const label = equipped ? t('shop.inUse') : owned ? t('shop.use') : skin.price.toLocaleString('en-US');
-    const btn = button(this, tx, wide ? 48 : 74, 220, 50, label, () => this.onSkin(skin), {
+    const btn = button(this, tx, wide ? 48 : 70, wide ? 220 : 184, wide ? 50 : 48, label, () => this.onSkin(skin), {
       color: equipped ? C.card : owned ? C.green : C.red, size: 22,
       icon: !owned ? 'gi-two-coins' : undefined, sound: null,
     });

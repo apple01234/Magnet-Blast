@@ -79,9 +79,19 @@ export class RankScene extends Phaser.Scene {
   // 이름 바꾸기 창. 글자 입력은 Phaser 에 없어서 HTML 입력칸을 창 위에 겹쳐 놓는다
   private changeNick(nameText: Phaser.GameObjects.Text) {
     const W = 560, H = 420;
+    // 키보드가 올라오면 창 높이가 줄어 게임 화면 전체가 다시 배치되며 깨진다.
+    // 입력하는 동안은 게임 영역 크기를 지금 픽셀 값으로 고정하고, 창은 키보드에 가리지 않게 위쪽에 띄운다
+    const gameEl = document.getElementById('game');
+    const prevStyle = gameEl?.style.cssText ?? '';
+    if (gameEl) {
+      const gr = gameEl.getBoundingClientRect();
+      Object.assign(gameEl.style, { width: `${gr.width}px`, height: `${gr.height}px`, bottom: 'auto' });
+    }
     const m = modal(this, W, H, 200);
     m.layer.setName('nickModal');
     const b = m.box;
+    const vh = this.scale.height / ZOOM;
+    b.y = Math.min(vh / 2, Math.max(H / 2 + 24, vh * 0.3));
     b.add(text(this, 0, -H / 2 + 60, t('nick.title'), 40, C.text, { maxW: W - 60 }));
     b.add(text(this, 0, -H / 2 + 112, t('nick.hint'), 18, C.dim, { font: BODY, bold: true, maxW: W - 60 }));
     b.add(inkBox(this.add.graphics(), -220, -44, 440, 72, 0xffffff, { shadow: 0, line: 3 }));
@@ -99,12 +109,12 @@ export class RankScene extends Phaser.Scene {
       font: `700 20px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`, color: '#1f1d1a', userSelect: 'text', webkitUserSelect: 'text',
     });
     document.body.appendChild(input);
-    // 창 가운데 입력칸 자리에 맞춰 놓는다 (창은 화면 가운데에 있다)
+    // 창 안 입력칸 자리에 맞춰 놓는다
     const place = () => {
       const rect = this.game.canvas.getBoundingClientRect();
       const k = (rect.width / this.scale.width) * ZOOM;
       Object.assign(input.style, {
-        left: `${rect.left + rect.width / 2 - 210 * k}px`, top: `${rect.top + rect.height / 2 - 40 * k}px`,
+        left: `${rect.left + (b.x - 210) * k}px`, top: `${rect.top + (b.y - 40) * k}px`,
         width: `${420 * k}px`, height: `${64 * k}px`, fontSize: `${Math.round(28 * k)}px`,
       });
     };
@@ -117,6 +127,8 @@ export class RankScene extends Phaser.Scene {
       window.removeEventListener('resize', place);
       input.remove();
       m.close();
+      if (gameEl) gameEl.style.cssText = prevStyle;
+      window.scrollTo(0, 0); // iOS 가 입력칸을 보이려고 밀어 올린 화면을 되돌린다
     };
     const submit = async () => {
       if (busy) return;
