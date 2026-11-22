@@ -83,6 +83,7 @@ export class RankScene extends Phaser.Scene {
     // 입력하는 동안은 게임 영역 크기를 지금 픽셀 값으로 고정하고, 창은 키보드에 가리지 않게 위쪽에 띄운다
     const gameEl = document.getElementById('game');
     const prevStyle = gameEl?.style.cssText ?? '';
+    const openH = window.innerHeight; // 키보드가 올라오기 전 창 높이
     if (gameEl) {
       const gr = gameEl.getBoundingClientRect();
       Object.assign(gameEl.style, { width: `${gr.width}px`, height: `${gr.height}px`, bottom: 'auto' });
@@ -123,12 +124,25 @@ export class RankScene extends Phaser.Scene {
     setTimeout(() => { input.focus(); input.select(); }, 50);
 
     let busy = false;
-    const close = () => {
-      window.removeEventListener('resize', place);
-      input.remove();
-      m.close();
+    // 고정을 풀 때: 키보드가 아직 내려가는 중이면(창이 아직 낮으면) 그 낮은 크기로 화면을 다시 짜서 깨진다.
+    // 창 높이가 원래대로 돌아온 뒤에 푼다
+    const unfreeze = () => {
+      if (window.innerHeight < openH - 40) return;
+      window.removeEventListener('resize', unfreeze);
+      window.removeEventListener('orientationchange', release);
       if (gameEl) gameEl.style.cssText = prevStyle;
       window.scrollTo(0, 0); // iOS 가 입력칸을 보이려고 밀어 올린 화면을 되돌린다
+    };
+    // 화면을 돌리면 원래 높이와 비교할 수 없으므로 바로 푼다
+    const release = () => { window.removeEventListener('resize', unfreeze); window.removeEventListener('orientationchange', release); if (gameEl) gameEl.style.cssText = prevStyle; };
+    const close = () => {
+      window.removeEventListener('resize', place);
+      input.blur(); // 키보드를 내린다
+      input.remove();
+      m.close();
+      window.addEventListener('resize', unfreeze);
+      window.addEventListener('orientationchange', release);
+      unfreeze();
     };
     const submit = async () => {
       if (busy) return;

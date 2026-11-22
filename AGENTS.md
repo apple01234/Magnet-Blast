@@ -16,7 +16,7 @@
 - 1.3.0 스테이지 난이도 조정: 블록 수·별 기준을 줄이고 20·28(판 비우기) 판을 새로 짜고 24 를 콤보 5 로.
   확인은 /tmp 의 헤드리스 봇(탐욕·빔 탐색)으로 했다. 뒤 스테이지는 미리 계산해야 풀리는 판이 있다.
 - 사용자 취향: 서브컬처풍 디자인.
-- 앱 버전: versionCode 14 / 1.3.1 (타이틀 v1.3, 순위표 서버를 Vercel+Neon 으로). 1.3.0 = 13, 1.2.0 = 12. APK 는 여기서 못 만들고
+- 앱 버전: versionCode 15 / 1.3.2 (타이틀 v1.3, 이름 입력 후 키보드가 내려가기 전 화면 깨짐 수정). 1.3.1 = 14 (순위표 Vercel+Neon), 1.3.0 = 13, 1.2.0 = 12. APK 는 여기서 못 만들고
   사용자 PC 에서 `npm run android:release` 로 만든다(README 「출시」).
 - GitHub Actions 「Android release」(.github/workflows/android-release.yml, 수동 실행 또는 v* 태그)가 APK·AAB 를
   만들어 GitHub 릴리즈 v<versionName> 에 올린다. 서명 키 Secret 4개가 다 있으면 서명, 없으면 -unsigned 파일.

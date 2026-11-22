@@ -675,6 +675,25 @@ async function ranking(browser) {
   assert.strictEqual((await hook(page, 'profile')).nick, 'Magnet Kid');
   console.log('  ✓ 이름 바꾸기 (금지어·중복 이름 거절, 저장)');
 
+  // 4-2) 휴대폰 키보드: 창이 낮아져도 화면을 다시 짜지 않고, 키보드가 내려가기 전에 저장해도 깨지지 않는다
+  const vp = page.viewportSize();
+  const canvasSize = () => page.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return [Math.round(c.width), Math.round(c.height)]; });
+  const before = await canvasSize();
+  await clickButton(page, 'nickChange');
+  await page.waitForSelector('#nick-input');
+  await page.setViewportSize({ width: vp.width, height: Math.round(vp.height * 0.55) }); // 키보드가 올라옴
+  await page.waitForTimeout(300);
+  assert.deepStrictEqual(await canvasSize(), before, '입력 중에는 게임 화면 크기 그대로');
+  await page.fill('#nick-input', 'Magnet Kid2');
+  await page.press('#nick-input', 'Enter'); // 키보드가 아직 올라와 있는 동안 저장
+  await waitFn(page, "mb => mb.texts().includes('Name: Magnet Kid2')");
+  await page.waitForTimeout(300);
+  assert.deepStrictEqual(await canvasSize(), before, '키보드가 내려가기 전에는 고정을 풀지 않음');
+  await page.setViewportSize(vp); // 키보드가 내려감
+  await waitFn(page, "() => document.getElementById('game').style.cssText === ''");
+  assert.deepStrictEqual(await canvasSize(), before);
+  console.log('  ✓ 이름 입력 중 휴대폰 키보드: 화면이 깨지지 않음');
+
   // 5) 연결이 안 되면: 순위표는 다시 시도 버튼, 점수는 저장했다가 다음에 보낸다
   fake.offline = true;
   await clickButton(page, 'tab-weekly');
