@@ -28,10 +28,13 @@ jobs:
           java-version: 21
           cache: gradle
 
-      - uses: android-actions/setup-android@v3
-
+      # 러너에 미리 깔린 Android SDK 를 쓴다 (setup-android 는 sdkmanager 'tools' 설치에서 실패함)
       - name: Android SDK 36
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          ls "$ANDROID_HOME/build-tools"
 
       - name: 서명 키 준비 (키가 없으면 서명 없이 빌드)
         id: key
