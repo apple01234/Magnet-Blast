@@ -865,7 +865,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       b.add(dbl);
       y += 92;
     }
-    // 이어하기: 한 판에 한 번, 보상형 광고를 끝까지 보면 (광고가 없는 웹에서는 버튼 없음)
+    // 이어하기: 한 판에 한 번, 보상형 광고를 끝까지 보면 (보상형 광고가 없는 웹에서는 버튼 없음)
     if (showRevive) {
       const rv = button(this, 0, y, 460, 72, t('over.reviveAd'), async () => {
         rv.setEnabled(false);
