@@ -120,7 +120,7 @@ export class TitleScene extends Phaser.Scene {
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
     if (!profile.langChosen) openLanguage(this, redraw);
     root.add(button(this, 200, 1200, 300, 70, t('title.missions', { a: missionsDone(), b: 3 }), () => this.scene.start('Missions'), { color: C.yellow, icon: 'gi-checklist', size: 24 }).setName('missions'));
-    root.add(text(this, 40, 1256, 'v1.2', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    root.add(text(this, 40, 1256, 'v1.3', 16, C.dim, { origin: [0, 0.5], font: BODY }));
 
     audio.music('title');
     flushPending();

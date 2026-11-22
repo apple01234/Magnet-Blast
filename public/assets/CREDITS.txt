@@ -8,6 +8,10 @@
 - 키 아트·스토어 그래픽 → release/store/, og.png (ElevenLabs Creative 이미지 생성)
   프롬프트 전체: scripts/elevenlabs-prompts.mjs
 
+[Google Lyria 3 Pro 로 만든 것] (BAZE 게이트웨이, 가사 없음)
+- 배경음악 6곡 → audio/bgm_magical_*, bgm_pixel_*, bgm_ink_* (마법소녀·8비트·수묵 스킨 전용)
+  (-16 LUFS, 모노 64kbps, 타이틀 60초·게임 90초로 자르고 끝 3초 페이드)
+
 [오리지널 퐁크 노래] 프로젝트 소유자 제공
 - 언어별 퐁크 13곡 → audio/bgm_phonk_<언어>.mp3 (퐁크 스킨 전용, -16 LUFS·96kbps 로 변환)
 

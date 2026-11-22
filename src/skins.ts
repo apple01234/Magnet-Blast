@@ -45,17 +45,17 @@ export const SKINS: Skin[] = [
     theme: { paper: 0x09070d, paper2: 0x241133, card: 0x1a0f26, ink: 0x000000, text: '#f3ecff', dim: '#9a86b5', light: '#f3ecff', plate: 0x07050b, cellA: 0x1d1528, cellB: 0x181121, rivet: 0xff1f4b, red: 0xe0143c, blue: 0x7b2cff, yellow: 0xe8e4f0, green: 0x18c98a, grid: 0x9b3cff },
     voice: { wave: 'square', pitch: 0.84, rate: 0.82, minor: true, cowbell: true, drive: true } },
   // 마법소녀 별빛: 보랏빛 밤하늘에 라벤더·민트·핑크. 반짝이 별이 박힌 말랑한 젤리 블록, 맑은 종소리
-  { id: 'magical', price: 1500, style: 'magical', music: 'candy',
+  { id: 'magical', price: 1500, style: 'magical',
     colors: ['#ff4d6a', '#ffa25e', '#ffe066', '#72e39a', '#62b0ff', '#a98bff', '#ff8ee0', '#4fe0d2'],
     theme: { paper: 0x2a2150, paper2: 0x4a3c82, card: 0x3a2e6c, ink: 0x140e2e, text: '#fdf3ff', dim: '#b8a8e2', light: '#fdf3ff', plate: 0x1b1540, cellA: 0x282058, cellB: 0x231c4f, rivet: 0xffc7f0, red: 0xff7eb6, blue: 0x8fb4ff, yellow: 0xffe08a, green: 0x6fe6c8, grid: 0xc9a8ff },
     voice: { wave: 'sine', pitch: 1.4, rate: 1.15, bell: true } },
   // 8비트 도트: 오래된 게임기 남색 화면, 거친 도트 블록과 칩튠 사각파
-  { id: 'pixel', price: 1000, style: 'pixel', music: 'neon',
+  { id: 'pixel', price: 1000, style: 'pixel',
     colors: ['#e43b44', '#f77622', '#fee761', '#63c74d', '#3e8ed0', '#9a4fd6', '#f56fc6', '#2ce8c5'],
     theme: { paper: 0x1a1c2c, paper2: 0x333c57, card: 0x29304f, ink: 0x000000, text: '#f4f4f4', dim: '#94b0c2', light: '#f4f4f4', plate: 0x0b0c16, cellA: 0x1d2036, cellB: 0x181a2e, rivet: 0x38b764, red: 0xe43b44, blue: 0x3b5dc9, yellow: 0xffcd75, green: 0x38b764, grid: 0x41a6f6 },
     voice: { wave: 'square', pitch: 1.1, rate: 1.1 } },
   // 수묵 동양풍: 한지 바탕, 먹 테두리, 번진 물감 블록과 붉은 낙관. 5음 음계의 뜯는 소리
-  { id: 'ink', price: 2000, style: 'ink', music: 'gem',
+  { id: 'ink', price: 2000, style: 'ink',
     colors: ['#c8372d', '#de7a2c', '#e2b23a', '#4f9a5a', '#3a6ea8', '#7a4f9a', '#d0628f', '#2f9a92'],
     theme: { paper: 0xf2e9d4, paper2: 0xe2d4b6, card: 0xfbf6ea, ink: 0x1a1714, text: '#1a1714', dim: '#7d7262', light: '#fbf6ea', plate: 0x3a332c, cellA: 0xe9dec4, cellB: 0xe3d7bb, rivet: 0xc8372d, red: 0xc8372d, blue: 0x2f4f7a, yellow: 0xd9a63a, green: 0x4f8a5a, grid: 0x1a1714 },
     voice: { wave: 'triangle', pitch: 0.9, rate: 0.95, bell: true, pentatonic: true } },

@@ -81,7 +81,7 @@ export const STAGES: StageDef[] = [
   // 6~10
   S(6, 20, 'score', 1500, [5, 8]),
   S(7, 24, 'lines', 6, [4, 8], { mag: 0.2 }),
-  S(8, 18, 'shatter', 6, [5, 9], { mag: 0.6, board: [
+  S(8, 14, 'shatter', 6, [4, 8], { mag: 0.6, board: [
     'n.s..n.s',
     '........',
     's......n',
@@ -112,7 +112,7 @@ export const STAGES: StageDef[] = [
     '........',
   ] }),
   // 11~15
-  S(11, 16, 'chests', 3, [6, 10], { special: 0.3, board: [
+  S(11, 11, 'chests', 3, [4, 7], { special: 0.3, board: [
     '........',
     '........',
     '........',
@@ -134,7 +134,7 @@ export const STAGES: StageDef[] = [
     'bbbb.bb.',
     'ccccccc.',
   ] }),
-  S(15, 22, 'shatter', 6, [5, 9], { mag: 0.6, board: [
+  S(15, 15, 'shatter', 6, [5, 8], { mag: 0.6, board: [
     'n.n..s.s',
     '........',
     'n......s',
@@ -145,7 +145,7 @@ export const STAGES: StageDef[] = [
     's.s..n.n',
   ] }),
   // 16~20
-  S(16, 26, 'combo', 4, [12, 18], { mag: 0.15, board: [
+  S(16, 16, 'combo', 4, [8, 11], { mag: 0.15, board: [
     '........',
     '........',
     '........',
@@ -165,9 +165,9 @@ export const STAGES: StageDef[] = [
     'aaaPaa.a',
     'dddddd.d',
   ] }),
-  S(18, 26, 'bombs', 8, [5, 9], { mag: 0.55 }),
+  S(18, 21, 'bombs', 8, [5, 8], { mag: 0.55 }),
   S(19, 30, 'score', 5000, [6, 10]),
-  S(20, 18, 'allClear', 1, [8, 12], { mag: 0, special: 0, cards: ['reroll', 'reroll'], board: [
+  S(20, 18, 'allClear', 1, [10, 13], { mag: 0, special: 0, cards: ['reroll', 'reroll'], board: [
     '........',
     '........',
     '........',
@@ -175,11 +175,11 @@ export const STAGES: StageDef[] = [
     '........',
     '........',
     'aaaa..aa',
-    'bbbb..bb',
+    'aaa...aa',
   ] }),
   // 21~25
   S(21, 36, 'lines', 11, [5, 10], { mag: 0.25 }),
-  S(22, 24, 'chests', 4, [9, 14], { special: 0.16, board: [
+  S(22, 17, 'chests', 4, [5, 9], { special: 0.16, board: [
     '........',
     '........',
     '........',
@@ -189,7 +189,7 @@ export const STAGES: StageDef[] = [
     'bbCb.bbb',
     'cccc.ccc',
   ] }),
-  S(23, 28, 'shatter', 14, [6, 10], { mag: 0.6, board: [
+  S(23, 22, 'shatter', 14, [5, 8], { mag: 0.6, board: [
     'n.n..s.s',
     '........',
     'n......s',
@@ -199,7 +199,7 @@ export const STAGES: StageDef[] = [
     '........',
     's.s..n.n',
   ] }),
-  S(24, 30, 'combo', 4, [6, 10], { mag: 0.1, board: [
+  S(24, 24, 'combo', 5, [8, 12], { mag: 0.1, board: [
     '........',
     '........',
     '.aaaaaaa',
@@ -209,7 +209,7 @@ export const STAGES: StageDef[] = [
     'eee..eee',
     'ffff..ff',
   ] }),
-  S(25, 30, 'bombs', 7, [6, 10], { mag: 0.55, board: [
+  S(25, 24, 'bombs', 7, [5, 8], { mag: 0.55, board: [
     '........',
     '........',
     '........',
@@ -222,15 +222,15 @@ export const STAGES: StageDef[] = [
   // 26~30
   S(26, 32, 'score', 8000, [6, 10]),
   S(27, 42, 'lines', 12, [5, 10], { mag: 0.3 }),
-  S(28, 20, 'allClear', 1, [8, 12], { mag: 0, special: 0, cards: ['cross', 'reroll'], board: [
+  S(28, 20, 'allClear', 1, [11, 15], { mag: 0, special: 0, cards: ['reroll'], board: [
+    '........',
+    '........',
+    '........',
+    '........',
     '........',
     '.......e',
-    '.......e',
-    '.......e',
-    '.......e',
-    '.......e',
-    'cccc..cc',
-    'dddd..dd',
+    'cccc...e',
+    'ccc....e',
   ] }),
   S(29, 32, 'shatter', 10, [6, 10], { mag: 0.6 }),
   S(30, 40, 'score', 10000, [8, 12]),
