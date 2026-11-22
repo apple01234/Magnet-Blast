@@ -3,10 +3,11 @@
 import {
   N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, SCORE, CHAIN_STEP, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
   CARD_INFO, SHAPES, SHAPE_LIST, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, keepChance, type CardType,
-  FEVER, SPECIAL, TIME_ATTACK,
+  FEVER, SPECIAL, TIME_ATTACK, STORM_MAKE, VORTEX_R, LASER_BLOCK,
 } from './data';
 import { mulberry32 } from './rng';
 import { t } from './i18n';
+import { goalValue, type StageDef } from './stages';
 
 export type Pole = 'N' | 'S';
 export interface Mag { d: number; angle: number }
@@ -17,7 +18,7 @@ export interface Block {
 }
 export interface PieceCell { x: number; y: number; d: number | null; fixed: Pole | null; special: Special | null }
 export interface Piece { key: string; w: number; h: number; gold: boolean; color: number; cells: PieceCell[] }
-export type Mode = 'normal' | 'daily' | 'tutorial' | 'time';
+export type Mode = 'normal' | 'daily' | 'tutorial' | 'time' | 'stage';
 export interface RunStats { lines: number; bombs: number; shatter: number; maxCombo: number; maxChain: number; cards: number; overloads: number; turns: number; fevers: number; chests: number; prisms: number; allClears: number }
 export interface SelectMode { cardIndex: number; type: CardType; kind: 'lines' | 'cell'; axis: 'row' | 'col'; lines: { axis: 'row' | 'col'; idx: number }[] }
 interface TurnStats { clears: number; attracts: number; oob: number; chain: number; overloaded?: boolean }
@@ -65,6 +66,8 @@ export class MagnetGame {
   busy = false; over = false; selectMode: SelectMode | null = null;
   mode: Mode = 'normal';
   piecesLeft = Infinity;
+  stage: StageDef | null = null; // 스테이지 모드의 스테이지
+  stageWon = false; // 스테이지 목표를 채워서 끝났는지
   revived = false;
   fever = 0; // 피버 게이지 0~FEVER.max
   feverMs = 0; // 남은 피버 시간 (0 이면 피버 아님)
@@ -98,8 +101,10 @@ export class MagnetGame {
   }
 
   // 생성
-  newGame(mode: Mode, best: number, seed?: number) {
+  newGame(mode: Mode, best: number, seed?: number, stage?: StageDef | null) {
     this.mode = mode;
+    this.stage = mode === 'stage' ? stage ?? null : null;
+    this.stageWon = false;
     this.board = Array.from({ length: N }, () => Array(N).fill(null));
     this.hand = [];
     this.score = 0; this.combo = 0; this.mult = 1; this.multTurns = 0;
@@ -112,11 +117,35 @@ export class MagnetGame {
     this.runStats = MagnetGame.emptyStats();
     this.evlog.length = 0;
     this.rng = mulberry32(seed ?? Date.now());
+    if (this.stage) {
+      this.piecesLeft = this.stage.pieces;
+      if (this.stage.board) this.loadRows(this.stage.board);
+      this.hand = [...(this.stage.cards ?? [])];
+    }
     this.refillTray();
   }
 
+  // 스테이지 처음 판 (stages.ts 의 글자 형식)
+  loadRows(rows: string[]) {
+    const make = (ch: string): Block | null => {
+      if (ch === '.') return null;
+      if (ch === 'G') return this.newBlock(-1, true, null);
+      if (ch === 'C' || ch === 'P') return this.newBlock(1, false, null, null, ch === 'C' ? 'chest' : 'prism');
+      if (ch === '#') return this.newBlock(0, false, null);
+      if (ch === 'B') return this.newBlock(4, false, null);
+      if (ch === 'n' || ch === 's') return this.newBlock(2, false, null, ch.toUpperCase() as Pole);
+      if (ch >= '0' && ch <= '7') return this.newBlock(4, false, Number(ch));
+      return this.newBlock((ch.charCodeAt(0) - 97) % COLOR_COUNT, false, null);
+    };
+    this.board = Array.from({ length: N }, (_, y) => Array.from({ length: N }, (_, x) => make(rows[y]?.[x] ?? '.')));
+  }
+
+  // 스테이지 목표 진행도
+  stageProgress() { return this.stage ? goalValue(this.stage.goal.kind, this.runStats, this.score) : 0; }
+  stageGoalMet() { return !!this.stage && this.stageProgress() >= this.stage.goal.n; }
+
   // 난이도 단계 (0부터). 튜토리얼은 늘 0
-  level() { return this.mode === 'tutorial' ? 0 : Math.min(RAMP.max, Math.floor(this.runStats.turns / RAMP.every)); }
+  level() { return this.mode === 'tutorial' || this.mode === 'stage' ? 0 : Math.min(RAMP.max, Math.floor(this.runStats.turns / RAMP.every)); }
   private shapePool() {
     const L = this.level();
     if (!L) return SHAPE_LIST;
@@ -124,7 +153,7 @@ export class MagnetGame {
     return SHAPE_LIST.map((s) => ({ ...s, weight: s.weight * k(s.cells.length) }));
   }
 
-  magnetChance() { return Math.min(MAG.max, MAG.base * Math.pow(2, this.score / MAG.scoreFor2x)); }
+  magnetChance() { if (this.stage?.mag != null) return this.stage.mag; return Math.min(MAG.max, MAG.base * Math.pow(2, this.score / MAG.scoreFor2x)); }
 
   newBlock(color: number, gold: boolean, d: number | null, fixed: Pole | null = null, special: Special | null = null): Block {
     return {
@@ -147,7 +176,7 @@ export class MagnetGame {
       if (!cells.some((o) => o.fixed && Math.abs(o.x - c.x) <= 1 && Math.abs(o.y - c.y) <= 1)) c.fixed = pole;
     }
     // 가끔 한 칸이 특수 블록이 된다 (자석 성질은 없앤다)
-    if (special && this.mode !== 'tutorial' && this.rand() < SPECIAL.chance) {
+    if (special && this.mode !== 'tutorial' && this.rand() < (this.stage?.special ?? SPECIAL.chance)) {
       const c = cells[this.randInt(cells.length)];
       c.d = null; c.fixed = null;
       c.special = this.rand() < SPECIAL.chestShare ? 'chest' : 'prism';
@@ -555,7 +584,7 @@ export class MagnetGame {
 
   // 턴 진행
   // 지금 블록을 놓을 수 있나: 턴 처리 중이 아니거나, 자석이 돌고만 있을 때(블록이 칸을 옮기지 않는 구간)
-  canPlaceNow() { return !this.over && !this.timeUp && !this.selectMode && (!this.busy || this.spinning > 0); }
+  canPlaceNow() { return !this.over && !this.timeUp && !this.selectMode && (!this.busy || this.spinning > 0) && (this.mode !== 'stage' || this.piecesLeft > 0); }
 
   async runBusy(fn: () => Promise<void>) {
     // 이미 턴을 처리 중이면(자석 회전 중에 놓은 블록) 그 턴이 끝난 뒤 이어서 처리한다
@@ -590,7 +619,7 @@ export class MagnetGame {
     const lv = this.level();
     this.runStats.turns++;
     if (this.level() > lv) { this.fx.banner(t('g.levelUp', { n: this.level() + 1 }), 'red'); this.fx.buzz(); }
-    if (this.mode === 'daily') this.piecesLeft--;
+    if (this.mode === 'daily' || this.mode === 'stage') this.piecesLeft--;
     this.addScore(SCORE.cell * piece.cells.length, { x: gx + piece.w / 2, y: gy, color: 0xcfd6ff, tally: false });
     const landed = this.landPiece(placed, gx, gy, piece);
     return this.runBusy(async () => {
@@ -639,6 +668,11 @@ export class MagnetGame {
   checkStuck() {
     if (this.mode === 'tutorial') return;
     if (this.mode === 'daily' && this.piecesLeft <= 0) { this.endGame(); return; }
+    // 스테이지: 목표를 채우면 바로 성공, 블록을 다 쓰면 실패
+    if (this.mode === 'stage') {
+      if (this.stageGoalMet()) { this.stageWon = true; this.endGame(); return; }
+      if (this.piecesLeft <= 0) { this.endGame(); return; }
+    }
     const left = this.tray.filter(Boolean) as Piece[];
     if (!left.length || left.some((p) => this.canPlaceAnywhere(p))) return;
     if (this.hand.length) { this.fx.banner(t('g.stuck'), 'info'); return; }
@@ -681,9 +715,9 @@ export class MagnetGame {
 
   endGame() {
     this.over = true;
-    this.fx.play('over');
+    if (!this.stageWon) this.fx.play('over');
     this.fx.handChanged();
-    this.fx.pulse(0xff3d55, 0.7);
+    this.fx.pulse(this.stageWon ? GOLD_HEX : 0xff3d55, 0.7);
     this.fx.gameOver();
   }
 
@@ -704,7 +738,7 @@ export class MagnetGame {
     });
   }
 
-  // 파워 카드 10종
+  // 파워 카드 13종
   useCard(i: number) {
     if (this.busy || this.over || this.timeUp || this.selectMode) return;
     const type = this.hand[i];
@@ -746,6 +780,7 @@ export class MagnetGame {
     switch (type) {
       case 'joker': return this.joker();
       case 'magnet': return this.magnetizer();
+      case 'storm': return this.storm();
       case 'gravity': {
         fx.banner(t('g.gravity'), 'combo');
         fx.play('push');
@@ -815,6 +850,106 @@ export class MagnetGame {
     }
   }
 
+  // 자기 폭풍: 판의 바늘 자석을 모두 돌리고 바로 자력 판정 (줄을 지운 뒤처럼).
+  // 바늘 자석이 하나도 없으면 일반 블록 몇 개를 먼저 바늘 자석으로 바꾼다
+  private async storm() {
+    const fx = this.fx;
+    this.evlog.push('storm');
+    fx.banner(t('g.storm'), 'overload');
+    fx.play('whoosh');
+    fx.pulse(0x5b8fe0, 0.5);
+    fx.shake(5);
+    let mags = this.allMagnets().filter((b) => !b.dying);
+    if (!mags.length) {
+      const plain: [number, number, Block][] = [];
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const b = this.board[y][x];
+        if (b && !b.mag && !b.gold && !b.fixed && !b.special && !b.dying) plain.push([x, y, b]);
+      }
+      for (let k = 0; k < STORM_MAKE && plain.length; k++) {
+        const [x, y, b] = plain.splice(this.randInt(plain.length), 1)[0];
+        b.mag = { d: 0, angle: 0 };
+        b.flash = 1;
+        mags.push(b);
+        fx.ring(x + 0.5, y + 0.5, 1.2, 0x5b8fe0);
+        fx.burst(x + 0.5, y + 0.5, [0x5b8fe0, 0xef5a68, 0xffffff], 16, 0.8);
+      }
+      if (mags.length) fx.play('snap');
+    }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const b = this.board[y][x];
+      if (b && b.mag && mags.includes(b)) fx.burst(x + 0.5, y + 0.5, [0x9fc3ff, 0xffffff], 6, 0.6);
+    }
+    await this.spin(mags);
+    for (const b of mags) b.flash = 0;
+    await this.cascade();
+  }
+
+  // 소용돌이: 고른 칸 둘레 5x5 의 블록이 모두 가운데 쪽으로 한 칸씩 끌려온다 (가까운 블록부터, 빈 칸으로만)
+  private async vortex(cx: number, cy: number) {
+    const fx = this.fx;
+    this.evlog.push('vortex');
+    fx.banner(t('g.vortex'), 'overload');
+    fx.play('whoosh');
+    fx.pulse(0x26a345, 0.45);
+    fx.ring(cx + 0.5, cy + 0.5, VORTEX_R + 0.8, 0x7dffb0);
+    fx.ring(cx + 0.5, cy + 0.5, 1.1, 0xffffff);
+    const area: [number, number][] = [];
+    for (let y = cy - VORTEX_R; y <= cy + VORTEX_R; y++) for (let x = cx - VORTEX_R; x <= cx + VORTEX_R; x++) if (inb(x, y) && (x !== cx || y !== cy)) area.push([x, y]);
+    const dist = ([x, y]: [number, number]) => Math.max(Math.abs(x - cx), Math.abs(y - cy)) * 10 + Math.abs(x - cx) + Math.abs(y - cy);
+    area.sort((a, b) => dist(a) - dist(b));
+    const moved: [Block, number, number][] = [];
+    for (const [x, y] of area) {
+      const b = this.board[y][x];
+      if (!b || b.dying) continue;
+      const nx = x + Math.sign(cx - x), ny = y + Math.sign(cy - y);
+      if (this.board[ny][nx]) continue;
+      this.board[ny][nx] = b; this.board[y][x] = null;
+      moved.push([b, x - nx, y - ny]);
+    }
+    await fx.tween(320, (p) => {
+      const e = easeOut(p);
+      for (const [b, dx, dy] of moved) { b.ox = dx * (1 - e); b.oy = dy * (1 - e); b.rot = Math.sin(p * Math.PI) * 0.7; }
+    });
+    for (const [b] of moved) { b.ox = b.oy = 0; b.rot = 0; }
+    if (moved.length) { fx.play('land'); fx.shake(5); fx.burst(cx + 0.5, cy + 0.5, [0x7dffb0, 0xffffff, 0x26a345], 30, 1); }
+    await this.cascade();
+  }
+
+  // 레이저: 고른 칸을 지나는 대각선 두 줄을 모두 부순다 (십자 폭탄의 X 자 판)
+  laserCells(x: number, y: number): [number, number][] {
+    const out: [number, number][] = [];
+    for (let k = -N; k <= N; k++) for (const [xx, yy] of [[x + k, y + k], [x + k, y - k]] as [number, number][]) {
+      if (!inb(xx, yy) || !this.board[yy][xx] || this.board[yy][xx]!.dying) continue;
+      if (!out.some(([a, b]) => a === xx && b === yy)) out.push([xx, yy]);
+    }
+    return out.sort((a, b) => Math.abs(a[0] - x) - Math.abs(b[0] - x));
+  }
+
+  private async laser(x: number, y: number) {
+    const fx = this.fx;
+    this.evlog.push('laser');
+    fx.banner(t('card.laser') + '!', 'overload');
+    fx.play('boom');
+    fx.buzz(true);
+    fx.flash(0.4);
+    fx.shake(8);
+    // 빛줄기: 가운데에서 네 방향 대각선으로 불꽃이 뻗어 나간다
+    let reach = -1;
+    await fx.tween(200, (p) => {
+      const r = Math.floor(p * N);
+      for (; reach < r; reach++) {
+        const k = reach + 1;
+        for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const xx = x + sx * k, yy = y + sy * k;
+          if (inb(xx, yy)) fx.burst(xx + 0.5, yy + 0.5, [0xff4d5e, 0xffffff, 0xffb020], k ? 5 : 14, 0.5);
+        }
+      }
+    });
+    const cells = this.laserCells(x, y);
+    if (cells.length) await this.smash(cells, LASER_BLOCK * cells.length, t('g.laser', { n: cells.length }));
+  }
+
   // 자력 전환: 모든 회전 자석·고정 극의 N/S를 뒤집고 보드 전체를 다시 판정 (룰렛 재회전 포함)
   private async magnetizer() {
     const mags = this.allMagnets();
@@ -857,7 +992,7 @@ export class MagnetGame {
     return out;
   }
 
-  // 칸·줄을 고르는 카드: 보드 정리 폭탄(줄 2개), 십자 폭탄·망치·컬러 폭탄(칸 1개)
+  // 칸·줄을 고르는 카드: 보드 정리 폭탄(줄 2개), 십자 폭탄·망치·컬러 폭탄·소용돌이·레이저(칸 1개)
   setSelectAxis(axis: 'row' | 'col') { if (this.selectMode) { this.selectMode.axis = axis; this.fx.handChanged(); } }
 
   selectAt(x: number, y: number) {
@@ -889,7 +1024,7 @@ export class MagnetGame {
   private selectCellAt(s: SelectMode, x: number, y: number) {
     const { cardIndex, type } = s;
     const target = this.board[y][x];
-    if (type !== 'cross' && !target) { this.fx.banner(t('g.empty'), 'info'); return; }
+    if ((type === 'hammer' || type === 'color') && !target) { this.fx.banner(t('g.empty'), 'info'); return; }
     this.selectMode = null;
     this.cardTurn(cardIndex, async () => {
       if (type === 'cross') {
@@ -899,6 +1034,11 @@ export class MagnetGame {
         this.fx.shake(10);
         await this.clearLines([y], [x], { scoring: 'flat' });
         await this.spin(this.allMagnets());
+      } else if (type === 'vortex') {
+        await this.vortex(x, y);
+        return;
+      } else if (type === 'laser') {
+        await this.laser(x, y);
       } else if (type === 'hammer') {
         this.fx.banner(t('g.hammerHit'), 'combo');
         const cells = this.hammerCells(x, y);

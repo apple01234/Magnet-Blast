@@ -1,0 +1,130 @@
+# 서명된 APK·AAB 만들기. GitHub 의 Actions 탭에서 "Android release" → Run workflow 로 실행하거나, v* 태그를 올리면 실행된다.
+# 서명 키는 저장소 Secrets 에 둔다: ANDROID_KEYSTORE_BASE64(.jks 파일을 base64 로), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+name: Android release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      # 러너에 미리 깔린 Android SDK 를 쓴다 (setup-android 는 sdkmanager 'tools' 설치에서 실패함)
+      - name: Android SDK 36
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          ls "$ANDROID_HOME/build-tools"
+
+      - name: 서명 키 준비 (키가 없으면 서명 없이 빌드)
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::warning::서명 키 Secrets 가 없어서 서명하지 않은 APK·AAB 를 만듭니다"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > android/release.jks
+          {
+            echo "storeFile=release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/keystore.properties
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - run: npm ci
+
+      - name: 빌드 (웹 → Capacitor → APK·AAB)
+        run: |
+          chmod +x android/gradlew
+          npm run android:release
+
+      - name: 버전 이름
+        id: ver
+        run: |
+          echo "code=$(grep -oP 'versionCode \K\d+' android/app/build.gradle)" >> "$GITHUB_OUTPUT"
+          echo "name=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)" >> "$GITHUB_OUTPUT"
+
+      - name: 파일 정리 (서명 확인)
+        run: |
+          mkdir -p out
+          V="${{ steps.ver.outputs.name }}"
+          OUT=android/app/build/outputs
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs $OUT/apk/release/app-release.apk | head -3
+            jarsigner -verify $OUT/bundle/release/app-release.aab | tail -1
+            cp $OUT/apk/release/app-release.apk "out/MagnetBlast-$V.apk"
+            cp $OUT/bundle/release/app-release.aab "out/MagnetBlast-$V.aab"
+          else
+            cp $OUT/apk/release/app-release-unsigned.apk "out/MagnetBlast-$V-unsigned.apk"
+            cp $OUT/bundle/release/app-release.aab "out/MagnetBlast-$V-unsigned.aab"
+          fi
+          ls -la out
+
+      # 진짜 서명 키가 없을 때: 테스트용 키로 서명한 APK 도 만든다 (폰에 바로 설치 가능, Play 업로드에는 못 씀)
+      - name: 테스트용 서명 APK
+        if: steps.key.outputs.signed != 'true'
+        env:
+          TEST_KEYSTORE_BASE64: ${{ secrets.ANDROID_TEST_KEYSTORE_BASE64 }}
+          TEST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_TEST_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$TEST_KEYSTORE_BASE64" ]; then echo "테스트 키 없음, 건너뜀"; exit 0; fi
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          V="${{ steps.ver.outputs.name }}"
+          echo "$TEST_KEYSTORE_BASE64" | base64 -d > test.p12
+          "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks test.p12 --ks-type PKCS12 --ks-pass env:TEST_KEYSTORE_PASSWORD --ks-key-alias test --v4-signing-enabled false --out "out/MagnetBlast-$V-test.apk" aligned.apk
+          "$BT/apksigner" verify --print-certs "out/MagnetBlast-$V-test.apk" | head -2
+          rm -f test.p12 aligned.apk
+
+      - name: GitHub 릴리즈에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.ver.outputs.name }}"
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
+            NOTES="서명된 APK(폰에 바로 설치)와 AAB(Play Console 업로드용)."
+          else
+            NOTES="서명하지 않은 APK·AAB. 직접 서명한 뒤 설치·업로드하세요 (APK: zipalign → apksigner, AAB: jarsigner)."
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber
+          else
+            gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Magnet Blast ${{ steps.ver.outputs.name }} (${{ steps.ver.outputs.code }})" --notes "$NOTES"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: magnet-blast-v${{ steps.ver.outputs.code }}
+          path: out/*
+          if-no-files-found: error
+
+      - name: 키 파일 지우기
+        if: always()
+        run: rm -f android/release.jks android/keystore.properties

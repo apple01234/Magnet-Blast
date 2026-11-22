@@ -26,11 +26,11 @@ export const SPECIAL = { chance: 0.08, chestShare: 0.55, chestCoins: [10, 25] as
 export const RAMP = { every: 20, max: 8, size: 0.18, minW: 0.1, maxW: 3, card: 0.1 };
 export const TIME_ATTACK = { ms: 60000, jamMs: 5000 };
 
-export type CardType = 'bomb' | 'cross' | 'hammer' | 'color' | 'joker' | 'gravity' | 'reroll' | 'rotate' | 'magnet' | 'demag';
+export type CardType = 'bomb' | 'cross' | 'hammer' | 'color' | 'joker' | 'gravity' | 'reroll' | 'rotate' | 'magnet' | 'demag' | 'storm' | 'vortex' | 'laser';
 export type CardColor = 'red' | 'yellow' | 'green' | 'blue' | 'black';
 export interface CardDef { icon: string; corner: string; color: CardColor; weight: number; pick?: 'lines' | 'cell' } // 이름은 i18n 의 card.<종류>
 
-// 파워 카드 10종. pick: 'lines' = 줄 2개 선택, 'cell' = 칸 1개 선택, 없으면 즉시 발동. icon = 텍스처 키
+// 파워 카드 13종. pick: 'lines' = 줄 2개 선택, 'cell' = 칸 1개 선택, 없으면 즉시 발동. icon = 텍스처 키
 export const CARD_INFO: Record<CardType, CardDef> = {
   bomb: { icon: 'gi-unlit-bomb', corner: '2', color: 'red', weight: 1, pick: 'lines' },
   cross: { icon: 'gi-cross-mark', corner: '+', color: 'red', weight: 1, pick: 'cell' },
@@ -42,7 +42,13 @@ export const CARD_INFO: Record<CardType, CardDef> = {
   rotate: { icon: 'gi-clockwise-rotation', corner: '90', color: 'green', weight: 1.1 },
   magnet: { icon: 'gi-magnet', corner: 'NS', color: 'blue', weight: 0.8 },
   demag: { icon: 'gi-lightning-dissipation', corner: '0', color: 'blue', weight: 0.8 },
+  storm: { icon: 'gi-tornado', corner: 'S', color: 'blue', weight: 0.9 },
+  vortex: { icon: 'gi-vortex', corner: '@', color: 'green', weight: 0.9, pick: 'cell' },
+  laser: { icon: 'gi-laser-blast', corner: 'X', color: 'red', weight: 0.9, pick: 'cell' },
 };
+export const STORM_MAKE = 3; // 자기 폭풍: 판에 바늘 자석이 없으면 일반 블록 몇 개를 바늘 자석으로 바꾸는지
+export const VORTEX_R = 2; // 소용돌이: 고른 칸 둘레 (2R+1)x(2R+1) 칸을 끌어당긴다
+export const LASER_BLOCK = 15; // 레이저: 대각선 두 줄에서 부순 블록 하나당 점수
 export const CARD_TYPES = Object.keys(CARD_INFO) as CardType[];
 
 // 카드 레벨: 그 카드를 쓴 횟수(경험치)를 채우면 카드 화면에서 코인을 내고 올린다. 오른 능력은 영구히 남는다

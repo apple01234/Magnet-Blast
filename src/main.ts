@@ -10,6 +10,7 @@ import { AchievementsScene } from './scenes/AchievementsScene';
 import { RankScene } from './scenes/RankScene';
 import { CardsScene } from './scenes/CardsScene';
 import { MissionsScene } from './scenes/MissionsScene';
+import { StageScene } from './scenes/StageScene';
 import { todayMissions } from './missions';
 import { audio } from './audio';
 import { profile, save } from './save';
@@ -35,7 +36,7 @@ async function start() {
     render: { antialias: true, roundPixels: false, maxTextures: 1 },
     input: { activePointers: 2 },
     audio: { disableWebAudio: false },
-    scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene, RankScene, CardsScene, MissionsScene],
+    scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene, RankScene, CardsScene, MissionsScene, StageScene],
   });
   audio.init(game);
   if (Capacitor.getPlatform() === 'android') handleBackButton(game);
@@ -68,7 +69,7 @@ function exposeTestHooks(game: Phaser.Game) {
     ready: () => game.scene.isActive('Game') && !!sc().g,
     scenes: () => game.scene.getScenes(true).map((s) => s.scene.key),
     go: (key: string, data?: object) => switchTo(key, data),
-    start: (mode: Mode = 'normal') => switchTo('Game', { mode }),
+    start: (mode: Mode = 'normal', stage?: number) => switchTo('Game', { mode, stage }),
     profile: () => JSON.parse(JSON.stringify(profile)),
     // 재생 중인 배경음악 키 목록 (겹침 검사용)
     bgm: () => game.sound.getAllPlaying().map((s) => s.key).filter((k) => k.startsWith('bgm_')),
@@ -89,6 +90,7 @@ function exposeTestHooks(game: Phaser.Game) {
         magnetChance: g.magnetChance(), anims: s.animating, log: g.evlog.slice(), shownScore: s.shownScore, runStats: { ...g.runStats },
         tutorial: s.mode === 'tutorial', tally: s.tallyText, canPlace: g.canPlaceNow(),
         fever: g.fever, feverMs: g.feverMs, timeLeft: g.timeLeft, timeUp: g.timeUp,
+        stage: g.stage?.id ?? 0, stageWon: g.stageWon, stageProgress: g.stageProgress(),
       };
     },
     seed: (n: number) => gm().seed(n),
@@ -97,6 +99,8 @@ function exposeTestHooks(game: Phaser.Game) {
     missions: () => todayMissions().map((m) => ({ id: m.id, goal: m.goal, reward: m.reward })),
     restart: (mode?: Mode) => sc().startRun(mode ?? sc().mode),
     setBoard: (rows: string[]) => sc().setBoardRows(rows),
+    // 놓인 블록 색 바꾸기 (스킨 확인용). rows 의 '0'~'7' 자리 블록이 그 색이 된다
+    paintBoard: (rows: string[]) => gm().board.forEach((r, y) => r.forEach((b, x) => { const ch = rows[y]?.[x] ?? ''; if (b && ch >= '0' && ch <= '7') b.color = Number(ch); })),
     setTray: (keys: (string | null)[], specs?: object[][]) => sc().setTrayKeys(keys, specs as never),
     setScore: (n: number) => { gm().score = n; sc().statsChanged(); },
     giveCard: (t: CardType) => gm().addCard(t),
