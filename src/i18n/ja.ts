@@ -110,7 +110,7 @@ export const ja: Dict = {
   'g.handFull': 'カードは5枚までだよ',
   'g.x2End': '2倍おわり',
   'g.stuck': '置き場がない…カードの出番！',
-  'g.revive': 'まだだ、まだ終わらんよ！',
+  'g.revive': 'まだまだいける！',
   'g.gravity': 'ズドーン',
   'g.reroll': '新しいブロック',
   'g.rotate': 'くるっ',

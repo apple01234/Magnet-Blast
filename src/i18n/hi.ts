@@ -81,7 +81,7 @@ export const hi: Dict = {
   'toast.noCoins': 'सिक्के कम हैं',
   'toast.noCoinsSub': 'अभी {n} और चाहिए',
   'toast.skin': '{name} स्किन',
-  'toast.skinSub': 'लगा दी। एकदम झक्कास!',
+  'toast.skinSub': 'लगा दी। एकदम शानदार!',
 
   'shop.title': 'दुकान',
   'shop.sub': 'ब्लॉक के साथ पूरी स्क्रीन का रंग भी बदलेगा',
@@ -111,7 +111,7 @@ export const hi: Dict = {
   'g.handFull': 'ज़्यादा से ज़्यादा 5 कार्ड',
   'g.x2End': 'डबल ख़त्म',
   'g.stuck': 'जगह नहीं है… कार्ड चलाओ!',
-  'g.revive': 'पिक्चर अभी बाकी है!',
+  'g.revive': 'खेल अभी बाकी है!',
   'g.gravity': 'सब नीचे!',
   'g.reroll': 'नए ब्लॉक',
   'g.rotate': 'घुमाओ!',

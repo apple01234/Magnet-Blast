@@ -303,7 +303,7 @@ export const ko: Dict = {
   'ach.fever_first.d': '피버 첫 발동',
   'ach.chest10.n': '보물 사냥꾼',
   'ach.chest10.d': '보물상자 누적 10개',
-  'ach.prism5.n': '무지개 맛',
+  'ach.prism5.n': '무지개 폭발',
   'ach.prism5.d': '프리즘 누적 5번',
   'ach.allclear.n': '싹쓸이',
   'ach.allclear.d': '판을 한 번에 모두 비우기',

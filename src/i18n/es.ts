@@ -303,7 +303,7 @@ export const es: Dict = {
   'ach.fever_first.d': 'Activa la fiebre por primera vez',
   'ach.chest10.n': 'Cazatesoros',
   'ach.chest10.d': 'Abre 10 cofres en total',
-  'ach.prism5.n': 'Sabor arcoíris',
+  'ach.prism5.n': 'Explosión arcoíris',
   'ach.prism5.d': 'Activa 5 prismas en total',
   'ach.allclear.n': 'Barrida total',
   'ach.allclear.d': 'Limpia todo el tablero de golpe',

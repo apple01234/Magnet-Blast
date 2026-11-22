@@ -303,7 +303,7 @@ export const id: Dict = {
   'ach.fever_first.d': 'Picu Demam pertama kali',
   'ach.chest10.n': 'Pemburu Harta',
   'ach.chest10.d': 'Buka total 10 peti harta',
-  'ach.prism5.n': 'Rasa Pelangi',
+  'ach.prism5.n': 'Ledakan Pelangi',
   'ach.prism5.d': 'Picu total 5 prisma',
   'ach.allclear.n': 'Sapu Bersih',
   'ach.allclear.d': 'Bersihkan seluruh papan sekaligus',

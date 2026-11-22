@@ -80,7 +80,7 @@ export const ru: Dict = {
   'toast.noCoins': 'Не хватает монет',
   'toast.noCoinsSub': 'Нужно ещё: {n}',
   'toast.skin': 'Скин «{name}»',
-  'toast.skinSub': 'Надет. Стильно, модно, молодёжно',
+  'toast.skinSub': 'Надет. Выглядит круто',
 
   'shop.title': 'Магазин',
   'shop.sub': 'Меняются и блоки, и весь экран',
@@ -303,7 +303,7 @@ export const ru: Dict = {
   'ach.fever_first.d': 'Впервые включи лихорадку',
   'ach.chest10.n': 'Охотник за сокровищами',
   'ach.chest10.d': 'Открой 10 сундуков всего',
-  'ach.prism5.n': 'Вкус радуги',
+  'ach.prism5.n': 'Радужный взрыв',
   'ach.prism5.d': '5 призм всего',
   'ach.allclear.n': 'Чистая победа',
   'ach.allclear.d': 'Очисти всё поле за раз',

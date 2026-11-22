@@ -304,7 +304,7 @@ export const ar: Dict = {
   'ach.fever_first.d': 'فعّل الحُمّى لأول مرة',
   'ach.chest10.n': 'صائد الكنوز',
   'ach.chest10.d': 'افتح 10 صناديق كنز إجمالًا',
-  'ach.prism5.n': 'طعم قوس قزح',
+  'ach.prism5.n': 'انفجار قوس قزح',
   'ach.prism5.d': 'فعّل 5 مناشير إجمالًا',
   'ach.allclear.n': 'مسح شامل',
   'ach.allclear.d': 'امسح اللوحة كلها دفعة واحدة',

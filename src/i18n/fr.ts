@@ -303,7 +303,7 @@ export const fr: Dict = {
   'ach.fever_first.d': 'Déclenche la fièvre pour la 1re fois',
   'ach.chest10.n': 'Chasseur de trésors',
   'ach.chest10.d': 'Ouvre 10 coffres au total',
-  'ach.prism5.n': 'Goûte l’arc-en-ciel',
+  'ach.prism5.n': 'Éclat arc-en-ciel',
   'ach.prism5.d': 'Déclenche 5 prismes au total',
   'ach.allclear.n': 'Grand ménage',
   'ach.allclear.d': 'Vide tout le plateau d’un coup',

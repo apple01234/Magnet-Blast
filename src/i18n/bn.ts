@@ -303,7 +303,7 @@ export const bn: Dict = {
   'ach.fever_first.d': 'প্রথমবার ফিভার চালু করো',
   'ach.chest10.n': 'গুপ্তধন শিকারি',
   'ach.chest10.d': 'মোট ১০টা গুপ্তধনের বাক্স',
-  'ach.prism5.n': 'রংধনুর স্বাদ',
+  'ach.prism5.n': 'রংধনুর ঝলক',
   'ach.prism5.d': 'মোট ৫টা প্রিজম',
   'ach.allclear.n': 'সাফ সাফ',
   'ach.allclear.d': 'এক চালে পুরো বোর্ড ফাঁকা',
