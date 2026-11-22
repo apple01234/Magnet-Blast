@@ -9,6 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test:e2e": "node tests/e2e.cjs",
+    "test:rank": "node tests/rank-db.mjs",
+    "vercel-build": "node scripts/db-migrate.mjs && npm run build",
     "itch": "npm run build && node scripts/zip-itch.cjs",
     "cap:sync": "npm run build && cap sync",
     "android:release": "npm run cap:sync && cd android && ./gradlew assembleRelease bundleRelease"
@@ -20,13 +22,16 @@
     "@capacitor/haptics": "^8.0.2",
     "@vercel/analytics": "^2.0.1",
     "cordova-plugin-purchase": "^13.20.0",
+    "pg": "^8.23.1",
     "phaser": "^4.2.1"
   },
   "devDependencies": {
     "@capacitor/android": "^8.6.2",
     "@capacitor/cli": "^8.6.2",
     "@capacitor/ios": "^8.6.2",
+    "@electric-sql/pglite": "^0.5.17",
     "@elevenlabs/elevenlabs-js": "^2.79.0",
+    "@types/pg": "^8.23.1",
     "typescript": "5.9",
     "vite": "^8.3.8"
   }

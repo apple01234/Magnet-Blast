@@ -1,4 +1,4 @@
-// 온라인 순위표 (Supabase 함수 호출). 서버 쪽은 supabase/migrations 참고
+// 온라인 순위표 (api/rpc.ts 호출). 서버 규칙은 db/schema.sql 참고
 // 로그인 없이 기기마다 무작위 값(rankId)으로 구분한다. 앱을 지우면 새 플레이어가 된다
 import { RANKING } from './config';
 import { profile, save, type PendingScore } from './save';
@@ -32,9 +32,9 @@ async function rpc<T>(fn: string, body: object): Promise<T> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 8000);
   try {
-    const r = await fetch(`${RANKING.url}/rest/v1/rpc/${fn}`, {
+    const r = await fetch(`${RANKING.url}?fn=${fn}`, {
       method: 'POST', signal: ctl.signal,
-      headers: { apikey: RANKING.key, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     const data = await r.json().catch(() => null);

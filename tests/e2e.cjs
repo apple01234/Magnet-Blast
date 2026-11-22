@@ -325,7 +325,9 @@ async function desktop(browser) {
   const checker = Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => ((x + y) % 2 ? '.' : '#')).join(''));
   await hook(page, 'restart');
   const achBefore = (await hook(page, 'profile')).achievements;
-  await hook(page, 'setProfile', { coins: 0 });
+  // 오늘의 미션은 날짜마다 달라서, 이 판으로 미션 보상이 붙지 않게 이미 받은 것으로 둔다
+  const today = await page.evaluate(() => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; });
+  await hook(page, 'setProfile', { coins: 0, missions: { date: today, progress: [0, 0, 0], claimed: [true, true, true], bonus: true } });
   await hook(page, 'setBoard', checker);
   await hook(page, 'setScore', 5000);
   await hook(page, 'setTray', ['dot0', 'o20', 'o20']);

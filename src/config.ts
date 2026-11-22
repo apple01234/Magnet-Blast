@@ -31,9 +31,8 @@ export const ECONOMY = {
   interstitialEvery: 2, // 광고 제거를 사지 않은 앱 사용자: 2판마다 전면 광고
 };
 
-// 온라인 순위표 (Supabase). 공개용(publishable) 키라 코드에 있어도 된다:
-// 테이블은 직접 읽고 쓸 수 없게 막혀 있고, 점수 제출·순위 보기·이름 바꾸기 함수 세 개만 부를 수 있다 (supabase/migrations)
+// 온라인 순위표 서버 (Vercel Function api/rpc.ts + Neon Postgres). 앱은 다른 출처라 주소를 끝까지 적는다.
+// 점수 제출·순위 보기·이름 바꾸기 함수 세 개만 부를 수 있고, 규칙은 db/schema.sql 에 있다
 export const RANKING = {
-  url: 'https://advjjrygsqxfkmwvrhup.supabase.co',
-  key: 'sb_publishable_Thno3iUWMMiRgzx96dAFLQ_3jRJrNJ-',
+  url: 'https://magnet-blast-pi.vercel.app/api/rpc',
 };

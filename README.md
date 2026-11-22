@@ -67,17 +67,19 @@ npm run cap:sync   # 빌드해서 android/ios 에 복사
 
 ## 온라인 순위표
 
-판이 끝나면 점수를 Supabase(Postgres)로 보내고, 게임 오버 창에 순위를 띄웁니다. 타이틀의 **Rankings** 에서 상위 15명과 내 순위를 봅니다.
+판이 끝나면 점수를 순위표 서버(Vercel Function `api/rpc.ts` + Neon Postgres)로 보내고, 게임 오버 창에 순위를 띄웁니다. 타이틀의 **Rankings** 에서 상위 15명과 내 순위를 봅니다.
 
 - 로그인이 없습니다. 기기에서 만든 무작위 값(`profile.rankId`)으로 플레이어를 구분하고, 서버에는 그 SHA-256 만 저장합니다. 이름은 처음에 `SwiftMagnet42` 처럼 무작위로 정해지고 순위표 화면에서 바꿉니다.
-- 클라이언트는 테이블을 직접 읽고 쓸 수 없습니다(RLS, 정책 없음). `submit_score`, `get_leaderboard`, `set_nickname` 세 함수만 부릅니다. 스키마와 함수는 `supabase/migrations/`.
+- 게임은 DB 에 직접 닿지 않고 `POST /api/rpc?fn=…` 로 `submit_score`, `get_leaderboard`, `set_nickname` 세 함수만 부릅니다. 규칙은 모두 DB 함수 안에 있고, 스키마와 함수는 `db/schema.sql` 입니다.
+- DB 는 Vercel 대시보드 → Storage 에서 만든 Neon Postgres 입니다. 프로젝트에 연결하면 `DATABASE_URL` 이 들어오고, 배포할 때마다 `vercel-build` 가 `scripts/db-migrate.mjs` 로 `db/schema.sql` 을 적용합니다(여러 번 돌려도 안전). DB 가 연결되기 전에는 건너뛰고, API 는 503 을 돌려줍니다.
+- 이전 서버(Supabase)의 기록은 `RANK_SEED` 환경 변수로 한 번 옮겼습니다. 비밀값 해시 방식이 같아서 기존 플레이어는 이름과 순위를 그대로 이어 갑니다. `supabase/` 폴더는 이전 서버의 기록으로만 남겨 둡니다.
 - 이름은 대소문자 구분 없이 겹칠 수 없습니다. 직접 바꿀 때 이미 있는 이름이면 거절하고, 처음 점수를 낼 때 자동 이름이 겹치면 서버가 뒤에 번호를 붙입니다(게임에도 그 이름으로 반영).
 - 서버에서 거르는 것: 이름(2~16자, 제어·보이지 않는 문자, 욕설·금지어), 판 길이에 비해 말이 안 되는 점수(블록 하나당 3만 점 초과, 1초에 4블록 넘게), 범위를 벗어난 일일 도전 날짜, 한 플레이어가 1시간에 61번 넘게 내는 것.
-- 점수는 기기에서 계산하므로 마음먹고 조작하면 막을 수 없습니다. 위 검사는 대충 만든 조작만 거릅니다. 이상한 기록은 Supabase 대시보드에서 `players` 를 지우면 그 사람 점수도 함께 지워집니다.
+- 점수는 기기에서 계산하므로 마음먹고 조작하면 막을 수 없습니다. 위 검사는 대충 만든 조작만 거릅니다. 이상한 기록은 Neon 콘솔(Vercel Storage 에서 열기)의 SQL 편집기에서 `players` 행을 지우면 그 사람 점수도 함께 지워집니다.
 - 연결이 안 되면 점수를 기기에 보관했다가(최대 10개) 다음에 타이틀을 열 때 보냅니다.
-- 주소와 공개 키는 `src/config.ts` 의 `RANKING`. 공개용 키라 코드에 있어도 됩니다.
-- 무료 요금제 Supabase 프로젝트는 일주일 동안 요청이 없으면 멈춥니다. 멈추면 게임은 "연결하지 못했어요" 만 띄우고 계속 돌아가고, 대시보드에서 다시 켜면 됩니다.
-- 테스트는 실제 서버 대신 `tests/fake-ranking.cjs` 를 씁니다.
+- 주소는 `src/config.ts` 의 `RANKING`. 앱(Capacitor)은 다른 출처에서 부르므로 API 가 CORS 를 엽니다(키·쿠키 없음).
+- 서버가 안 되면 게임은 "연결하지 못했어요" 만 띄우고 계속 돌아갑니다.
+- 테스트: `npm run test:rank` 는 `db/schema.sql` 과 `api/rpc.ts` 를 메모리 Postgres(PGlite)에 올려 규칙을 확인하고, E2E 는 실제 서버 대신 `tests/fake-ranking.cjs` 를 씁니다.
 
 ## 언어
 
@@ -144,7 +146,9 @@ src/monetization.ts 광고, 인앱 결제
 src/ranking.ts      온라인 순위표 (점수 제출, 순위 보기, 이름 바꾸기)
 src/cards.ts        카드 레벨 (경험치 저장, 코인으로 레벨 업, 강화 설명)
 src/missions.ts     오늘의 미션 (목록, 날짜별 3개, 진행도·보상)
-supabase/           순위표 서버 (테이블·함수 SQL)
+api/rpc.ts          순위표 API (Vercel Function)
+db/schema.sql       순위표 DB (테이블·함수 SQL, 배포 때 scripts/db-migrate.mjs 로 적용)
+supabase/           이전 순위표 서버 (참고용)
 src/config.ts       광고 ID, 상품 ID, 경제 수치, 개인정보 처리방침 주소, 순위표 주소
 src/i18n/           번역 (언어당 파일 하나)
 tests/e2e.cjs       Playwright

@@ -1,6 +1,6 @@
-// 테스트용 가짜 순위표 서버. 진짜 Supabase 로 가는 요청을 가로채 메모리에서 흉내 낸다
-// (테스트가 실제 순위표에 점수를 남기지 않게. 서버 규칙 자체는 supabase/migrations 에서 따로 확인)
-const HOST = 'https://advjjrygsqxfkmwvrhup.supabase.co';
+// 테스트용 가짜 순위표 서버. 진짜 순위표 API(api/rpc.ts)로 가는 요청을 가로채 메모리에서 흉내 낸다
+// (테스트가 실제 순위표에 점수를 남기지 않게. 서버 규칙 자체는 tests/rank-db.mjs 에서 따로 확인)
+const HOST = 'https://magnet-blast-pi.vercel.app/api/rpc';
 
 function createFake() {
   const fake = { calls: [], offline: false, players: new Map(), boards: new Map() };
@@ -57,9 +57,9 @@ function createFake() {
       return { nick: b.p_nick.trim() };
     },
   };
-  fake.attach = (ctx) => ctx.route(HOST + '/**', async (route) => {
+  fake.attach = (ctx) => ctx.route((url) => url.href.startsWith(HOST), async (route) => {
     const req = route.request();
-    const fn = req.url().split('/rpc/')[1];
+    const fn = new URL(req.url()).searchParams.get('fn');
     if (fake.offline || !fn || !fns[fn]) return route.abort('internetdisconnected');
     const body = JSON.parse(req.postData() || '{}');
     fake.calls.push({ fn, body });
