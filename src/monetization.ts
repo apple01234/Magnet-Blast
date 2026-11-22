@@ -106,18 +106,20 @@ export const ads = {
       return false;
     }
   },
-  // 판이 끝날 때 호출: 광고 제거를 사지 않았다면 N판마다 전면 광고
-  async afterGame() {
+  // 판이 끝날 때 호출: 광고 제거를 사지 않았다면 N판마다 전면 광고.
+  // 스테이지 모드는 따로 세어 훨씬 드물게(ECONOMY.stageInterstitialEvery 판마다)
+  async afterGame(stage = false) {
     if (!native || profile.removeAds) return;
-    profile.gamesSinceAd++;
+    const key = stage ? 'stageGamesSinceAd' : 'gamesSinceAd';
+    profile[key]++;
     save();
-    if (profile.gamesSinceAd < ECONOMY.interstitialEvery) return;
+    if (profile[key] < (stage ? ECONOMY.stageInterstitialEvery : ECONOMY.interstitialEvery)) return;
     if (!(await initAds())) return;
     try {
       const { AdMob, InterstitialAdPluginEvents } = await import('@capacitor-community/admob');
       await AdMob.prepareInterstitial({ adId: unitIds().interstitial, isTesting: ADMOB.testing });
       await fullscreen(InterstitialAdPluginEvents, () => AdMob.showInterstitial());
-      profile.gamesSinceAd = 0;
+      profile[key] = 0;
       save();
     } catch { /* 광고 로드 실패는 조용히 넘긴다 */ }
   },

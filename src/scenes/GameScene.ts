@@ -792,10 +792,10 @@ export class GameScene extends Phaser.Scene implements Fx {
       if (note) coinRow.add(text(this, 0, 40, note, 18, C.dim, { font: BODY, bold: true, maxW: 520 }));
       b.add(coinRow);
     }
-    const list = () => { ads.afterGame(); this.scene.start('Stage'); };
-    const again = () => { ads.afterGame(); this.startRun('stage'); };
+    const list = () => { ads.afterGame(true); this.scene.start('Stage'); };
+    const again = () => { ads.afterGame(true); this.startRun('stage'); };
     if (next) {
-      b.add(button(this, 0, H / 2 - 170, 460, 84, t('stage.next'), () => { ads.afterGame(); this.stageId = next.id; this.startRun('stage'); }, { color: C.red, icon: 'k-right', size: 32 }).setName('stageNext'));
+      b.add(button(this, 0, H / 2 - 170, 460, 84, t('stage.next'), () => { ads.afterGame(true); this.stageId = next.id; this.startRun('stage'); }, { color: C.red, icon: 'k-right', size: 32 }).setName('stageNext'));
     }
     b.add(button(this, -120, H / 2 - 70, 220, 80, t('over.again'), again, { color: next ? C.blue : C.red, size: 30 }).setName('stageAgain'));
     b.add(button(this, 125, H / 2 - 70, 200, 80, t('stage.list'), list, { color: C.card, icon: 'k-star', size: 26, sound: 'back' }).setName('stageList'));

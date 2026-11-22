@@ -20,6 +20,7 @@ export interface Profile {
   langChosen: boolean; // 처음 켰을 때 언어 선택창을 한 번 보여 줬는지
   removeAds: boolean;
   gamesSinceAd: number;
+  stageGamesSinceAd: number; // 스테이지 모드는 전면 광고 횟수를 따로 센다
   rankId: string; // 순위표에서 나를 구분하는 무작위 값 (서버에는 해시만 저장)
   nick: string; // 순위표 이름. 비어 있으면 처음 제출할 때 무작위로 정한다
   rankPending: PendingScore[]; // 인터넷이 안 될 때 못 보낸 점수. 다음에 켤 때 다시 보낸다
@@ -43,7 +44,7 @@ function fresh(): Profile {
     totals: { games: 0, lines: 0, bombs: 0, shatter: 0, cards: 0, overloads: 0, fevers: 0, chests: 0, prisms: 0, allClears: 0 },
     daily: { date: '', best: 0, plays: 0, rewarded: false },
     streak: { last: '', count: 0 },
-    tutorialDone: false, langChosen: false, removeAds: false, gamesSinceAd: 0,
+    tutorialDone: false, langChosen: false, removeAds: false, gamesSinceAd: 0, stageGamesSinceAd: 0,
     rankId: '', nick: '', rankPending: [], cardXp: {}, cardLv: {},
     timeBest: 0, missions: { date: '', progress: [0, 0, 0], claimed: [false, false, false], bonus: false },
     stages: {},
