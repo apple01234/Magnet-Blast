@@ -87,6 +87,22 @@ jobs:
           fi
           ls -la out
 
+      # 진짜 서명 키가 없을 때: 테스트용 키로 서명한 APK 도 만든다 (폰에 바로 설치 가능, Play 업로드에는 못 씀)
+      - name: 테스트용 서명 APK
+        if: steps.key.outputs.signed != 'true'
+        env:
+          TEST_KEYSTORE_BASE64: ${{ secrets.ANDROID_TEST_KEYSTORE_BASE64 }}
+          TEST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_TEST_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$TEST_KEYSTORE_BASE64" ]; then echo "테스트 키 없음, 건너뜀"; exit 0; fi
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          V="${{ steps.ver.outputs.name }}"
+          echo "$TEST_KEYSTORE_BASE64" | base64 -d > test.p12
+          "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks test.p12 --ks-type PKCS12 --ks-pass env:TEST_KEYSTORE_PASSWORD --ks-key-alias test --out "out/MagnetBlast-$V-test.apk" aligned.apk
+          "$BT/apksigner" verify --print-certs "out/MagnetBlast-$V-test.apk" | head -2
+          rm -f test.p12 aligned.apk
+
       - name: GitHub 릴리즈에 올리기
         env:
           GH_TOKEN: ${{ github.token }}
