@@ -99,7 +99,7 @@ jobs:
           V="${{ steps.ver.outputs.name }}"
           echo "$TEST_KEYSTORE_BASE64" | base64 -d > test.p12
           "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
-          "$BT/apksigner" sign --ks test.p12 --ks-type PKCS12 --ks-pass env:TEST_KEYSTORE_PASSWORD --ks-key-alias test --out "out/MagnetBlast-$V-test.apk" aligned.apk
+          "$BT/apksigner" sign --ks test.p12 --ks-type PKCS12 --ks-pass env:TEST_KEYSTORE_PASSWORD --ks-key-alias test --v4-signing-enabled false --out "out/MagnetBlast-$V-test.apk" aligned.apk
           "$BT/apksigner" verify --print-certs "out/MagnetBlast-$V-test.apk" | head -2
           rm -f test.p12 aligned.apk
 
