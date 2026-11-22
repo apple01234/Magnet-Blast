@@ -4,7 +4,8 @@
 import pg from 'pg';
 import { applySchema, seed } from './db-lib.mjs';
 
-const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+// 스키마 변경·여러 문장 실행은 연결 풀(pgbouncer)을 거치지 않는 직접 연결로 한다
+const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL || process.env.POSTGRES_URL;
 if (!url) {
   console.log('[db] DATABASE_URL 없음: 순위표 DB 마이그레이션 건너뜀');
   process.exit(0);
