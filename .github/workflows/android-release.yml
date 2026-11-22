@@ -7,6 +7,9 @@ on:
   push:
     tags: ['v*']
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -64,7 +67,26 @@ jobs:
 
       - name: 버전 이름
         id: ver
-        run: echo "code=$(grep -oP 'versionCode \K\d+' android/app/build.gradle)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "code=$(grep -oP 'versionCode \K\d+' android/app/build.gradle)" >> "$GITHUB_OUTPUT"
+          echo "name=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)" >> "$GITHUB_OUTPUT"
+
+      - name: 파일 이름 정리
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/MagnetBlast-${{ steps.ver.outputs.name }}.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "out/MagnetBlast-${{ steps.ver.outputs.name }}.aab"
+
+      - name: GitHub 릴리즈에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.ver.outputs.name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber
+          else
+            gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Magnet Blast ${{ steps.ver.outputs.name }} (${{ steps.ver.outputs.code }})" --notes "서명된 APK(폰에 바로 설치)와 AAB(Play Console 업로드용)."
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
