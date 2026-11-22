@@ -10,6 +10,11 @@ if (!url) {
   console.log('[db] DATABASE_URL 없음: 순위표 DB 마이그레이션 건너뜀');
   process.exit(0);
 }
+// 미리보기(브랜치) 배포가 실제 순위표 DB 의 함수를 바꾸지 않게, 스키마는 프로덕션 배포 때만 적용한다
+if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') {
+  console.log(`[db] ${process.env.VERCEL_ENV} 배포: 순위표 DB 마이그레이션 건너뜀`);
+  process.exit(0);
+}
 const client = new pg.Client({ connectionString: url });
 await client.connect();
 try {
