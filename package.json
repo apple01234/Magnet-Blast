@@ -12,7 +12,8 @@
     "test:rank": "node tests/rank-db.mjs",
     "vercel-build": "node scripts/db-migrate.mjs && npm run build",
     "itch": "npm run build && node scripts/zip-itch.cjs",
-    "cap:sync": "npm run build && cap sync",
+    "build:app": "tsc --noEmit && vite build --mode app",
+    "cap:sync": "npm run build:app && cap sync",
     "android:release": "npm run cap:sync && cd android && ./gradlew assembleRelease bundleRelease"
   },
   "dependencies": {

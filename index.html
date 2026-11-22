@@ -13,17 +13,10 @@
 <meta property="og:image" content="https://magnet-blast-pi.vercel.app/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="google-adsense-account" content="ca-pub-5263248284705534">
-<script>
-  // Google AdSense: 웹사이트에서만 불러온다. 앱(https://localhost, capacitor://localhost)의 WebView 에
-  // 애드센스를 넣는 것은 정책 위반이라 앱은 AdMob 만 쓴다. 로컬 테스트(http)에서도 부르지 않는다
-  if (location.protocol === 'https:' && location.hostname !== 'localhost') {
-    const s = document.createElement('script');
-    s.async = true;
-    s.crossOrigin = 'anonymous';
-    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5263248284705534';
-    document.head.appendChild(s);
-  }
-</script>
+<!-- Google AdSense (웹사이트 전용). 앱 빌드(vite --mode app)에서는 vite.config.ts 가 이 태그를 지운다:
+     앱 WebView 에 애드센스를 넣는 것은 정책 위반이라 앱은 AdMob 만 쓴다 -->
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5263248284705534"
+     crossorigin="anonymous"></script>
 <link rel="icon" href="./icon.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
