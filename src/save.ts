@@ -4,7 +4,7 @@ import { todayKey } from './rng';
 import { cardLevel } from './data';
 
 export interface Settings { bgm: number; sfx: number; vibrate: boolean; reduceMotion: boolean; lang: string }
-export interface Totals { games: number; lines: number; bombs: number; shatter: number; cards: number; overloads: number }
+export interface Totals { games: number; lines: number; bombs: number; shatter: number; cards: number; overloads: number; fevers: number; chests: number; prisms: number; allClears: number }
 export interface Profile {
   v: 1;
   best: number;
@@ -27,8 +27,9 @@ export interface Profile {
   cardLv: Record<string, number>; // 카드 종류별 레벨 (경험치를 채우고 코인을 내야 오른다. 없으면 Lv1)
   timeBest: number; // 타임어택 최고 점수
   missions: MissionState; // 오늘의 미션 진행도
+  stages: Record<string, number>; // 스테이지 모드: 스테이지 번호(문자열) → 가장 많이 딴 별 (1~3)
 }
-export interface MissionState { date: string; progress: number[]; claimed: boolean[]; bonus: boolean }
+export interface MissionState { date: string; progress: number[]; claimed: boolean[]; bonus: boolean; ids?: string[] } // ids: 그날 정해진 미션 (목록이 바뀌어도 하루 동안 그대로)
 export interface PendingScore { mode: 'normal' | 'daily' | 'time'; score: number; turns: number; seconds: number; day?: string }
 
 const KEY = 'magnetBlast.profile';
@@ -39,12 +40,13 @@ function fresh(): Profile {
     v: 1, best: 0, coins: 0, skins: ['classic'], skin: 'classic',
     settings: { bgm: 0.6, sfx: 0.8, vibrate: true, reduceMotion: prefersReduced, lang: 'en' },
     achievements: {},
-    totals: { games: 0, lines: 0, bombs: 0, shatter: 0, cards: 0, overloads: 0 },
+    totals: { games: 0, lines: 0, bombs: 0, shatter: 0, cards: 0, overloads: 0, fevers: 0, chests: 0, prisms: 0, allClears: 0 },
     daily: { date: '', best: 0, plays: 0, rewarded: false },
     streak: { last: '', count: 0 },
     tutorialDone: false, langChosen: false, removeAds: false, gamesSinceAd: 0,
     rankId: '', nick: '', rankPending: [], cardXp: {}, cardLv: {},
     timeBest: 0, missions: { date: '', progress: [0, 0, 0], claimed: [false, false, false], bonus: false },
+    stages: {},
   };
 }
 

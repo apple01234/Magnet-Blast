@@ -8,5 +8,5 @@ export default defineConfig({
     chunkSizeWarningLimit: 2000,
     assetsInlineLimit: 0,
   },
-  server: { host: true },
+  server: { host: true, allowedHosts: true },
 });

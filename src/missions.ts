@@ -21,20 +21,40 @@ export const MISSIONS: Mission[] = [
   { id: 'chest', goal: 2, reward: 60, gain: (r) => r.delta.chests },
   { id: 'time', goal: 1, reward: 40, gain: (r) => (r.first && r.mode === 'time' ? 1 : 0) },
   { id: 'daily', goal: 1, reward: 40, gain: (r) => (r.first && r.mode === 'daily' ? 1 : 0) },
+  { id: 'allclear', goal: 1, reward: 80, gain: (r) => r.delta.allClears },
+  { id: 'prism', goal: 1, reward: 50, gain: (r) => r.delta.prisms },
+  { id: 'combo6', goal: 6, reward: 70, gain: (r) => r.run.maxCombo, best: true },
+  { id: 'chain', goal: 3, reward: 50, gain: (r) => r.run.maxChain, best: true },
+  { id: 'turns', goal: 60, reward: 40, gain: (r) => r.delta.turns },
+  { id: 'score8k', goal: 8000, reward: 70, gain: (r) => r.score, best: true },
+  { id: 'timeLines', goal: 15, reward: 60, gain: (r) => (r.mode === 'time' ? r.delta.lines : 0) },
 ];
+const LEGACY = 11; // 미션 날짜별 고정(ids)이 생기기 전 목록 길이
 export const MISSION_BONUS = 100;
 
 // 오늘의 미션 3개 (모두에게 같다)
+// 그날 이미 정해 둔 ids 가 있으면 그대로 쓴다. 예전 저장(ids 없음)의 오늘 진행도는 예전 목록으로 뽑은 미션이다
 export function todayMissions(day = todayKey()): Mission[] {
+  const st = profile.missions;
+  if (st.date === day) {
+    const kept = (st.ids ?? []).map((id) => MISSIONS.find((m) => m.id === id));
+    if (kept.length === 3 && kept.every(Boolean)) return kept as Mission[];
+    if (!st.ids) return pick(day, LEGACY);
+  }
+  return pick(day, MISSIONS.length);
+}
+
+function pick(day: string, count: number): Mission[] {
   const rng = mulberry32(hashSeed('missions:' + day));
-  const idx = MISSIONS.map((_, i) => i);
+  const idx = MISSIONS.slice(0, count).map((_, i) => i);
   for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
   return idx.slice(0, 3).map((i) => MISSIONS[i]);
 }
 
 export function missionState() {
   const today = todayKey();
-  if (profile.missions.date !== today) profile.missions = { date: today, progress: [0, 0, 0], claimed: [false, false, false], bonus: false };
+  if (profile.missions.date !== today) profile.missions = { date: today, progress: [0, 0, 0], claimed: [false, false, false], bonus: false, ids: pick(today, MISSIONS.length).map((m) => m.id) };
+  if (!profile.missions.ids) profile.missions.ids = todayMissions(today).map((m) => m.id);
   return profile.missions;
 }
 

@@ -30,6 +30,152 @@ function canvasTex(scene: Phaser.Scene, key: string, w: number, h: number, draw:
   tex.refresh();
 }
 
+const rgba = (hex: string, k: number, a: number) => shade(hex, k).replace('rgb', 'rgba').replace(')', `,${a})`);
+// 오목한 네 갈래 반짝이 별
+function spark4(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.beginPath(); ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.closePath();
+}
+function star5(ctx: CanvasRenderingContext2D, x: number, y: number, ro: number, ri: number) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? ri : ro;
+    if (i) ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); else ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  ctx.closePath();
+}
+
+// 마법소녀: 말랑한 젤리 + 은은한 빛 번짐 + 얇은 흰 테두리 + 네 갈래 반짝이 별
+function drawMagical(ctx: CanvasRenderingContext2D, s: number, h: number, base: string, gold: boolean) {
+  const r = s * 0.27, bh = h * 2 - s * 0.05;
+  const body = () => rrect(ctx, -h, -h, h * 2, bh, r);
+  ctx.shadowColor = rgba(base, 0.2, 0.9); ctx.shadowBlur = s * 0.07;
+  ctx.fillStyle = shade(base, -0.38); rrect(ctx, -h, -h + s * 0.06, h * 2, bh, r); ctx.fill();
+  ctx.shadowBlur = 0;
+  const g = ctx.createRadialGradient(-h * 0.35, -h * 0.4, s * 0.04, 0, 0, h * 1.55);
+  g.addColorStop(0, shade(base, 0.62)); g.addColorStop(0.45, shade(base, 0.12)); g.addColorStop(1, shade(base, -0.18));
+  ctx.fillStyle = g; body(); ctx.fill();
+  ctx.save(); body(); ctx.clip();
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = s * 0.12; body(); ctx.stroke(); // 안쪽 빛
+  const rim = ctx.createRadialGradient(h * 0.55, h * 0.6, 0, h * 0.55, h * 0.6, h * 0.9);
+  rim.addColorStop(0, 'rgba(255,255,255,0.35)'); rim.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = rim; ctx.fillRect(-h, -h, h * 2, h * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.38)'; // 위쪽 광택
+  ctx.beginPath(); ctx.ellipse(-h * 0.05, -h * 0.68, h * 0.78, h * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = s * 0.024; body(); ctx.stroke();
+  if (gold) {
+    ctx.lineJoin = 'round';
+    star5(ctx, 0, -s * 0.01, s * 0.27, s * 0.12);
+    ctx.fillStyle = '#fffbe8'; ctx.fill();
+    ctx.strokeStyle = '#b77a12'; ctx.lineWidth = s * 0.035; ctx.stroke();
+    ctx.fillStyle = '#fff'; spark4(ctx, h * 0.52, -h * 0.55, s * 0.11); ctx.fill();
+  } else {
+    ctx.fillStyle = '#fff';
+    spark4(ctx, -h * 0.45, -h * 0.4, s * 0.14); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    spark4(ctx, h * 0.48, h * 0.36, s * 0.065); ctx.fill();
+    ctx.beginPath(); ctx.arc(-h * 0.08, -h * 0.68, s * 0.022, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// 8비트 도트: 10×10 도트. 검은 테두리(모서리 한 칸 비움), 왼쪽 위 밝은 도트, 오른쪽 아래 그림자 도트
+const PIXEL_STAR = ['...#...', '..###..', '#######', '.#####.', '.##.##.', '.#...#.'];
+function drawPixel(ctx: CanvasRenderingContext2D, h: number, base: string, gold: boolean) {
+  const N = 10, u = (h * 2) / N;
+  ctx.imageSmoothingEnabled = false;
+  const px = (cx: number, cy: number, col: string) => {
+    const x0 = Math.round(-h + cx * u), y0 = Math.round(-h + cy * u);
+    ctx.fillStyle = col; ctx.fillRect(x0, y0, Math.round(-h + (cx + 1) * u) - x0, Math.round(-h + (cy + 1) * u) - y0);
+  };
+  const lite = shade(base, 0.45), dark = shade(base, -0.38);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const edge = x === 0 || y === 0 || x === N - 1 || y === N - 1;
+    const corner = (x === 0 || x === N - 1) && (y === 0 || y === N - 1);
+    if (corner) continue;
+    if (edge) { px(x, y, '#000'); continue; }
+    let col = base;
+    if (y === N - 2 || x === N - 2) col = dark;
+    else if (y === 1 || x === 1) col = lite;
+    px(x, y, col);
+  }
+  if (gold) {
+    PIXEL_STAR.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') px(x + 1, y + 2, '#6e3a00'); }));
+  } else {
+    px(2, 2, '#fff'); px(3, 2, '#fff'); px(2, 3, '#fff');
+  }
+}
+
+// 수묵: 붓으로 그린 듯 살짝 삐뚤한 둥근 네모, 굵기가 바뀌는 먹 테두리, 가장자리가 짙어지는 물감 번짐
+function drawInk(ctx: CanvasRenderingContext2D, s: number, h: number, base: string, gold: boolean) {
+  let seed = [...base].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647 || 1;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const M = 56, R = h * 0.97;
+  let pts: [number, number, number][] = [];
+  for (let i = 0; i < M; i++) {
+    const a = (i / M) * Math.PI * 2 - Math.PI * 0.75; // 왼쪽 위에서 붓을 대기 시작
+    const c = Math.cos(a), sn = Math.sin(a);
+    const k = 1 + (rnd() - 0.5) * 0.07;
+    pts.push([Math.sign(c) * Math.pow(Math.abs(c), 0.42) * R * k, Math.sign(sn) * Math.pow(Math.abs(sn), 0.42) * R * k, a]);
+  }
+  pts = pts.map((p, i) => { const q = pts[(i + M - 1) % M], n = pts[(i + 1) % M]; return [(q[0] + p[0] * 2 + n[0]) / 4, (q[1] + p[1] * 2 + n[1]) / 4, p[2]]; });
+  const path = (dx = 0, dy = 0) => {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => { const n = pts[(i + 1) % M], mx = (x + n[0]) / 2 + dx, my = (y + n[1]) / 2 + dy; if (i) ctx.quadraticCurveTo(x + dx, y + dy, mx, my); else ctx.moveTo(mx, my); });
+    ctx.closePath();
+  };
+  // 종이에 스민 옅은 그림자
+  ctx.fillStyle = 'rgba(40,30,20,0.16)'; path(s * 0.035, s * 0.05); ctx.fill();
+  // 물감: 먹선에서 살짝 어긋나게 칠하고 가장자리를 번지게 한다. 왼쪽 위가 옅고 오른쪽 아래가 짙게 고인다
+  const wx = -s * 0.022, wy = s * 0.018;
+  ctx.shadowColor = rgba(base, 0.1, 0.75); ctx.shadowBlur = s * 0.07;
+  ctx.fillStyle = rgba(base, 0.2, 0.9); path(wx, wy); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.save(); path(wx, wy); ctx.clip();
+  const g = ctx.createLinearGradient(-h, -h, h, h);
+  g.addColorStop(0, shade(base, 0.38)); g.addColorStop(0.5, shade(base, 0.06)); g.addColorStop(1, shade(base, -0.16));
+  ctx.fillStyle = g; ctx.fillRect(-h * 1.2, -h * 1.2, h * 2.4, h * 2.4);
+  for (let i = 0; i < 5; i++) { // 번진 얼룩
+    ctx.fillStyle = rnd() < 0.5 ? rgba(base, 0.45, 0.22) : rgba(base, -0.25, 0.14);
+    ctx.beginPath(); ctx.ellipse((rnd() - 0.5) * h * 1.4, (rnd() - 0.5) * h * 1.4, h * (0.2 + rnd() * 0.3), h * (0.15 + rnd() * 0.25), rnd() * 3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = rgba(base, -0.35, 0.4); ctx.lineWidth = s * 0.13; path(); ctx.stroke(); // 가장자리에 고인 물감
+  ctx.strokeStyle = rgba(base, -0.45, 0.35); ctx.lineWidth = s * 0.05; path(); ctx.stroke();
+  for (let i = 0; i < 70; i++) { // 한지 결
+    ctx.fillStyle = rnd() < 0.6 ? 'rgba(255,250,235,0.28)' : rgba(base, -0.4, 0.25);
+    ctx.fillRect((rnd() - 0.5) * h * 2, (rnd() - 0.5) * h * 2, 1 + rnd() * 2, 1 + rnd() * 2);
+  }
+  // 비백(飛白): 마른 붓이 스친 흰 결 몇 줄
+  ctx.lineCap = 'butt';
+  for (let j = 0; j < 4; j++) {
+    const o = j * s * 0.045;
+    ctx.strokeStyle = `rgba(255,252,240,${0.62 - j * 0.1})`; ctx.lineWidth = s * (0.032 - j * 0.005);
+    ctx.setLineDash([s * (0.12 + rnd() * 0.2), s * (0.02 + rnd() * 0.05), s * 0.3, s * 0.04]);
+    ctx.beginPath(); ctx.moveTo(-h * 0.78 + o, -h * 0.12 + o); ctx.lineTo(-h * 0.12 + o, -h * 0.78 + o); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.restore();
+  // 먹 테두리: 붓을 댄 왼쪽 위가 굵고 끝으로 갈수록 가늘어진다
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < M - 2; i++) { // 끝은 붓을 떼어 조금 비운다
+    const p = pts[i], n = pts[(i + 1) % M], q = i / M;
+    const w = s * (0.022 + 0.055 * Math.pow(1 - q, 1.4) + 0.01 * Math.sin(q * 19)) * (q > 0.9 ? (1 - q) * 8 : 1);
+    ctx.strokeStyle = `rgba(22,18,15,${0.92 - q * 0.15})`; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo((p[0] + (pts[(i + M - 1) % M][0])) / 2, (p[1] + pts[(i + M - 1) % M][1]) / 2); ctx.quadraticCurveTo(p[0], p[1], (p[0] + n[0]) / 2, (p[1] + n[1]) / 2); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(22,18,15,0.22)'; ctx.lineWidth = s * 0.012; path(s * 0.018, -s * 0.012); ctx.stroke(); // 마른 붓 결
+  if (gold) {
+    // 금박 가루 + 가운데 붉은 낙관과 별
+    for (let i = 0; i < 18; i++) { ctx.fillStyle = 'rgba(255,248,200,0.75)'; ctx.fillRect((rnd() - 0.5) * h * 1.4, (rnd() - 0.5) * h * 1.4, 2 + rnd() * 3, 2 + rnd() * 3); }
+    const q = s * 0.2;
+    ctx.fillStyle = '#b8281e'; ctx.fillRect(-q, -q, q * 2, q * 2);
+    ctx.strokeStyle = '#fbf3df'; ctx.lineWidth = s * 0.02; ctx.strokeRect(-q + s * 0.03, -q + s * 0.03, q * 2 - s * 0.06, q * 2 - s * 0.06);
+    star5(ctx, 0, s * 0.008, q * 0.62, q * 0.26); ctx.fillStyle = '#fbf3df'; ctx.fill();
+  }
+}
+
 // 블록 한 칸 (중심 기준, 한 변 s)
 function drawBlock(ctx: CanvasRenderingContext2D, s: number, base: string, style: Skin['style'], gold: boolean) {
   const h = s / 2 - s * 0.05;
@@ -82,6 +228,12 @@ function drawBlock(ctx: CanvasRenderingContext2D, s: number, base: string, style
     ctx.fillStyle = g; ctx.fillRect(-i, -i, i * 2, i * 2);
     ctx.fillStyle = 'rgba(255,255,255,0.65)';
     face([[-i, -i], [-i * 0.2, -i], [-i, -i * 0.2]], 'rgba(255,255,255,0.65)');
+  } else if (style === 'magical') {
+    drawMagical(ctx, s, h, base, gold);
+  } else if (style === 'pixel') {
+    drawPixel(ctx, h, base, gold);
+  } else if (style === 'ink') {
+    drawInk(ctx, s, h, base, gold);
   } else if (style === 'phonk') {
     // 퐁크: 굵은 검정 외곽선 + 바깥에만 살짝 어긋난 청록·빨강(VHS 색 번짐) + 크롬 광택 + 사선 하이라이트.
     // 색면을 넓게 두어 색 구분이 먼저 보이게 한다
@@ -111,7 +263,7 @@ function drawBlock(ctx: CanvasRenderingContext2D, s: number, base: string, style
     ctx.strokeStyle = 'rgba(255,250,235,0.8)'; ctx.lineWidth = s * 0.05; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-h + s * 0.16, -h + s * 0.32); ctx.lineTo(-h + s * 0.16, -h + s * 0.16); ctx.lineTo(-h + s * 0.34, -h + s * 0.16); ctx.stroke();
   }
-  if (gold) {
+  if (gold && style !== 'magical' && style !== 'pixel' && style !== 'ink') {
     ctx.fillStyle = style === 'neon' ? GOLD : '#1f1d1a';
     ctx.font = `900 ${s * 0.5}px system-ui, sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

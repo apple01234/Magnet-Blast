@@ -8,12 +8,14 @@ import { audio } from '../audio';
 import { Backdrop } from '../backdrop';
 import { DW, C, BODY, text, button, inkBox, roundRect, setupView, coinPill, toast, fmt } from '../ui';
 import { t, type Key } from '../i18n';
+import { checkAchievements, ctxFrom, achName } from '../achievements';
+import { MagnetGame } from '../logic';
 
 export class CardsScene extends Phaser.Scene {
   private backdrop!: Backdrop;
   constructor() { super('Cards'); }
 
-  create(data: { leveled?: CardType } = {}) {
+  create(data: { leveled?: CardType; ach?: string[][] } = {}) {
     this.backdrop = new Backdrop(this);
     const r = this.add.container(0, 0);
     setupView(this, (ox, oy, vw, vh) => { r.setPosition(ox, oy); this.backdrop.resize(vw, vh); });
@@ -22,33 +24,41 @@ export class CardsScene extends Phaser.Scene {
     r.add(coinPill(this, 600, 56, profile.coins));
     r.add(text(this, DW / 2, 122, t('cards.sub'), 19, C.dim, { font: BODY, bold: true, maxW: 640 }));
     CARD_TYPES.forEach((type, i) => {
-      const y = 204 + i * 106, info = CARD_INFO[type];
+      // 13장이 720x1280 한 화면에 들어가도록 줄 간격 82
+      const y = 196 + i * 82, info = CARD_INFO[type];
       const xp = cardXp(type), lv = levelOf(type), max = lv >= CARD_MAX_LV, ready = canLevel(type);
       const row = this.add.container(0, y).setName('cardRow-' + type);
-      row.add(inkBox(this.add.graphics(), 40, -48, DW - 84, 96, C.card, { shadow: 4, line: 3 }));
-      row.add(this.add.image(88, 0, `card-${info.color}`).setScale(0.33));
-      row.add(this.add.image(87, -4, info.icon).setDisplaySize(30, 30).setTint(C.ink));
-      row.add(text(this, 132, -27, t(`card.${type}` as Key), 24, C.text, { origin: [0, 0.5], maxW: 330 }));
+      row.add(inkBox(this.add.graphics(), 40, -38, DW - 84, 76, C.card, { shadow: 4, line: 3 }));
+      row.add(this.add.image(86, 0, `card-${info.color}`).setScale(0.27));
+      row.add(this.add.image(85, -3, info.icon).setDisplaySize(25, 25).setTint(C.ink));
+      const nameT = text(this, 132, -20, t(`card.${type}` as Key), 22, C.text, { origin: [0, 0.5], maxW: 330 });
+      row.add(nameT);
       const lvText = max ? t('cards.max') : ready ? t('cards.lvUp', { a: lv, b: lv + 1 }) : t('cards.lv', { n: lv });
-      row.add(text(this, DW - 62, -26, lvText, 26, C.redS, { origin: [1, 0.5], maxW: 150 }).setName('lv'));
+      const lvT = text(this, DW - 62, -20, lvText, 24, C.redS, { origin: [1, 0.5], maxW: 150 }).setName('lv');
+      row.add(lvT);
       // 경험치 바: 이번 레벨 구간에서 얼마나 찼는지
       const lo = CARD_XP[lv - 1], hi = max ? lo : CARD_XP[lv];
       const p = max ? 1 : Math.min(1, (xp - lo) / (hi - lo));
       const bar = this.add.graphics();
-      roundRect(bar, 132, -9, 360, 16, 8, C.paper2);
-      if (p > 0) roundRect(bar, 132, -9, Math.max(16, 360 * p), 16, 8, C.yellow);
-      bar.lineStyle(3, C.ink).strokeRoundedRect(132, -9, 360, 16, 8);
+      roundRect(bar, 132, -5, 360, 12, 6, C.paper2);
+      if (p > 0) roundRect(bar, 132, -5, Math.max(12, 360 * p), 12, 6, C.yellow);
+      bar.lineStyle(3, C.ink).strokeRoundedRect(132, -5, 360, 12, 6);
       row.add(bar);
       // 횟수를 다 채웠으면 그 자리에 코인 버튼
       if (ready) {
-        row.add(button(this, DW - 124, 12, 124, 40, fmt(levelCost(lv)), () => this.levelUp(type), { color: C.yellow, icon: 'gi-two-coins', size: 20, sound: null }).setName('levelUp-' + type));
+        row.add(button(this, DW - 124, 17, 124, 32, fmt(levelCost(lv)), () => this.levelUp(type), { color: C.yellow, icon: 'gi-two-coins', size: 18, sound: null }).setName('levelUp-' + type));
       } else {
-        row.add(text(this, DW - 62, -1, max ? String(xp) : t('cards.xp', { a: xp, b: hi }), 16, C.dim, { origin: [1, 0.5], font: BODY, bold: true, maxW: 150 }));
+        row.add(text(this, DW - 62, 1, max ? String(xp) : t('cards.xp', { a: xp, b: hi }), 16, C.dim, { origin: [1, 0.5], font: BODY, bold: true, maxW: 150 }));
       }
       const w = ready ? 390 : 530;
-      row.add(text(this, 132, 19, perksAt(type, lv).join('  ·  '), 17, C.text, { origin: [0, 0.5], font: BODY, bold: true, maxW: w }));
+      // 지금 강화와 다음 레벨에 생기는 것을 한 줄에 (지금 것 오른쪽에 흐리게)
       const next = nextPerk(type, lv);
-      if (next) row.add(text(this, 132, 37, t('cards.next', { n: lv + 1, perk: next }), 15, C.dim, { origin: [0, 0.5], font: BODY, bold: true, maxW: w }));
+      const now = text(this, 132, 22, perksAt(type, lv).join('  ·  '), 16, C.text, { origin: [0, 0.5], font: BODY, bold: true, maxW: next && !ready ? w * 0.58 : w });
+      row.add(now);
+      // 코인 버튼이 있으면 아래 줄에 자리가 없어서 이름 옆에
+      const nx = ready ? 132 + nameT.displayWidth + 16 : 132 + now.displayWidth + 14;
+      const nw = ready ? DW - 62 - lvT.displayWidth - 16 - nx : w - now.displayWidth - 14;
+      if (next && nw > 80) row.add(text(this, nx, ready ? -19 : 22, '▸ ' + t('cards.next', { n: lv + 1, perk: next }), 14, C.dim, { origin: [0, 0.5], font: BODY, bold: true, maxW: nw }));
       r.add(row);
     });
     // 레벨을 올리면 화면을 다시 그리고 알림을 띄운다
@@ -56,6 +66,8 @@ export class CardsScene extends Phaser.Scene {
       const type = data.leveled, lv = levelOf(type), perks = perksAt(type, lv);
       toast(this, t('toast.cardLevel', { card: t(`card.${type}` as Key), n: lv }), perks[perks.length - 1], CARD_INFO[type].icon);
     }
+    // 레벨 업으로 달성한 업적 (카드 알림 다음에)
+    (data.ach ?? []).forEach((n, k) => this.time.delayedCall(2600 * (k + 1), () => { toast(this, n[0], n[1]); audio.sample('jingle_achieve', 0.7); }));
   }
 
   private levelUp(type: CardType) {
@@ -67,7 +79,8 @@ export class CardsScene extends Phaser.Scene {
     }
     audio.ui('buy');
     audio.sample('jingle_achieve', 0.6);
-    this.scene.restart({ leveled: type });
+    const ach = checkAchievements(ctxFrom(MagnetGame.emptyStats(), 0)).map((a) => [achName(a), t('toast.achievement', { n: a.reward })]);
+    this.scene.restart({ leveled: type, ach });
   }
 
   update(_t: number, dt: number) { this.backdrop.update(dt); }

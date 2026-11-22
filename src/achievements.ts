@@ -1,9 +1,10 @@
 // 업적: 누적 통계(지난 판들 + 지금 판)와 이번 판 기록으로 판정, 달성 시 코인 보상
 import { t, type Key } from './i18n';
 import { profile, save, addCoins, type Totals } from './save';
-import type { RunStats } from './logic';
+import type { Mode, RunStats } from './logic';
 
-export interface Ctx { totals: Totals; run: RunStats; score: number; dailyDone: boolean; streak: number; skins: number }
+// mode: 이번 판 모드 (판 밖에서 확인할 때는 없음), cardLv: 가장 높은 카드 레벨, stars: 스테이지 별 합계
+export interface Ctx { totals: Totals; run: RunStats; score: number; dailyDone: boolean; streak: number; skins: number; mode?: Mode; cardLv: number; stars: number }
 export interface Achievement { id: string; reward: number; test: (c: Ctx) => boolean } // 이름·설명은 i18n 의 ach.<id>.n / .d
 
 export const ACHIEVEMENTS: Achievement[] = [
@@ -21,13 +22,33 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'daily1', reward: 50, test: (c) => c.dailyDone },
   { id: 'daily7', reward: 300, test: (c) => c.streak >= 7 },
   { id: 'skin', reward: 50, test: (c) => c.skins >= 2 },
+  { id: 'fever_first', reward: 30, test: (c) => c.totals.fevers >= 1 },
+  { id: 'chest10', reward: 80, test: (c) => c.totals.chests >= 10 },
+  { id: 'prism5', reward: 100, test: (c) => c.totals.prisms >= 5 },
+  { id: 'allclear', reward: 150, test: (c) => c.totals.allClears >= 1 },
+  { id: 'combo10', reward: 250, test: (c) => c.run.maxCombo >= 10 },
+  { id: 'score30k', reward: 500, test: (c) => c.score >= 30000 },
+  { id: 'time10k', reward: 200, test: (c) => c.mode === 'time' && c.score >= 10000 },
+  { id: 'games100', reward: 300, test: (c) => c.totals.games >= 100 },
+  { id: 'card_lv10', reward: 300, test: (c) => c.cardLv >= 10 },
+  { id: 'stars30', reward: 200, test: (c) => c.stars >= 30 },
 ];
 
-export function ctxFrom(run: RunStats, score: number, dailyDone = false): Ctx {
+// 스테이지 별 합계 (스테이지 기록이 없는 저장도 0)
+function stageStars(): number {
+  const st = (profile as unknown as { stages?: Record<string, unknown> }).stages;
+  return st ? Object.values(st).reduce<number>((a, n) => a + (Number(typeof n === 'object' && n ? (n as { stars?: number }).stars : n) || 0), 0) : 0;
+}
+
+export function ctxFrom(run: RunStats, score: number, dailyDone = false, mode?: Mode): Ctx {
   const t = profile.totals;
   return {
-    totals: { games: t.games, lines: t.lines + run.lines, bombs: t.bombs + run.bombs, shatter: t.shatter + run.shatter, cards: t.cards + run.cards, overloads: t.overloads + run.overloads },
-    run, score, dailyDone, streak: profile.streak.count, skins: profile.skins.length,
+    totals: {
+      games: t.games, lines: t.lines + run.lines, bombs: t.bombs + run.bombs, shatter: t.shatter + run.shatter, cards: t.cards + run.cards, overloads: t.overloads + run.overloads,
+      fevers: t.fevers + run.fevers, chests: t.chests + run.chests, prisms: t.prisms + run.prisms, allClears: t.allClears + run.allClears,
+    },
+    run, score, dailyDone, streak: profile.streak.count, skins: profile.skins.length, mode,
+    cardLv: Math.max(1, ...Object.values(profile.cardLv)), stars: stageStars(),
   };
 }
 
