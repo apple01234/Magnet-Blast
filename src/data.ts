@@ -8,7 +8,7 @@ export const GOLD = '#ffc83d';
 // 칸이 특수 칸(회전 자석 또는 고정 극)이 될 확률 = min(0.6, 0.3 × 2^(점수/4000))
 export const MAG = { base: 0.3, max: 0.6, scoreFor2x: 4000 };
 export const FIXED_SHARE = 0.7; // 특수 칸 중 N/S 고정 극이 차지하는 몫. 나머지가 회전 자석
-export const SCORE = { cell: 1, line: 100, bomb: 300, bombBlock: 20, oob: 150, gold: 50, overload: 2000, hammer: 50, colorBlock: 30, allClear: 2000 }; // allClear: 판을 모두 비우면
+export const SCORE = { cell: 1, line: 100, bomb: 300, bombBlock: 20, oob: 150, gold: 50, overload: 2000, hammer: 50, colorBlock: 30, allClear: 2000, ice: 25, stone: 60, defuse: 120, bolt: 25 }; // allClear: 판을 모두 비우면
 export const CHAIN_STEP = 0.5; // 자석 연쇄 n단계 득점 배율 = 1 + 0.5·(n−1)
 export const HAND_MAX = 5;
 export const MAX_CASCADE = 10; // 라인 클리어 → 재회전 → 자력 판정 연쇄 상한
@@ -25,12 +25,18 @@ export const SPECIAL = { chance: 0.08, chestShare: 0.55, chestCoins: [10, 25] as
 // 줄을 지웠을 때 운으로 받는 카드 확률은 ×(1 − card·L)
 export const RAMP = { every: 20, max: 8, size: 0.18, minW: 0.1, maxW: 3, card: 0.1 };
 export const TIME_ATTACK = { ms: 60000, jamMs: 5000 };
+// 장애물이 일반 판에 섞이는 정도. 난이도 단계(RAMP) L 에 따라:
+// 얼음 칸 확률 = min(iceMax, ice·(L − 1)), 페인트·번개 블록은 특수 블록 몫 중 extraShare.
+// dropFrom 턴부터 dropEvery 턴마다 빈칸 하나에 돌(또는 L ≥ timerLv 이면 시한폭탄)이 떨어진다
+export const HAZARD = { ice: 0.035, iceMax: 0.18, extraShare: 0.35, dropFrom: 60, dropEvery: 30, timerLv: 4, fuse: 7, chainLv: 6 };
+export const ZEN = { clearLines: 3 }; // 무한 모드에서 막히면 가장 꽉 찬 줄 몇 개를 비워 준다
+export const HINT_COST = 20;
 
-export type CardType = 'bomb' | 'cross' | 'hammer' | 'color' | 'joker' | 'gravity' | 'reroll' | 'rotate' | 'magnet' | 'demag' | 'storm' | 'vortex' | 'laser';
+export type CardType = 'bomb' | 'cross' | 'hammer' | 'color' | 'joker' | 'gravity' | 'reroll' | 'rotate' | 'magnet' | 'demag' | 'storm' | 'vortex' | 'laser' | 'thaw' | 'copy' | 'freeze';
 export type CardColor = 'red' | 'yellow' | 'green' | 'blue' | 'black';
 export interface CardDef { icon: string; corner: string; color: CardColor; weight: number; pick?: 'lines' | 'cell' } // 이름은 i18n 의 card.<종류>
 
-// 파워 카드 13종. pick: 'lines' = 줄 2개 선택, 'cell' = 칸 1개 선택, 없으면 즉시 발동. icon = 텍스처 키
+// 파워 카드 16종. pick: 'lines' = 줄 2개 선택, 'cell' = 칸 1개 선택, 없으면 즉시 발동. icon = 텍스처 키
 export const CARD_INFO: Record<CardType, CardDef> = {
   bomb: { icon: 'gi-unlit-bomb', corner: '2', color: 'red', weight: 1, pick: 'lines' },
   cross: { icon: 'gi-cross-mark', corner: '+', color: 'red', weight: 1, pick: 'cell' },
@@ -45,7 +51,14 @@ export const CARD_INFO: Record<CardType, CardDef> = {
   storm: { icon: 'gi-tornado', corner: 'S', color: 'blue', weight: 0.9 },
   vortex: { icon: 'gi-vortex', corner: '@', color: 'green', weight: 0.9, pick: 'cell' },
   laser: { icon: 'gi-laser-blast', corner: 'X', color: 'red', weight: 0.9, pick: 'cell' },
+  thaw: { icon: 'gi-frozen-orb', corner: '*', color: 'blue', weight: 0.9 },
+  copy: { icon: 'gi-two-shadows', corner: '2x', color: 'black', weight: 0.6, pick: 'cell' },
+  freeze: { icon: 'gi-sands-of-time', corner: '+3', color: 'yellow', weight: 0.8 },
 };
+// 상황을 타는 카드: 판에 쓸 데가 없으면 거의 안 나온다 (얼음 깨기 = 얼음, 시간 정지 = 시한폭탄·보스·타임어택, 자석 복사 = 자석)
+export const SITUATIONAL = 0.05;
+export const FREEZE = { fuse: 3, ms: 5000, boss: 2 };
+export const THAW_PTS = 40;
 export const STORM_MAKE = 3; // 자기 폭풍: 판에 바늘 자석이 없으면 일반 블록 몇 개를 바늘 자석으로 바꾸는지
 export const VORTEX_R = 2; // 소용돌이: 고른 칸 둘레 (2R+1)x(2R+1) 칸을 끌어당긴다
 export const LASER_BLOCK = 15; // 레이저: 대각선 두 줄에서 부순 블록 하나당 점수

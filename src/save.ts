@@ -3,8 +3,11 @@
 import { todayKey } from './rng';
 import { cardLevel } from './data';
 
-export interface Settings { bgm: number; sfx: number; vibrate: boolean; reduceMotion: boolean; lang: string }
-export interface Totals { games: number; lines: number; bombs: number; shatter: number; cards: number; overloads: number; fevers: number; chests: number; prisms: number; allClears: number }
+export interface Settings { bgm: number; sfx: number; vibrate: boolean; reduceMotion: boolean; lang: string; lefty: boolean; colorblind: boolean; lowSpec: boolean }
+export interface Totals {
+  games: number; lines: number; bombs: number; shatter: number; cards: number; overloads: number; fevers: number; chests: number; prisms: number; allClears: number;
+  ice: number; stones: number; defused: number; bosses: number; maxCombo: number; maxChain: number; bestHit: number; playMs: number;
+}
 export interface Profile {
   v: 1;
   best: number;
@@ -29,6 +32,11 @@ export interface Profile {
   timeBest: number; // 타임어택 최고 점수
   missions: MissionState; // 오늘의 미션 진행도
   stages: Record<string, number>; // 스테이지 모드: 스테이지 번호(문자열) → 가장 많이 딴 별 (1~3)
+  chapters: number[]; // 보상을 받은 챕터 번호 (모두 3별)
+  login: { last: string; day: number; total: number }; // 출석: 마지막 날, 7일 주기에서 받은 칸(1~7), 누적 일수
+  weekly: { week: string; best: number; plays: number; rewarded: boolean };
+  zenBest: number;
+  title: string; // 순위표 이름 옆에 붙는 칭호 (업적 id, 비면 없음)
 }
 export interface MissionState { date: string; progress: number[]; claimed: boolean[]; bonus: boolean; ids?: string[] } // ids: 그날 정해진 미션 (목록이 바뀌어도 하루 동안 그대로)
 export interface PendingScore { mode: 'normal' | 'daily' | 'time'; score: number; turns: number; seconds: number; day?: string }
@@ -39,15 +47,17 @@ const prefersReduced = typeof window !== 'undefined' && !!window.matchMedia && w
 function fresh(): Profile {
   return {
     v: 1, best: 0, coins: 0, skins: ['classic'], skin: 'classic',
-    settings: { bgm: 0.6, sfx: 0.8, vibrate: true, reduceMotion: prefersReduced, lang: 'en' },
+    settings: { bgm: 0.6, sfx: 0.8, vibrate: true, reduceMotion: prefersReduced, lang: 'en', lefty: false, colorblind: false, lowSpec: false },
     achievements: {},
-    totals: { games: 0, lines: 0, bombs: 0, shatter: 0, cards: 0, overloads: 0, fevers: 0, chests: 0, prisms: 0, allClears: 0 },
+    totals: { games: 0, lines: 0, bombs: 0, shatter: 0, cards: 0, overloads: 0, fevers: 0, chests: 0, prisms: 0, allClears: 0,
+      ice: 0, stones: 0, defused: 0, bosses: 0, maxCombo: 0, maxChain: 0, bestHit: 0, playMs: 0 },
     daily: { date: '', best: 0, plays: 0, rewarded: false },
     streak: { last: '', count: 0 },
     tutorialDone: false, langChosen: false, removeAds: false, gamesSinceAd: 0, stageGamesSinceAd: 0,
     rankId: '', nick: '', rankPending: [], cardXp: {}, cardLv: {},
     timeBest: 0, missions: { date: '', progress: [0, 0, 0], claimed: [false, false, false], bonus: false },
-    stages: {},
+    stages: {}, chapters: [], login: { last: '', day: 0, total: 0 },
+    weekly: { week: '', best: 0, plays: 0, rewarded: false }, zenBest: 0, title: '',
   };
 }
 
@@ -59,7 +69,8 @@ function load(): Profile {
       const d = JSON.parse(raw);
       // 이전 버전은 쓴 횟수만으로 레벨이 올랐다. 그때 오른 레벨은 그대로 둔다
       if (!d.cardLv && d.cardXp) d.cardLv = Object.fromEntries(Object.entries(d.cardXp as Record<string, number>).map(([k, xp]) => [k, cardLevel(xp)]));
-      return { ...p, ...d, settings: { ...p.settings, ...d.settings }, totals: { ...p.totals, ...d.totals }, daily: { ...p.daily, ...d.daily }, streak: { ...p.streak, ...d.streak } };
+      return { ...p, ...d, settings: { ...p.settings, ...d.settings }, totals: { ...p.totals, ...d.totals }, daily: { ...p.daily, ...d.daily }, streak: { ...p.streak, ...d.streak },
+        login: { ...p.login, ...d.login }, weekly: { ...p.weekly, ...d.weekly } };
     }
     // 이전 버전(단일 index.html)의 최고 점수 이어받기
     const old = Number(localStorage.getItem('magnetBlast.best')) || 0;

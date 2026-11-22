@@ -16,7 +16,13 @@ function watchErrors(page, errors) {
 
 const state = (page) => page.evaluate(() => window.__mb.state());
 const waitFn = (page, src, timeout = 10000) => page.waitForFunction(`(() => { try { return !!(${src})(window.__mb); } catch { return false; } })()`, null, { timeout, polling: 30 });
-const waitState = (page, fnSrc, timeout = 10000) => waitFn(page, `mb => mb.ready() && (${fnSrc})(mb.state())`, timeout);
+const waitState = async (page, fnSrc, timeout = 10000) => {
+  try { return await waitFn(page, `mb => mb.ready() && (${fnSrc})(mb.state())`, timeout); } catch (e) {
+    // 실패하면 그때 상태를 같이 남긴다
+    const s = await page.evaluate(() => { try { const s = window.__mb.state(); return { ready: window.__mb.ready(), scenes: window.__mb.scenes(), mode: s.mode, score: s.score, shownScore: s.shownScore, tally: s.tally, busy: s.busy, anims: s.anims, over: s.over }; } catch (err) { return String(err); } });
+    throw new Error(`${e.message.split('\n')[0]} | 기다린 조건 ${fnSrc} | 상태 ${JSON.stringify(s)}`);
+  }
+};
 const idle = (page) => waitState(page, 's => !s.busy && s.anims === 0');
 const hook = (page, fn, ...args) => page.evaluate(([f, a]) => window.__mb[f](...a), [fn, args]);
 
@@ -42,7 +48,10 @@ async function openGame(page, { tutorialDone = true } = {}) {
   await page.goto(URL);
   await waitFn(page, "mb => mb.scenes().includes('Title')", 20000);
   // 처음 켜면 언어 선택창이 뜬다. 테스트는 기본(영어) 그대로 닫고 시작
-  await hook(page, 'setProfile', { langChosen: true, ...(tutorialDone ? { tutorialDone: true } : {}) });
+  // 출석 창도 오늘 이미 받은 것으로 해 둔다 (출석은 따로 검사)
+  const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+  const today = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  await hook(page, 'setProfile', { langChosen: true, login: { last: today, day: 1, total: 1 }, ...(tutorialDone ? { tutorialDone: true } : {}) });
   await hook(page, 'go', 'Title');
   await page.waitForTimeout(300);
 }

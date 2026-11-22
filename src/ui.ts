@@ -32,6 +32,7 @@ export function applyTheme(skinId: string) {
   }
 }
 export const reduced = () => profile.settings.reduceMotion;
+export const lowSpec = () => profile.settings.lowSpec;
 export const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 export const easeOut = (p: number) => 1 - Math.pow(1 - p, 3);
 export function hex(n: number) { return '#' + n.toString(16).padStart(6, '0'); }

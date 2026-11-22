@@ -1,12 +1,12 @@
-// 스테이지 목록: 30칸 격자. 앞 스테이지를 깨면 다음 칸이 열린다. 칸을 누르면 목표 창 → 시작
+// 스테이지 목록: 챕터 띠 5개 + 챕터마다 20칸 격자. 앞 스테이지를 깨면 다음 칸이 열린다. 칸을 누르면 목표 창 → 시작
 import Phaser from 'phaser';
 import { profile } from '../save';
 import { audio } from '../audio';
 import { Backdrop } from '../backdrop';
 import { GOLD_HEX } from '../logic';
-import { STAGES, STAGE_REWARD, stageGoalText, type StageDef } from '../stages';
+import { STAGES, STAGE_REWARD, CHAPTERS, CHAPTER_REWARD, chapterOf, chapterStars, stageGoalText, type StageDef } from '../stages';
 import { DW, C, BODY, text, button, inkBox, inkOn, modal, reduced, setupView } from '../ui';
-import { t } from '../i18n';
+import { t, type Key } from '../i18n';
 
 export const stageStars = (id: number) => profile.stages?.[String(id)] ?? 0;
 export const stageUnlocked = (id: number) => id === 1 || stageStars(id - 1) > 0;
@@ -16,7 +16,7 @@ export class StageScene extends Phaser.Scene {
   private backdrop!: Backdrop;
   constructor() { super('Stage'); }
 
-  create() {
+  create(data: { ch?: number } = {}) {
     this.backdrop = new Backdrop(this);
     const r = this.add.container(0, 0);
     setupView(this, (ox, oy, vw, vh) => { r.setPosition(ox, oy); this.backdrop.resize(vw, vh); });
@@ -29,19 +29,58 @@ export class StageScene extends Phaser.Scene {
     badge.add(this.add.image(-40, 0, 'k-star').setDisplaySize(34, 34).setTint(C.ink));
     badge.add(text(this, 18, 0, `${tot}/${STAGES.length * 3}`, 24, inkOn(C.yellow), { maxW: 80 }).setName('starTotal'));
     r.add(badge);
-    r.add(text(this, DW / 2, 128, t('stage.sub', { n: STAGE_REWARD.perStar, m: STAGE_REWARD.milestone }), 19, C.dim, { font: BODY, bold: true, maxW: 640 }));
 
-    // 다음에 할 스테이지 (열렸는데 아직 못 깬 첫 칸)
+    // 다음에 할 스테이지 (열렸는데 아직 못 깬 첫 칸). 처음 열 때는 그 챕터를 보여 준다
     const current = STAGES.find((s) => stageUnlocked(s.id) && !stageStars(s.id))?.id ?? -1;
-    const COLS = 5, TW = 112, TH = 132, GX = 22, GY = 20, X0 = (DW - (COLS * TW + (COLS - 1) * GX)) / 2, Y0 = 178;
-    STAGES.forEach((st, i) => {
+    const ch = CHAPTERS[(data.ch ?? chapterOf(current > 0 ? current : STAGES.length).n) - 1];
+    // 챕터 띠: 비스듬한 탭 5개
+    const tabW = 124;
+    CHAPTERS.forEach((c, i) => {
+      const open = stageUnlocked(c.from), on = c.n === ch.n, done = chapterStars(c.n) === 60;
+      const x = DW / 2 + (i - 2) * (tabW + 8), y = 136 + (on ? 0 : 6);
+      const tab = this.add.container(x, y).setName('chapter' + c.n);
+      const fill = on ? C.red : open ? C.card : C.paper2;
+      const g = this.add.graphics();
+      const pts = (d: number) => [new Phaser.Math.Vector2(-tabW / 2 + 14 + d, -26 + d), new Phaser.Math.Vector2(tabW / 2 + d, -26 + d), new Phaser.Math.Vector2(tabW / 2 - 14 + d, 26 + d), new Phaser.Math.Vector2(-tabW / 2 + d, 26 + d)];
+      g.fillStyle(C.ink).fillPoints(pts(4), true);
+      g.fillStyle(fill).fillPoints(pts(0), true);
+      g.lineStyle(3, C.ink).strokePoints(pts(0), true);
+      tab.add(g);
+      if (open) tab.add(text(this, 0, 0, done ? `★ ${c.n}` : String(c.n), 26, inkOn(fill), { maxW: tabW - 30 }));
+      else tab.add(this.add.image(0, 0, 'k-locked').setDisplaySize(26, 26).setTint(C.ink).setAlpha(0.5));
+      tab.setSize(tabW, 56).setInteractive({ useHandCursor: true });
+      tab.on('pointerup', () => {
+        if (!open) { audio.ui('back'); return; }
+        if (on) return;
+        audio.ui('click');
+        this.scene.restart({ ch: c.n });
+      });
+      r.add(tab);
+    });
+    // 챕터 이름 + 별 / 챕터 보상
+    const got = chapterStars(ch.n);
+    r.add(text(this, 40, 196, t(`chapter.${ch.n}` as Key), 30, C.text, { origin: [0, 0.5], maxW: 380 }).setName('chapterName'));
+    r.add(text(this, DW - 40, 196, profile.chapters.includes(ch.n) ? t('stage.chapterGot') : t('stage.chapterGoal', { a: got, b: 60, n: CHAPTER_REWARD }), 18, C.dim,
+      { origin: [1, 0.5], font: BODY, bold: true, maxW: 300 }));
+
+    const COLS = 5, TW = 112, TH = 128, GX = 22, GY = 18, X0 = (DW - (COLS * TW + (COLS - 1) * GX)) / 2, Y0 = 236;
+    STAGES.filter((s) => s.id >= ch.from && s.id <= ch.to).forEach((st, i) => {
       const x = X0 + (i % COLS) * (TW + GX) + TW / 2, y = Y0 + Math.floor(i / COLS) * (TH + GY) + TH / 2;
       r.add(this.tile(st, x, y, TW, TH, st.id === current));
     });
+    r.add(text(this, DW / 2, Y0 + 4 * (TH + GY) + 24, t('stage.sub', { n: STAGE_REWARD.perStar, m: STAGE_REWARD.milestone, b: STAGE_REWARD.boss }), 18, C.dim, { font: BODY, bold: true, maxW: 640 }));
+    // 좌우로 밀어 챕터 넘기기
+    const swipe = (p: Phaser.Input.Pointer) => {
+      const dx = p.upX - p.downX, dy = p.upY - p.downY;
+      if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      const n = ch.n + (dx < 0 ? 1 : -1), next = CHAPTERS[n - 1];
+      if (next && stageUnlocked(next.from)) { audio.ui('click'); this.scene.restart({ ch: n }); }
+    };
+    this.input.on('pointerup', swipe);
   }
 
   private tile(st: StageDef, x: number, y: number, w: number, h: number, current: boolean) {
-    const open = stageUnlocked(st.id), stars = stageStars(st.id), boss = st.id % 10 === 0;
+    const open = stageUnlocked(st.id), stars = stageStars(st.id), boss = st.id % 10 === 0 || !!st.boss;
     const fill = !open ? C.paper2 : current ? C.red : C.card;
     const fg = inkOn(fill);
     const c = this.add.container(x, y).setName('stage' + st.id);
@@ -51,17 +90,18 @@ export class StageScene extends Phaser.Scene {
     const inner = this.add.container(0, 0);
     c.add([g, inner]);
     if (open) {
-      inner.add(text(this, 0, -18, String(st.id), 46, boss && !current ? C.redS : fg));
+      inner.add(text(this, 0, -18, String(st.id), st.id >= 100 ? 38 : 46, boss && !current ? C.redS : fg));
+      if (st.boss) inner.add(this.add.image(-w / 2 + 18, -h / 2 + 18, 'gi-evil-minion').setDisplaySize(28, 28).setTint(current ? 0xffffff : 0xd8323f));
       [-1, 0, 1].forEach((k, i) => this.star(inner, k * 30, 36 - (k ? 0 : 5), k ? 26 : 30, i < stars, current));
     } else {
       inner.add(this.add.image(0, -8, 'k-locked').setDisplaySize(40, 40).setTint(C.ink).setAlpha(0.5));
       inner.add(text(this, 0, 38, String(st.id), 20, C.dim));
     }
-    // 10·20·30: 첫 성공 보너스 딱지
+    // 10의 배수·보스: 첫 성공 보너스 딱지
     if (boss && !stars) {
       const tag = this.add.container(w / 2 - 14, -h / 2 + 2).setAngle(10);
       tag.add(inkBox(this.add.graphics(), -30, -14, 60, 28, C.yellow, { r: 14, shadow: 2, line: 3 }));
-      tag.add(text(this, 0, 0, `+${STAGE_REWARD.milestone}`, 16, inkOn(C.yellow), { maxW: 54 }));
+      tag.add(text(this, 0, 0, `+${st.boss ? STAGE_REWARD.boss : STAGE_REWARD.milestone}`, 16, inkOn(C.yellow), { maxW: 54 }));
       inner.add(tag);
     }
     if (current && !reduced()) this.tweens.add({ targets: c, angle: { from: -3, to: 3 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });

@@ -10,9 +10,12 @@ import { ACHIEVEMENTS } from '../achievements';
 import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView, inkBox, inkOn } from '../ui';
 import { GOLD_HEX } from '../logic';
 import { totalStars } from './StageScene';
-import { t, lang } from '../i18n';
+import { t, lang, type Key } from '../i18n';
 import { flushPending } from '../ranking';
 import { missionsDone } from '../missions';
+import { thisWeek, WEEKLY_REWARD } from '../weekly';
+import { loginPending, openLogin } from '../login';
+import { openStats } from '../stats';
 
 // 말굽자석 로고: 잉크 외곽선, 어긋난 그림자, 빨강(N)/파랑(S) 끝
 function drawMagnet(scene: Phaser.Scene, s: number) {
@@ -95,32 +98,41 @@ export class TitleScene extends Phaser.Scene {
     sb.add(text(this, 12, 0, String(totalStars()), 20, inkOn(C.card), { maxW: 50 }));
     stage.add(sb);
     root.add(stage);
-    const d = dailyToday();
-    const daily = button(this, DW / 2 - 135, 812, 250, 84, t('title.daily'), () => this.startGame('daily'), { color: C.blue, icon: 'gi-calendar', size: 26 });
-    daily.setName('daily');
-    const time = button(this, DW / 2 + 135, 812, 250, 84, t('title.time'), () => this.startGame('time'), { color: C.green, icon: 'gi-stopwatch', size: 26 });
-    time.setName('timeAttack');
-    root.add([daily, time]);
-    root.add(text(this, DW / 2 - 135, 880, d.plays ? t('title.dailyBest', { n: fmt(d.best) }) : t('title.dailySub'), 17, C.dim, { font: BODY, bold: true, maxW: 260 }));
-    root.add(text(this, DW / 2 + 135, 880, profile.timeBest ? t('title.timeBest', { n: fmt(profile.timeBest) }) : t('title.timeSub'), 17, C.dim, { font: BODY, bold: true, maxW: 260 }));
-    const shop = button(this, DW / 2 - 135, 990, 250, 80, t('title.shop'), () => this.scene.start('Shop'), { color: C.yellow, icon: 'k-shoppingCart', size: 28 });
-    shop.setName('shop');
+    const d = dailyToday(), wk = thisWeek();
+    // 세 칸씩 네 줄: 모드 / 무한·상점·카드 / 업적·순위·기록
+    const X3 = [DW / 2 - 222, DW / 2, DW / 2 + 222], W3 = 206;
+    const daily = button(this, X3[0], 800, W3, 84, t('title.daily'), () => this.startGame('daily'), { color: C.blue, icon: 'gi-calendar', size: 24 }).setName('daily');
+    const time = button(this, X3[1], 800, W3, 84, t('title.time'), () => this.startGame('time'), { color: C.green, icon: 'gi-stopwatch', size: 24 }).setName('timeAttack');
+    const weekly = button(this, X3[2], 800, W3, 84, t('title.weekly'), () => this.startGame('weekly'), { color: C.red, icon: 'gi-target-arrows', size: 24 }).setName('weekly');
+    root.add([daily, time, weekly]);
+    const sub = (x: number, s: string) => root.add(text(this, x, 866, s, 16, C.dim, { font: BODY, bold: true, maxW: W3 + 8 }));
+    sub(X3[0], d.plays ? t('title.dailyBest', { n: fmt(d.best) }) : t('title.dailySub'));
+    sub(X3[1], profile.timeBest ? t('title.timeBest', { n: fmt(profile.timeBest) }) : t('title.timeSub'));
+    sub(X3[2], t(`weekly.r.${wk.rule.id}` as Key));
+    // 이번 주 규칙 딱지
+    if (profile.weekly.week !== wk.key || !profile.weekly.rewarded) {
+      const tag = this.add.container(W3 / 2 - 12, -44).setAngle(10);
+      tag.add(inkBox(this.add.graphics(), -30, -14, 60, 28, C.yellow, { r: 14, shadow: 2, line: 3 }));
+      tag.add(text(this, 0, 0, `+${WEEKLY_REWARD}`, 16, inkOn(C.yellow), { maxW: 54 }));
+      weekly.add(tag);
+    }
     const done = Object.keys(profile.achievements).length;
-    const ach = button(this, DW / 2 + 135, 990, 250, 80, t('title.achievements', { a: done, b: ACHIEVEMENTS.length }), () => this.scene.start('Achievements'), { color: C.card, icon: 'k-trophy', size: 24 });
-    ach.setName('achievements');
-    root.add([shop, ach]);
-    const cards = button(this, DW / 2 - 135, 1090, 250, 76, t('title.cards'), () => this.scene.start('Cards'), { color: C.blue, icon: 'gi-card-joker', size: 26 });
-    cards.setName('cards');
-    const rank = button(this, DW / 2 + 135, 1090, 250, 76, t('title.rank'), () => this.scene.start('Rank'), { color: C.green, icon: 'k-trophy', size: 26 });
-    rank.setName('rank');
-    root.add([cards, rank]);
+    root.add([
+      button(this, X3[0], 958, W3, 78, t('title.zen'), () => this.startGame('zen'), { color: C.card, icon: 'gi-lotus', size: 24 }).setName('zen'),
+      button(this, X3[1], 958, W3, 78, t('title.shop'), () => this.scene.start('Shop'), { color: C.yellow, icon: 'k-shoppingCart', size: 24 }).setName('shop'),
+      button(this, X3[2], 958, W3, 78, t('title.cards'), () => this.scene.start('Cards'), { color: C.blue, icon: 'gi-card-joker', size: 24 }).setName('cards'),
+      button(this, X3[0], 1066, W3, 78, t('title.achievements', { a: done, b: ACHIEVEMENTS.length }), () => this.scene.start('Achievements'), { color: C.card, icon: 'k-trophy', size: 21 }).setName('achievements'),
+      button(this, X3[1], 1066, W3, 78, t('title.rank'), () => this.scene.start('Rank'), { color: C.green, icon: 'k-trophy', size: 24 }).setName('rank'),
+      button(this, X3[2], 1066, W3, 78, t('title.stats'), () => openStats(this), { color: C.card, icon: 'gi-histogram', size: 24 }).setName('stats'),
+    ]);
     const redraw = () => this.scene.restart();
     root.add(button(this, 650, 1200, 76, 70, '', () => openSettings(this, { onTutorial: () => this.startGame('tutorial'), onLanguage: redraw }), { color: C.card, icon: 'k-gear', iconOnly: true }).setName('settings'));
     root.add(button(this, 525, 1200, 150, 70, lang().code.toUpperCase(), () => openLanguage(this, redraw), { color: C.card, icon: 'globe', size: 22 }).setName('langOpen'));
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
     if (!profile.langChosen) openLanguage(this, redraw);
+    else if (profile.tutorialDone && loginPending()) this.time.delayedCall(reduced() ? 0 : 350, () => openLogin(this, redraw));
     root.add(button(this, 200, 1200, 300, 70, t('title.missions', { a: missionsDone(), b: 3 }), () => this.scene.start('Missions'), { color: C.yellow, icon: 'gi-checklist', size: 24 }).setName('missions'));
-    root.add(text(this, 40, 1256, 'v1.3', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    root.add(text(this, 40, 1256, 'v1.4', 16, C.dim, { origin: [0, 0.5], font: BODY }));
 
     audio.music('title');
     flushPending();
@@ -128,7 +140,7 @@ export class TitleScene extends Phaser.Scene {
     iap.init().catch(() => {});
   }
 
-  private startGame(mode: 'normal' | 'daily' | 'tutorial' | 'time') {
+  private startGame(mode: 'normal' | 'daily' | 'tutorial' | 'time' | 'zen' | 'weekly') {
     this.scene.start('Game', { mode });
   }
 

@@ -25,8 +25,10 @@
 - game-icons.net (https://game-icons.net) → icons/gi-*.svg (검은 배경 사각형만 제거)
   Lorc: unlit-bomb, flat-hammer, falling-boulder, cycle, magnet,
         lightning-dissipation, trophy, cross-mark, stopwatch, locked-chest, crystal-growth,
-        tornado, vortex, laser-blast
-  Delapouite: paint-bucket, card-joker, clockwise-rotation, two-coins, calendar, checklist
+        tornado, vortex, laser-blast, ice-cube, crossed-chains, time-bomb, light-bulb, lotus,
+        sands-of-time, frozen-orb, crown, evil-minion, thunder-struck, splash, two-shadows, target-arrows
+  Delapouite: paint-bucket, card-joker, clockwise-rotation, two-coins, calendar, checklist,
+        backward-time, backpack, stone-pile, stairs-goal, calendar-half-year, histogram
   Sbed: fire
   라이선스: https://creativecommons.org/licenses/by/3.0/
 

@@ -6,7 +6,7 @@ import { fmt } from './ui';
 import type { Mode, RunStats } from './logic';
 
 // run: 이번 판 전체 기록, delta: 이어하기 전에 이미 반영한 몫을 뺀 기록, first: 이 판을 처음 반영하는지
-export interface RunEnd { mode: Mode; score: number; run: RunStats; delta: RunStats; first: boolean }
+export interface RunEnd { mode: Mode; score: number; run: RunStats; delta: RunStats; first: boolean; won?: boolean }
 export interface Mission { id: string; goal: number; reward: number; gain: (r: RunEnd) => number; best?: boolean } // best: 한 판 최고 기록으로 센다
 
 export const MISSIONS: Mission[] = [
@@ -28,6 +28,9 @@ export const MISSIONS: Mission[] = [
   { id: 'turns', goal: 60, reward: 40, gain: (r) => r.delta.turns },
   { id: 'score8k', goal: 8000, reward: 70, gain: (r) => r.score, best: true },
   { id: 'timeLines', goal: 15, reward: 60, gain: (r) => (r.mode === 'time' ? r.delta.lines : 0) },
+  { id: 'ice', goal: 10, reward: 50, gain: (r) => r.delta.ice },
+  { id: 'stones', goal: 4, reward: 60, gain: (r) => r.delta.stones },
+  { id: 'stage', goal: 2, reward: 50, gain: (r) => (r.first && r.mode === 'stage' && r.won ? 1 : 0) },
 ];
 const LEGACY = 11; // 미션 날짜별 고정(ids)이 생기기 전 목록 길이
 export const MISSION_BONUS = 100;

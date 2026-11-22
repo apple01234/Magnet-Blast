@@ -1,8 +1,8 @@
 // 게임 화면. 위에서부터 점수판, 8x8 보드, 블록 트레이, 카드.
 // 규칙은 logic.ts 가 갖고 있고, 여기서는 Fx 를 구현해서 그리기·소리·입력만 한다.
 import Phaser from 'phaser';
-import { MagnetGame, GOLD_HEX, type Fx, type Block, type Piece, type BannerKind, type SoundName, type Mode } from '../logic';
-import { N, CARD_INFO, HAND_MAX, DAILY_PIECES, FEVER } from '../data';
+import { MagnetGame, GOLD_HEX, HOLD, type Fx, type Block, type Piece, type BannerKind, type SoundName, type Mode, type Move } from '../logic';
+import { N, CARD_INFO, HAND_MAX, DAILY_PIECES, FEVER, HINT_COST } from '../data';
 import { skinById, hexToInt } from '../skins';
 import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
 import { profile, save, addCoins, dailyToday } from '../save';
@@ -10,22 +10,23 @@ import { audio } from '../audio';
 import { ads } from '../monetization';
 import { ECONOMY } from '../config';
 import { hashSeed, todayKey } from '../rng';
-import { ACHIEVEMENTS, checkAchievements, ctxFrom, achName } from '../achievements';
+import { ACHIEVEMENTS, checkAchievements, ctxFrom, achName, addRun } from '../achievements';
 import { Backdrop } from '../backdrop';
 import { openSettings } from '../settings';
 import { Tutorial } from '../tutorial';
-import { DW, C, FONT, BODY, text, button, modal, toast, inkBox, inkOn, hex, reduced, fmt, easeOut, setupView } from '../ui';
+import { DW, C, FONT, BODY, text, button, modal, toast, inkBox, inkOn, hex, reduced, lowSpec, fmt, easeOut, setupView, type Button } from '../ui';
 import { t, lang, type Key } from '../i18n';
 import { submitScore, type SubmitResult } from '../ranking';
 import { levelOf, gainCardXp } from '../cards';
 import { recordRun, missionText, MISSION_BONUS } from '../missions';
 import type { CardType } from '../data';
 import type { RunStats } from '../logic';
-import { STAGES, stageById, stageGoalText, starRuleText, starsFor, STAGE_REWARD, type StageDef } from '../stages';
+import { STAGES, stageById, stageGoalText, starRuleText, starsFor, STAGE_REWARD, chapterOf, chapterDone, CHAPTER_REWARD, type StageDef, type BossAct } from '../stages';
+import { thisWeek, WEEKLY_REWARD } from '../weekly';
 
 // 레이아웃 (설계 좌표 720x1280 안)
 const BX = 50, BY = 300, BS = 620, PAD = 11, CS = (BS - PAD * 2) / N;
-const TX = 50, TY = 935, TW = 620, TH = 165;
+const TX = 50, TY = 935, TW = 620, TH = 165, HOLD_W = 132;
 const HAND_Y = 1200, CARD_SC = 0.51;
 
 interface Particle { img: Phaser.GameObjects.Image; vx: number; vy: number; life: number; max: number; vr: number; spark: boolean; gravity: number; fade: boolean }
@@ -33,7 +34,14 @@ interface Ring { img: Phaser.GameObjects.Image; t: number; max: number; r: numbe
 interface Float { obj: Phaser.GameObjects.Text; t: number; rot: number; x: number; y: number }
 interface Tw { t: number; ms: number; fn: (p: number) => void; resolve: () => void }
 interface Drag { id: number; slot: number; piece: Piece; x: number; y: number; lift: number; vx: number; tilt: number; grow: number; view: Phaser.GameObjects.Container }
-interface BlockView { c: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; needle: Phaser.GameObjects.Image; pole: Phaser.GameObjects.Image; special: Phaser.GameObjects.Image; flash: Phaser.GameObjects.Image; key: string; seen: boolean }
+interface BlockView {
+  c: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; needle: Phaser.GameObjects.Image; pole: Phaser.GameObjects.Image; special: Phaser.GameObjects.Image;
+  flash: Phaser.GameObjects.Image; key: string; seen: boolean;
+  pat?: Phaser.GameObjects.Image; ice?: Phaser.GameObjects.Image; chain?: Phaser.GameObjects.Image; fuse?: Phaser.GameObjects.Container; fuseN?: number;
+}
+type BlockLook = { color: number; gold: boolean; mag: { angle: number } | null; fixed: string | null; special?: string | null; flash?: number; ice?: number | boolean; stone?: boolean; chain?: boolean; fuse?: number };
+const BOSS_ICON: Record<string, string> = { witch: 'gi-frozen-orb', golem: 'gi-stone-pile', warden: 'gi-crossed-chains', tyrant: 'gi-evil-minion' };
+const SPECIAL_ICON: Record<string, string> = { chest: 'gi-locked-chest', prism: 'gi-crystal-growth', paint: 'gi-splash', bolt: 'gi-thunder-struck' };
 interface CardView { c: Phaser.GameObjects.Container; shine: Phaser.GameObjects.Image; baseX: number; hover: boolean; i: number }
 
 export interface GameStartData { mode?: Mode; stage?: number }
@@ -97,6 +105,23 @@ export class GameScene extends Phaser.Scene implements Fx {
   private runDay = '';
   private tutorial: Tutorial | null = null;
   private overModal: ReturnType<typeof modal> | null = null;
+  // 보관 칸·되돌리기·힌트·보스
+  private trayBg!: Phaser.GameObjects.Graphics;
+  private hasHold = false;
+  private slotX0 = 0; private slotW = TW / 3; private holdX = 0;
+  private holdView: Phaser.GameObjects.Container | null = null;
+  private holdRef: Piece | null = null;
+  private holdLabel!: Phaser.GameObjects.Text;
+  private undoBtn!: Button;
+  private hintBtn!: Button;
+  private hint: Move | null = null;
+  private markLayer!: Phaser.GameObjects.Container;
+  private marks: Phaser.GameObjects.Image[] = [];
+  private bossC!: Phaser.GameObjects.Container;
+  private bossBar!: Phaser.GameObjects.Graphics;
+  private bossTurns!: Phaser.GameObjects.Text;
+  private bossFace!: Phaser.GameObjects.Image;
+  private bossShown = '';
 
   constructor() { super('Game'); }
 
@@ -115,6 +140,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.trayRefs = [null, null, null];
     this.particles = []; this.rings = []; this.floats = []; this.tweensQ = []; this.uiAnims = [];
     this.drag = null; this.paused = false; this.overModal = null; this.tallyQ = []; this.tallyRunning = false;
+    this.holdView = null; this.holdRef = null; this.hint = null; this.marks = []; this.bossShown = '';
     this.skinId = profile.skin;
     ensureSkin(this, this.skinId);
     this.g = new MagnetGame(this);
@@ -125,6 +151,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.buildBoard();
     this.buildTray();
     this.buildHand();
+    this.buildTools();
     this.buildSelectPanel();
     this.dragLayer = this.add.container(0, 0);
     this.root.add(this.dragLayer);
@@ -144,9 +171,11 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.views.clear();
     this.runStart = performance.now();
     this.runDay = todayKey();
-    const seed = mode === 'daily' ? hashSeed('magnet-blast:' + this.runDay) : mode === 'stage' ? this.stageDef().seed : undefined;
-    const best = mode === 'daily' ? dailyToday().best : mode === 'time' ? profile.timeBest : mode === 'stage' ? 0 : profile.best;
-    this.g.newGame(mode, best, seed, mode === 'stage' ? this.stageDef() : null);
+    const week = thisWeek();
+    const seed = mode === 'daily' ? hashSeed('magnet-blast:' + this.runDay) : mode === 'stage' ? this.stageDef().seed : mode === 'weekly' ? week.seed : undefined;
+    const best = mode === 'daily' ? dailyToday().best : mode === 'time' ? profile.timeBest : mode === 'stage' ? 0 : mode === 'zen' ? profile.zenBest
+      : mode === 'weekly' ? (profile.weekly.week === week.key ? profile.weekly.best : 0) : profile.best;
+    this.g.newGame(mode, best, seed, mode === 'stage' ? this.stageDef() : null, week.rule);
     this.committed = MagnetGameStatsZero();
     this.tweensQ.length = 0; // 이전 판에서 기다리던 연출은 버린다
     this.shownScore = 0;
@@ -155,16 +184,87 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.tallyQ.length = 0;
     this.setTallyIdle(true);
     this.tBaseText.setText('0'); this.tMultText.setText('×1');
-    this.tLabel.setText(mode === 'daily' ? t('hud.dailyTally', { n: DAILY_PIECES }) : mode === 'stage' ? stageGoalText(this.stageDef()) : '');
-    this.modeText.setText(mode === 'daily' ? t('hud.modeDaily', { date: todayKey().slice(5).replace('-', '/') }) : mode === 'tutorial' ? t('hud.modeTutorial') : mode === 'time' ? t('hud.modeTime') : mode === 'stage' ? t('stage.hud', { n: this.stageId }) : '');
+    this.tLabel.setText(this.idleLabel());
+    this.modeText.setText(mode === 'daily' ? t('hud.modeDaily', { date: todayKey().slice(5).replace('-', '/') }) : mode === 'tutorial' ? t('hud.modeTutorial') : mode === 'time' ? t('hud.modeTime')
+      : mode === 'stage' ? t('stage.hud', { n: this.stageId }) : mode === 'zen' ? t('hud.modeZen') : mode === 'weekly' ? t('hud.modeWeekly') : '');
     this.bestLabel.setText(mode === 'stage' ? t(`stage.k.${this.stageDef().goal.kind}` as Key) : t('common.best'));
     this.timerText.setVisible(mode === 'time'); this.timerIcon.setVisible(mode === 'time');
     this.timerShown = -1; this.feverShown = -1;
     this.feverBar.setVisible(mode !== 'tutorial'); this.feverIcon.setVisible(mode !== 'tutorial');
     this.tutorial?.destroy();
     this.tutorial = mode === 'tutorial' ? new Tutorial(this) : null;
+    this.hint = null;
+    this.layoutTools();
     this.statsChanged();
     this.handChanged();
+  }
+
+  // 점수판이 쉬고 있을 때 오른쪽에 보이는 안내
+  private idleLabel() {
+    const m = this.mode;
+    if (m === 'daily') return t('hud.dailyTally', { n: DAILY_PIECES });
+    if (m === 'stage') return stageGoalText(this.stageDef());
+    if (m === 'weekly' && this.g.rule) return t(`weekly.r.${this.g.rule.id}` as Key);
+    if (m === 'zen') return t('hud.zenTally');
+    return '';
+  }
+
+  // 보관 칸, 되돌리기·힌트 버튼, 보스 게이지
+  private buildTools() {
+    this.trayBg = this.add.graphics();
+    this.trayC.addAt(this.trayBg, 0);
+    this.holdLabel = text(this, 0, 22, t('hud.hold'), 17, C.dim, { font: BODY, bold: true, maxW: HOLD_W - 16 });
+    this.trayC.add(this.holdLabel);
+    this.undoBtn = button(this, 0, 1110, 70, 46, '', () => this.g.undo(), { color: C.card, icon: 'gi-backward-time', iconOnly: true, sound: null }).setName('undo') as Button;
+    this.hintBtn = button(this, 0, 1110, 108, 46, String(HINT_COST), () => this.useHint(), { color: C.yellow, icon: 'gi-light-bulb', size: 20 }).setName('hint') as Button;
+    this.root.add([this.undoBtn, this.hintBtn]);
+    // 보스: 얼굴 + 체력 막대 + 다음 행동까지 남은 턴
+    this.bossC = this.add.container(0, 274).setVisible(false);
+    this.bossBar = this.add.graphics();
+    this.bossFace = this.add.image(0, 0, 'gi-evil-minion').setDisplaySize(40, 40).setTint(C.ink);
+    this.bossTurns = text(this, 0, 0, '', 17, C.text, { origin: [1, 0.5], font: BODY, bold: true });
+    this.bossC.add([this.bossBar, this.bossFace, this.bossTurns]);
+    this.root.add(this.bossC);
+    this.markLayer = this.add.container(0, 0);
+    this.boardC.addAt(this.markLayer, 2);
+  }
+
+  private layoutTools() {
+    const lefty = profile.settings.lefty, m = this.mode;
+    this.hasHold = m !== 'tutorial';
+    const slots = this.hasHold ? TW - HOLD_W - 12 : TW;
+    this.slotW = slots / 3;
+    this.slotX0 = this.hasHold && lefty ? HOLD_W + 12 : 0;
+    this.holdX = lefty ? 0 : TW - HOLD_W;
+    const g = this.trayBg.clear();
+    inkBox(g, this.slotX0, 0, slots, TH, C.paper2, { r: 12 });
+    if (this.hasHold) {
+      inkBox(g, this.holdX, 0, HOLD_W, TH, C.card, { r: 12, shadow: 4 });
+      g.lineStyle(3, C.ink, 0.35);
+      for (let x = this.holdX + 14; x < this.holdX + HOLD_W - 10; x += 16) g.lineBetween(x, TH - 18, x + 8, TH - 18);
+    }
+    this.holdLabel.setVisible(this.hasHold).setPosition(this.holdX + HOLD_W / 2, 20);
+    this.trayRefs = [null, null, null]; // 칸 너비가 바뀌었을 수 있으니 다시 그린다
+    this.holdRef = null;
+    const undo = this.g.undoLeft > 0, hint = m === 'stage' || m === 'zen' || m === 'weekly';
+    const bx = (i: number) => (lefty ? 92 + i * 128 : DW - 85 - i * 128);
+    this.undoBtn.setVisible(undo).setPosition(bx(0), 1110);
+    this.hintBtn.setVisible(hint).setPosition(undo ? bx(1) : bx(0), 1110);
+    this.handTitle.setOrigin(lefty ? 1 : 0, 0.5).setX(lefty ? DW - 52 : 52);
+    this.bossC.setVisible(!!this.g.stage?.boss);
+    this.bossShown = '';
+  }
+
+  private useHint() {
+    const g = this.g;
+    if (g.busy || g.over || g.selectMode || this.paused) return;
+    if (this.hint) return;
+    if (profile.coins < HINT_COST) { toast(this, t('toast.noCoins'), t('toast.noCoinsSub', { n: HINT_COST - profile.coins }), 'gi-two-coins'); audio.ui('error'); return; }
+    const mv = g.hintMove();
+    if (!mv) { this.banner(t('g.noHint'), 'info'); return; }
+    addCoins(-HINT_COST);
+    audio.play('chime', 2, 4);
+    this.hint = mv;
   }
 
   // 레이아웃 구성
@@ -256,7 +356,7 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   private buildTray() {
     this.trayC = this.add.container(TX, TY);
-    this.trayC.add(inkBox(this.add.graphics(), 0, 0, TW, TH, C.paper2, { r: 12 }));
+    // 칸 배경(trayBg)은 layoutTools 에서 보관 칸과 나눠 그린다
     this.root.add(this.trayC);
   }
 
@@ -309,9 +409,9 @@ export class GameScene extends Phaser.Scene implements Fx {
     return { x: r.left + (this.root.x + x) * k, y: r.top + (this.root.y + y) * k };
   }
   cellCenter(x: number, y: number) { return this.toPage(BX + PAD + (x + 0.5) * CS, BY + PAD + (y + 0.5) * CS); }
-  slotCenter(i: number) { return this.toPage(TX + (TW / 3) * (i + 0.5), TY + TH / 2); }
+  slotCenter(i: number) { return i === HOLD ? this.toPage(TX + this.holdX + HOLD_W / 2, TY + TH / 2) : this.toPage(TX + this.slotX0 + this.slotW * (i + 0.5), TY + TH / 2); }
   dropPoint(i: number, gx: number, gy: number, touch = false) {
-    const p = this.g.tray[i]!;
+    const p = (i === HOLD ? this.g.hold : this.g.tray[i])!;
     return this.toPage(BX + PAD + (gx + p.w / 2) * CS, BY + PAD + (gy + p.h / 2) * CS + (touch ? CS * 1.6 : 0));
   }
   cardCenter(i: number) { const cv = this.cards[i]; return cv ? this.toPage(cv.baseX, HAND_Y) : null; }
@@ -327,8 +427,9 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   // 입력
   private local(p: Phaser.Input.Pointer) { return { x: p.worldX - this.root.x, y: p.worldY - this.root.y }; }
-  private inTray(x: number, y: number) { return x >= TX && x <= TX + TW && y >= TY && y <= TY + TH; }
-  private traySlotAt(x: number) { return Phaser.Math.Clamp(Math.floor((x - TX) / (TW / 3)), 0, 2); }
+  private inTray(x: number, y: number) { return x >= TX + this.slotX0 && x <= TX + this.slotX0 + this.slotW * 3 && y >= TY && y <= TY + TH; }
+  private inHold(x: number, y: number) { return this.hasHold && x >= TX + this.holdX - 6 && x <= TX + this.holdX + HOLD_W + 6 && y >= TY - 10 && y <= TY + TH + 10; }
+  private traySlotAt(x: number) { return Phaser.Math.Clamp(Math.floor((x - TX - this.slotX0) / this.slotW), 0, 2); }
 
   private bindInput() {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -341,9 +442,11 @@ export class GameScene extends Phaser.Scene implements Fx {
         return;
       }
       // 턴 처리 중에도 블록은 집어 들 수 있다 (놓는 건 canPlaceNow 일 때만)
-      if (g.over || this.drag || !this.inTray(x, y)) return;
-      const slot = this.traySlotAt(x);
-      const piece = g.tray[slot];
+      if (g.over || this.drag) return;
+      const fromHold = this.inHold(x, y);
+      if (!fromHold && !this.inTray(x, y)) return;
+      const slot = fromHold ? HOLD : this.traySlotAt(x);
+      const piece = fromHold ? g.hold : g.tray[slot];
       if (!piece || (this.tutorial && !this.tutorial.allowSlot(slot))) return;
       this.drag = { id: p.id, slot, piece, x, y, lift: p.wasTouch ? CS * 1.6 : 0, vx: 0, tilt: 0, grow: 0, view: this.pieceView(piece, CS, true) };
       this.dragLayer.add(this.drag.view);
@@ -364,8 +467,15 @@ export class GameScene extends Phaser.Scene implements Fx {
       this.drag = null;
       d.view.destroy();
       const { gx, gy } = this.dropCell(d);
-      if (!this.paused && this.g.canPlaceNow() && this.g.fits(d.piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(d.slot, gx, gy))) this.g.placePiece(d.slot, gx, gy);
-      else audio.play('back');
+      const { x, y } = this.local(p);
+      if (d.slot !== HOLD && this.inHold(x, y - d.lift * 0.5) && !this.paused) {
+        if (!this.g.stash(d.slot)) audio.play('back');
+        return;
+      }
+      if (!this.paused && this.g.canPlaceNow() && this.g.fits(d.piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(d.slot, gx, gy))) {
+        this.hint = null;
+        this.g.placePiece(d.slot, gx, gy);
+      } else audio.play('back');
     };
     this.input.on('pointerup', up);
     this.input.on('pointerupoutside', up);
@@ -562,7 +672,8 @@ export class GameScene extends Phaser.Scene implements Fx {
     } else this.bestText.setText(fmt(g.best)).setColor(C.text);
     this.chips.removeAll(true);
     const chips: [string, number][] = [];
-    if (g.mode === 'daily' || g.mode === 'stage') chips.push([t('hud.blocksLeft', { n: Math.max(0, g.piecesLeft) }), C.blue]);
+    if (g.piecesLeft !== Infinity) chips.push([t('hud.blocksLeft', { n: Math.max(0, g.piecesLeft) }), C.blue]);
+    if (g.frozenMs > 0) chips.push([t('hud.frozen'), C.blue]);
     if (g.mult > 1) chips.push([t('hud.x2', { n: g.multTurns }), C.yellow]);
     if (g.combo >= 2) chips.push([t('hud.combo', { n: g.combo }), C.red]);
     let x = 0;
@@ -589,6 +700,7 @@ export class GameScene extends Phaser.Scene implements Fx {
         color: t('sel.color'),
         vortex: t('sel.vortex'),
         laser: t('sel.laser'),
+        copy: t('sel.copy'),
       };
       this.selectMsg.setText(msgs[s.type] ?? '');
       const lines = s.kind === 'lines';
@@ -663,10 +775,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.tutorial?.onTurnEnded();
     if (this.mode === 'tutorial' || this.g.over) return;
     // 이어하기 전에 이미 프로필에 반영한 몫은 빼고 센다
-    const r = this.g.runStats, c = this.committed;
-    const live = { ...r, lines: r.lines - c.lines, bombs: r.bombs - c.bombs, shatter: r.shatter - c.shatter, cards: r.cards - c.cards, overloads: r.overloads - c.overloads,
-      fevers: r.fevers - c.fevers, chests: r.chests - c.chests, prisms: r.prisms - c.prisms, allClears: r.allClears - c.allClears };
-    this.announce(checkAchievements(ctxFrom(live, this.g.score, false, this.mode)));
+    this.announce(checkAchievements(ctxFrom(sinceCommit(this.g.runStats, this.committed), this.g.score, false, this.mode)));
   }
 
   private announce(list: typeof ACHIEVEMENTS) {
@@ -691,22 +800,29 @@ export class GameScene extends Phaser.Scene implements Fx {
   gameOver() {
     if (this.mode === 'tutorial') return;
     const g = this.g;
-    const daily = this.mode === 'daily', timed = this.mode === 'time';
+    const daily = this.mode === 'daily', timed = this.mode === 'time', zen = this.mode === 'zen', weekly = this.mode === 'weekly';
     const stageRes = this.mode === 'stage' ? this.commitStage() : null; // 별·보상을 먼저 저장 (업적이 읽도록)
     // 이번 판 기록을 프로필에 반영 (이어하기 후 다시 끝나면 늘어난 만큼만)
     const run = g.runStats, prev = this.committed;
-    const delta = Object.fromEntries(Object.entries(run).map(([k, v]) => [k, v - prev[k as keyof RunStats]])) as unknown as RunStats;
-    const missions = recordRun({ mode: this.mode, score: g.score, run, delta, first: !prev.counted });
+    const delta = sinceCommit(run, prev);
+    const missions = recordRun({ mode: this.mode, score: g.score, run, delta, first: !prev.counted, won: g.stageWon });
     const tot = profile.totals;
-    if (!prev.counted) tot.games++;
-    tot.lines += delta.lines; tot.bombs += delta.bombs; tot.shatter += delta.shatter;
-    tot.cards += delta.cards; tot.overloads += delta.overloads;
-    tot.fevers += delta.fevers; tot.chests += delta.chests; tot.prisms += delta.prisms; tot.allClears += delta.allClears;
-    const coinTarget = Math.floor(g.score * ECONOMY.coinsPerScore);
+    const records = { combo: run.maxCombo > tot.maxCombo && run.maxCombo >= 3, chain: run.maxChain > tot.maxChain && run.maxChain >= 3, hit: run.bestHit > tot.bestHit && tot.games > 0 };
+    profile.totals = { ...addRun(tot, delta), games: tot.games + (prev.counted ? 0 : 1), playMs: tot.playMs + Math.round(performance.now() - this.runStart) };
+    this.runStart = performance.now();
+    const coinTarget = Math.floor(g.score * ECONOMY.coinsPerScore * (zen ? 0.5 : 1));
     const earned = stageRes ? 0 : coinTarget - prev.coins; // 스테이지는 점수 코인 대신 별 보상
     let bonus = 0;
     let newBest = false;
-    if (daily) {
+    if (zen) {
+      if (g.score > profile.zenBest) { profile.zenBest = g.score; newBest = g.score > 0; }
+    } else if (weekly) {
+      const w = profile.weekly, key = thisWeek().key;
+      if (w.week !== key) Object.assign(w, { week: key, best: 0, rewarded: false });
+      if (g.score > w.best) { w.best = g.score; newBest = g.score > 0; }
+      if (!prev.counted) w.plays++;
+      if (!w.rewarded) { w.rewarded = true; bonus = WEEKLY_REWARD; }
+    } else if (daily) {
       const d = dailyToday();
       if (g.score > d.best) { d.best = g.score; newBest = g.score > 0; }
       if (!prev.counted) d.plays++;
@@ -728,9 +844,10 @@ export class GameScene extends Phaser.Scene implements Fx {
     }));
     if (newBest) this.time.delayedCall(700, () => audio.sample('jingle_best', 0.8));
     if (stageRes) { this.showStageResult(stageRes); return; } // 스테이지는 순위표에 보내지 않는다
+    if (zen || weekly) { this.showGameOver(earned + bonus, bonus, newBest, null, records); return; }
     // 순위표에 보낸다 (결과는 게임 오버 창에 나중에 채운다)
     const sent = submitScore({ mode: daily ? 'daily' : timed ? 'time' : 'normal', score: g.score, turns: Math.max(1, run.turns), seconds: Math.round((performance.now() - this.runStart) / 1000), day: daily ? this.runDay : undefined });
-    this.showGameOver(earned + bonus, bonus, newBest, sent);
+    this.showGameOver(earned + bonus, bonus, newBest, sent, records);
   }
 
   // 스테이지 결과: 별 기록과 보상(새로 딴 별마다 + 10·20·30 스테이지 첫 성공 보너스)을 저장
@@ -740,22 +857,29 @@ export class GameScene extends Phaser.Scene implements Fx {
     const key = String(st.id);
     if (!profile.stages) profile.stages = {};
     const prevStars = profile.stages[key] ?? 0;
-    const milestone = stars > 0 && prevStars === 0 && st.id % 10 === 0 ? STAGE_REWARD.milestone : 0;
-    const coins = Math.max(0, stars - prevStars) * STAGE_REWARD.perStar + milestone;
+    const first = stars > 0 && prevStars === 0;
+    const milestone = first ? (st.boss ? STAGE_REWARD.boss : st.id % 10 === 0 ? STAGE_REWARD.milestone : 0) : 0;
+    if (first && st.boss) profile.totals.bosses++;
     if (stars > prevStars) profile.stages[key] = stars;
+    // 챕터를 모두 3별로 깨면 한 번 보상
+    const ch = chapterOf(st.id);
+    const chapter = stars === 3 && chapterDone(ch.n) && !profile.chapters.includes(ch.n) ? CHAPTER_REWARD : 0;
+    if (chapter) profile.chapters = [...profile.chapters, ch.n];
+    const coins = Math.max(0, stars - prevStars) * STAGE_REWARD.perStar + milestone + chapter;
     if (coins) addCoins(coins); else save();
-    return { st, stars, prevStars, coins, milestone };
+    return { st, stars, prevStars, coins, milestone, chapter, fuse: g.fuseBlown };
   }
 
-  private showStageResult(r: { st: StageDef; stars: number; prevStars: number; coins: number; milestone: number }) {
+  private showStageResult(r: { st: StageDef; stars: number; prevStars: number; coins: number; milestone: number; chapter: number; fuse: boolean }) {
     const g = this.g, won = r.stars > 0, next = won ? stageById(r.st.id + 1) : null;
     const H = won ? (next ? 860 : 770) : 700, T = -H / 2;
+    if (r.chapter) this.time.delayedCall(1400, () => { toast(this, t('toast.chapter', { n: r.chapter }), t(`chapter.${chapterOf(r.st.id).n}` as Key), 'gi-stairs-goal'); audio.sample('jingle_reward', 0.8); });
     const m = modal(this, 600, H);
     this.overModal = m;
     m.layer.setName('stageResult');
     const b = m.box;
     if (won) this.time.delayedCall(250, () => audio.sample('jingle_best', 0.8));
-    b.add(text(this, 0, T + 70, won ? t('stage.clear') : t('stage.fail'), 60, won ? C.yellowS : C.redS, { stroke: C.inkS, strokeW: 9, shadow: 5, maxW: 540 }));
+    b.add(text(this, 0, T + 70, won ? t(r.st.boss ? 'stage.bossClear' : 'stage.clear') : t(r.fuse ? 'stage.failFuse' : 'stage.fail'), 60, won ? C.yellowS : C.redS, { stroke: C.inkS, strokeW: 9, shadow: 5, maxW: 540 }));
     b.add(text(this, 0, T + 140, `${t('stage.hud', { n: r.st.id })} · ${stageGoalText(r.st)}`, 22, C.dim, { font: BODY, bold: true, maxW: 540 }));
     // 별 3개: 딴 별이 하나씩 튀어나온다
     const stars = [-1, 0, 1].map((k, i) => {
@@ -788,7 +912,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       coinRow.add(this.add.circle(-80, 0, 20, C.yellow).setStrokeStyle(4, C.ink));
       coinRow.add(text(this, -80, 0, 'C', 20, inkOn(C.yellow)));
       coinRow.add(text(this, -46, 0, `+${r.coins}`, 40, C.text, { origin: [0, 0.5] }));
-      const note = r.milestone ? t('stage.milestone', { n: r.milestone }) : !r.coins ? t('stage.noReward') : r.stars > r.prevStars && r.prevStars ? t('stage.newStars') : '';
+      const note = r.chapter ? t('stage.chapterBonus', { n: r.chapter }) : r.milestone ? t('stage.milestone', { n: r.milestone }) : !r.coins ? t('stage.noReward') : r.stars > r.prevStars && r.prevStars ? t('stage.newStars') : '';
       if (note) coinRow.add(text(this, 0, 40, note, 18, C.dim, { font: BODY, bold: true, maxW: 520 }));
       b.add(coinRow);
     }
@@ -807,20 +931,35 @@ export class GameScene extends Phaser.Scene implements Fx {
     profile.streak = { last: today, count: profile.streak.last === todayKey(y) ? profile.streak.count + 1 : profile.streak.last === today ? profile.streak.count : 1 };
   }
 
-  private showGameOver(coins: number, bonus: number, newBest: boolean, sent: Promise<SubmitResult | null>) {
-    const g = this.g, daily = this.mode === 'daily', timed = this.mode === 'time';
-    // 광고·이어하기 버튼 수에 맞춰 창 높이를 정한다 (타임어택은 이어하기 없음)
+  private showGameOver(coins: number, bonus: number, newBest: boolean, sent: Promise<SubmitResult | null> | null, records: { combo: boolean; chain: boolean; hit: boolean }) {
+    const g = this.g, daily = this.mode === 'daily', timed = this.mode === 'time', zen = this.mode === 'zen', weekly = this.mode === 'weekly';
+    // 광고·이어하기 버튼 수에 맞춰 창 높이를 정한다 (타임어택·무한·주간은 이어하기 없음)
     const showDouble = ads.rewardedAvailable() && coins > 0;
-    const showRevive = !g.revived && !timed && ads.rewardedAvailable();
+    const showRevive = !g.revived && !timed && !zen && !weekly && ads.rewardedAvailable();
     const H = 830 + ((showDouble ? 1 : 0) + (showRevive ? 1 : 0)) * 92, T = -H / 2;
     const m = modal(this, 600, H);
     this.overModal = m;
     const b = m.box;
     const finished = daily && g.piecesLeft <= 0;
-    b.add(text(this, 0, T + 70, finished ? t('over.dailyDone') : g.timeUp ? t('over.timeUp') : t('over.title'), 64, finished ? C.blueS : C.redS, { stroke: C.inkS, strokeW: 9, shadow: 5, maxW: 540 }));
+    const title = finished ? t('over.dailyDone') : g.timeUp ? t('over.timeUp') : zen ? t('over.zenDone') : weekly && g.piecesLeft <= 0 ? t('over.weeklyDone') : t('over.title');
+    b.add(text(this, 0, T + 70, title, 64, finished || zen ? C.blueS : C.redS, { stroke: C.inkS, strokeW: 9, shadow: 5, maxW: 540 }));
     const big = text(this, 0, T + 160, '0', 88, C.text);
     b.add(big);
-    b.add(text(this, 0, T + 232, newBest ? t('over.newBest') : t(daily ? 'over.dailyBest' : timed ? 'over.timeBest' : 'over.best', { n: fmt(daily ? dailyToday().best : timed ? profile.timeBest : profile.best) }), newBest ? 32 : 24, newBest ? C.redS : C.dim, { font: newBest ? FONT : BODY, bold: !newBest }));
+    const bestNow = daily ? dailyToday().best : timed ? profile.timeBest : zen ? profile.zenBest : weekly ? profile.weekly.best : profile.best;
+    const bestKey = daily ? 'over.dailyBest' : timed ? 'over.timeBest' : zen ? 'over.zenBest' : weekly ? 'over.weeklyBest' : 'over.best';
+    b.add(text(this, 0, T + 232, newBest ? t('over.newBest') : t(bestKey, { n: fmt(bestNow) }), newBest ? 32 : 24, newBest ? C.redS : C.dim, { font: newBest ? FONT : BODY, bold: !newBest }));
+    // 하이라이트 딱지: 이번 판에 개인 기록을 깬 것 하나 (없으면 가장 센 한 방)
+    const rs = g.runStats;
+    const hl = records.chain ? t('over.hlChain', { n: rs.maxChain }) : records.combo ? t('over.hlCombo', { n: rs.maxCombo }) : records.hit ? t('over.hlHit', { n: fmt(rs.bestHit) })
+      : rs.bestHit >= 300 ? t('over.hlBest', { n: fmt(rs.bestHit) }) : '';
+    if (hl) {
+      const tag = this.add.container(196, T + 132).setAngle(8).setName('highlight');
+      const tt = text(this, 0, 0, hl, 20, inkOn(C.yellow), { maxW: 190 });
+      tag.add([inkBox(this.add.graphics(), -tt.width / 2 - 14, -22, tt.width + 28, 44, C.yellow, { r: 6, shadow: 4, line: 3 }), tt]);
+      if (records.chain || records.combo || records.hit) tag.add(text(this, tt.width / 2 + 6, -26, 'NEW', 16, C.light, { stroke: C.inkS, strokeW: 5 }).setAngle(14));
+      b.add(tag);
+      if (!reduced()) { tag.setScale(0); this.tweens.add({ targets: tag, scale: 1, delay: 700, duration: 360, ease: 'Back.Out' }); }
+    }
     const rows: [string, number][] = [[t('over.lines'), g.runStats.lines], [t('over.bombs'), g.runStats.bombs], [t('over.out'), g.runStats.shatter], [t('over.combo'), g.runStats.maxCombo], [t('over.chain'), g.runStats.maxChain], [t('over.cards'), g.runStats.cards]];
     const vals = rows.map(([label], i) => {
       const y = T + 292 + i * 40;
@@ -835,20 +974,26 @@ export class GameScene extends Phaser.Scene implements Fx {
     coinRow.add(text(this, -80, 0, 'C', 20, inkOn(C.yellow)));
     const coinText = text(this, -46, 0, `+${coins}`, 40, C.text, { origin: [0, 0.5] });
     coinRow.add(coinText);
-    if (bonus) coinRow.add(text(this, 0, 38, t('over.dailyBonus', { n: bonus }), 18, C.dim, { font: BODY, bold: true }));
+    if (bonus) coinRow.add(text(this, 0, 38, t(weekly ? 'over.weeklyBonus' : 'over.dailyBonus', { n: bonus }), 18, C.dim, { font: BODY, bold: true }));
     b.add(coinRow);
+    if (!sent) {
+      const note = weekly ? t('over.weeklyNote', { n: profile.weekly.plays }) : t('over.zenNote', { n: g.runStats.turns });
+      b.add(text(this, 0, T + 650, note, 20, C.dim, { font: BODY, bold: true, maxW: 500 }));
+    }
     // 순위: 보내는 중 → 결과. 누르면 순위표로
-    const rankBtn = button(this, 0, T + 650, 460, 64, t('over.rankSending'), () => { ads.afterGame(); this.scene.start('Rank', { tab: daily ? 'daily' : timed ? 'time' : 'weekly' }); }, { color: C.card, icon: 'k-trophy', size: 22 });
-    rankBtn.setName('overRank');
-    b.add(rankBtn);
-    sent.then((r) => {
-      if (!rankBtn.scene) return;
-      if (!r) { rankBtn.setLabel(t(g.score > 0 ? 'over.rankOffline' : 'title.rank')); return; }
-      const info = daily ? r.daily : timed ? r.time : r.weekly;
-      rankBtn.setLabel(timed && info ? t('over.rankTime', { r: fmt(info.rank), n: fmt(info.total) })
-        : daily && info ? t('over.rankDaily', { r: fmt(info.rank), n: fmt(info.total) })
-        : info && r.all ? t('over.rankNormal', { r: fmt(info.rank), a: fmt(r.all.rank) }) : t('over.rankOffline'));
-    });
+    if (sent) {
+      const rankBtn = button(this, 0, T + 650, 460, 64, t('over.rankSending'), () => { ads.afterGame(); this.scene.start('Rank', { tab: daily ? 'daily' : timed ? 'time' : 'weekly' }); }, { color: C.card, icon: 'k-trophy', size: 22 });
+      rankBtn.setName('overRank');
+      b.add(rankBtn);
+      sent.then((r) => {
+        if (!rankBtn.scene) return;
+        if (!r) { rankBtn.setLabel(t(g.score > 0 ? 'over.rankOffline' : 'title.rank')); return; }
+        const info = daily ? r.daily : timed ? r.time : r.weekly;
+        rankBtn.setLabel(timed && info ? t('over.rankTime', { r: fmt(info.rank), n: fmt(info.total) })
+          : daily && info ? t('over.rankDaily', { r: fmt(info.rank), n: fmt(info.total) })
+          : info && r.all ? t('over.rankNormal', { r: fmt(info.rank), a: fmt(r.all.rank) }) : t('over.rankOffline'));
+      });
+    }
     let y = T + 720;
     if (showDouble || showRevive) ads.preload();
     // 코인 2배 (보상형 광고)
@@ -898,15 +1043,23 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (this.paused || this.overModal) return;
     this.paused = true;
     this.handChanged();
-    const m = modal(this, 520, 640);
+    const zen = this.mode === 'zen' && this.g.runStats.turns > 0;
+    const H = zen ? 740 : 640, T = -H / 2;
+    const m = modal(this, 520, H);
     m.layer.setName('pause');
     const b = m.box;
-    b.add(text(this, 0, -240, t('pause.title'), 56, C.text, { maxW: 460 }));
+    b.add(text(this, 0, T + 80, t('pause.title'), 56, C.text, { maxW: 460 }));
+    // 스테이지: 목표를 한 줄로 다시 보여 준다
+    const sub = this.mode === 'stage' ? `${t('stage.hud', { n: this.stageId })} · ${stageGoalText(this.stageDef())}` : this.mode === 'weekly' ? this.idleLabel() : '';
+    if (sub) b.add(text(this, 0, T + 132, sub, 19, C.dim, { font: BODY, bold: true, maxW: 460 }));
     const resume = () => { m.close(); this.paused = false; this.handChanged(); };
-    b.add(button(this, 0, -120, 380, 80, t('pause.resume'), resume, { color: C.red, size: 32 }).setName('resume'));
-    b.add(button(this, 0, -15, 380, 76, t('pause.restart'), () => { m.close(); this.paused = false; this.startRun(this.mode === 'tutorial' ? 'normal' : this.mode); }, { color: C.blue, size: 28 }));
-    b.add(button(this, 0, 85, 380, 76, t('pause.settings'), () => openSettings(this), { color: C.card, icon: 'k-gear', size: 28 }));
-    b.add(button(this, 0, 185, 380, 76, t('pause.quit'), () => { this.scene.start(this.mode === 'stage' ? 'Stage' : 'Title'); }, { color: C.card, icon: 'k-home', size: 28, sound: 'back' }));
+    let y = T + 200;
+    const add = (btn: Button, h: number) => { btn.y = y; b.add(btn); y += h; };
+    add(button(this, 0, 0, 380, 80, t('pause.resume'), resume, { color: C.red, size: 32 }).setName('resume'), 104);
+    add(button(this, 0, 0, 380, 76, t('pause.restart'), () => { m.close(); this.paused = false; this.startRun(this.mode === 'tutorial' ? 'normal' : this.mode); }, { color: C.blue, size: 28 }).setName('pauseRestart'), 100);
+    if (zen) add(button(this, 0, 0, 380, 76, t('pause.zenEnd'), () => { m.close(); this.paused = false; this.g.endGame(); }, { color: C.green, size: 28 }).setName('zenEnd'), 100);
+    add(button(this, 0, 0, 380, 76, t('pause.settings'), () => openSettings(this, { onLayout: () => this.layoutTools() }), { color: C.card, icon: 'k-gear', size: 28 }), 100);
+    add(button(this, 0, 0, 380, 76, t('pause.quit'), () => { this.scene.start(this.mode === 'stage' ? 'Stage' : 'Title'); }, { color: C.card, icon: 'k-home', size: 28, sound: 'back' }), 100);
   }
 
   // 그리기
@@ -921,8 +1074,8 @@ export class GameScene extends Phaser.Scene implements Fx {
     return { c, base, needle, pole, special, flash, key: '', seen: true };
   }
 
-  private syncBlock(v: BlockView, b: { color: number; gold: boolean; mag: { angle: number } | null; fixed: string | null; special?: string | null; flash?: number }) {
-    const key = blockKey(this.skinId, b.color, b.gold);
+  private syncBlock(v: BlockView, b: BlockLook) {
+    const key = b.stone ? 'blk-stone' : blockKey(this.skinId, b.color, b.gold);
     if (v.key !== key) { v.base.setTexture(key); v.key = key; }
     v.needle.setVisible(!!b.mag);
     if (b.mag) v.needle.setRotation(b.mag.angle);
@@ -931,9 +1084,29 @@ export class GameScene extends Phaser.Scene implements Fx {
     v.special.setVisible(!!b.special);
     let glow = 0;
     if (b.special) {
-      const key = b.special === 'chest' ? 'gi-locked-chest' : 'gi-crystal-growth';
+      const key = SPECIAL_ICON[b.special];
       if (v.special.texture.key !== key) v.special.setTexture(key).setDisplaySize(CELL_IN_TEX * 0.6, CELL_IN_TEX * 0.6);
-      glow = reduced() ? 0.15 : 0.12 + 0.14 * Math.sin(this.clock / 260); // 특수 블록은 은은하게 반짝인다
+      glow = reduced() || lowSpec() ? 0.15 : 0.12 + 0.14 * Math.sin(this.clock / 260);
+    }
+    // 색약 무늬: 무늬만 봐도 같은 색인지 알 수 있게 오른쪽 위 구석에
+    const pat = profile.settings.colorblind && !b.gold && !b.stone && !b.special;
+    if (pat && !v.pat) { v.pat = this.add.image(CELL_IN_TEX * 0.26, -CELL_IN_TEX * 0.26, 'pat-0').setDisplaySize(CELL_IN_TEX * 0.34, CELL_IN_TEX * 0.34); v.c.addAt(v.pat, 1); }
+    if (v.pat) { v.pat.setVisible(pat); if (pat && v.pat.texture.key !== `pat-${b.color}`) v.pat.setTexture(`pat-${b.color}`); }
+    if (b.chain && !v.chain) { v.chain = this.add.image(0, 0, 'ov-chain'); v.c.addAt(v.chain, v.c.length - 1); }
+    v.chain?.setVisible(!!b.chain);
+    if (b.ice && !v.ice) { v.ice = this.add.image(0, 0, 'ov-ice'); v.c.addAt(v.ice, v.c.length - 1); }
+    v.ice?.setVisible(!!b.ice);
+    const fuse = b.fuse ?? 0;
+    if (fuse && !v.fuse) {
+      v.fuse = this.add.container(-CELL_IN_TEX * 0.22, CELL_IN_TEX * 0.2, [this.add.image(0, 0, 'ov-fuse').setScale(0.62), text(this, 0, 3, '', 30, '#faf4e6', { stroke: '#1f1d1a', strokeW: 6 })]);
+      v.c.addAt(v.fuse, v.c.length - 1);
+    }
+    if (v.fuse) {
+      v.fuse.setVisible(fuse > 0);
+      if (fuse && v.fuseN !== fuse) { (v.fuse.list[1] as Phaser.GameObjects.Text).setText(String(fuse)); v.fuseN = fuse; }
+      // 1턴 남으면 덜덜 떨린다
+      if (fuse === 1 && !reduced()) v.fuse.setAngle(Math.sin(this.clock / 40) * 12).setScale(1 + 0.08 * Math.sin(this.clock / 90));
+      else v.fuse.setAngle(0).setScale(1);
     }
     v.flash.setAlpha(Math.min(0.85, Math.max(glow, b.flash ?? 0)));
   }
@@ -947,15 +1120,15 @@ export class GameScene extends Phaser.Scene implements Fx {
     }
     for (const cell of p.cells) {
       const v = this.makeBlockView();
-      this.syncBlock(v, { color: p.color, gold: p.gold, mag: cell.d == null ? null : { angle: cell.d * Math.PI / 4 }, fixed: cell.fixed, special: cell.special });
+      this.syncBlock(v, { color: p.color, gold: p.gold, mag: cell.d == null ? null : { angle: cell.d * Math.PI / 4 }, fixed: cell.fixed, special: cell.special, ice: cell.ice });
       v.c.setPosition((cell.x - p.w / 2 + 0.5) * s, (cell.y - p.h / 2 + 0.5) * s).setScale(k);
       c.add(v.c);
     }
     return c;
   }
 
-  private pieceCellSize(p: Piece) {
-    return Math.min((TW / 3) * 0.82 / Math.max(p.w, 2.5), TH * 0.82 / Math.max(p.h, 2.5), CS * 0.72);
+  private pieceCellSize(p: Piece, w = this.slotW) {
+    return Math.min(w * 0.82 / Math.max(p.w, 2.5), TH * 0.74 / Math.max(p.h, 2.5), CS * 0.72);
   }
 
   private lastNow = 0;
@@ -1056,15 +1229,25 @@ export class GameScene extends Phaser.Scene implements Fx {
     // 드래그 미리보기: 놓일 칸 + 완성될 줄 / 카드 선택 중인 줄
     const pv = this.preview;
     pv.clear();
+    this.lit.clear();
     if (this.drag) {
       const { gx, gy } = this.dropCell(this.drag);
       const ok = g.canPlaceNow() && g.fits(this.drag.piece, gx, gy);
       if (ok) {
+        // 지워질 줄: 바닥을 칠하고, 그 줄 블록이 박자에 맞춰 반짝인다
         const filled = g.board.map((r) => r.map(Boolean));
         for (const c of this.drag.piece.cells) filled[gy + c.y][gx + c.x] = true;
-        pv.fillStyle(C.yellow, 0.2);
-        for (let y = 0; y < N; y++) if (filled[y].every(Boolean)) pv.fillRect(this.cellX(0), this.cellY(y), CS * N, CS);
-        for (let x = 0; x < N; x++) if (filled.every((r) => r[x])) pv.fillRect(this.cellX(x), this.cellY(0), CS, CS * N);
+        const beat = 0.22 + 0.12 * Math.sin(this.clock / 110);
+        pv.fillStyle(C.yellow, beat);
+        const stoneOnly = (cells: (Block | null)[]) => cells.every((b) => !b || b.stone) && cells.some(Boolean) && cells.filter(Boolean).length === N;
+        for (let y = 0; y < N; y++) if (filled[y].every(Boolean) && !stoneOnly(g.board[y])) {
+          pv.fillRect(this.cellX(0), this.cellY(y), CS * N, CS);
+          for (const b of g.board[y]) if (b) this.lit.add(b);
+        }
+        for (let x = 0; x < N; x++) if (filled.every((r) => r[x]) && !stoneOnly(g.board.map((r) => r[x]))) {
+          pv.fillRect(this.cellX(x), this.cellY(0), CS, CS * N);
+          for (const r of g.board) if (r[x]) this.lit.add(r[x]!);
+        }
       }
       for (const c of this.drag.piece.cells) {
         const x = gx + c.x, y = gy + c.y;
@@ -1083,6 +1266,9 @@ export class GameScene extends Phaser.Scene implements Fx {
     }
     if (g.feverMs > 0) pv.lineStyle(8, 0xff7a1a, 0.55 + 0.35 * Math.sin(this.clock / 120)).strokeRoundedRect(-BS / 2 + 3, -BS / 2 + 3, BS - 6, BS - 6, 16);
     this.tutorial?.drawHint(pv, this.clock);
+    this.drawHint(pv);
+    this.drawMarks();
+    this.drawBoss();
 
     // 블록 동기화
     for (const v of this.views.values()) v.seen = false;
@@ -1094,6 +1280,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       if (!v) { v = this.makeBlockView(); this.views.set(b, v); this.blockLayer.add(v.c); }
       v.seen = true;
       this.syncBlock(v, b);
+      if (this.lit.has(b)) v.flash.setAlpha(Math.max(v.flash.alpha, 0.25 + 0.2 * Math.sin(this.clock / 110)));
       const sc = b.scale;
       v.c.setVisible(sc > 0.01);
       // 스쿼시는 바닥 기준: 납작해질 때 아래가 고정되도록 중심을 내린다
@@ -1103,8 +1290,67 @@ export class GameScene extends Phaser.Scene implements Fx {
     for (const [b, v] of this.views) if (!v.seen) { v.c.destroy(); this.views.delete(b); }
   }
 
+  private lit = new Set<Block>();
+
+  // 힌트: 놓을 자리를 점선 테두리로 깜빡인다 (블록을 놓으면 사라진다)
+  private drawHint(pv: Phaser.GameObjects.Graphics) {
+    const h = this.hint, g = this.g;
+    if (!h) return;
+    const p = h.slot === HOLD ? g.hold : g.tray[h.slot];
+    if (!p || !g.fits(p, h.gx, h.gy)) { this.hint = null; return; }
+    const a = 0.45 + 0.35 * Math.sin(this.clock / 160);
+    for (const c of p.cells) {
+      const x = this.cellX(h.gx + c.x), y = this.cellY(h.gy + c.y);
+      pv.fillStyle(0xffffff, a * 0.35).fillRoundedRect(x + 4, y + 4, CS - 8, CS - 8, 8);
+      pv.lineStyle(4, C.yellow, a).strokeRoundedRect(x + 4, y + 4, CS - 8, CS - 8, 8);
+    }
+  }
+
+  // 바닥 표시 칸 (지우면 사라진다)
+  private drawMarks() {
+    const m = this.g.marks;
+    if (!this.g.marksTotal && !this.marks.length) return;
+    if (!this.marks.length) {
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const img = this.add.image(this.cellX(x) + CS / 2, this.cellY(y) + CS / 2, 'mark').setDisplaySize(CS, CS).setVisible(false);
+        this.marks.push(img);
+        this.markLayer.add(img);
+      }
+    }
+    const pulse = reduced() ? 1 : 0.75 + 0.25 * Math.sin(this.clock / 300);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) this.marks[y * N + x].setVisible(!!m[y]?.[x]).setAlpha(pulse);
+  }
+
+  private drawBoss() {
+    const g = this.g, boss = g.stage?.boss;
+    if (!boss) return;
+    const hp = g.stage!.goal.n, dmg = Math.min(hp, g.stageProgress());
+    const key = `${dmg}/${g.bossIn}/${profile.settings.lefty}`;
+    if (key === this.bossShown) return;
+    const first = !this.bossShown;
+    this.bossShown = key;
+    const lefty = profile.settings.lefty, w = 300, x0 = lefty ? 36 : DW - 36 - w;
+    const b = this.bossBar.clear();
+    inkBox(b, x0, -14, w, 28, C.paper2, { r: 14, shadow: 3, line: 3 });
+    const left = 1 - dmg / hp;
+    if (left > 0) b.fillStyle(0xd8323f).fillRoundedRect(x0 + 4, -10, Math.max(20, (w - 8) * left), 20, 10);
+    this.bossFace.setPosition(x0 - 4, 0).setTexture(BOSS_ICON[boss.id]).setDisplaySize(46, 46);
+    this.bossTurns.setPosition(x0 + w - 14, 0).setText(g.stageGoalMet() ? '' : t('hud.bossIn', { n: g.bossIn })).setColor(g.bossIn <= 1 ? C.light : C.text);
+    if (!first && !reduced()) { this.bossFace.setScale(this.bossFace.scale * 1.3); this.tweens.add({ targets: this.bossFace, scale: this.bossFace.scale / 1.3, duration: 260, ease: 'Back.Out' }); }
+  }
+
+  // 보스가 움직일 때: 얼굴이 판 쪽으로 튀어나왔다 돌아온다
+  bossActed(act: BossAct) {
+    this.backdrop.pulse(act === 'ice' ? 0x7cc7f2 : act === 'flip' ? 0x8a55c4 : 0xd8323f, 0.7);
+    audio.sample('crush', 0.8, 0.7);
+    if (reduced()) return;
+    const f = this.bossFace;
+    this.tweens.add({ targets: f, y: 30, angle: -12, duration: 140, yoyo: true, ease: 'Quad.Out' });
+  }
+
   private drawTray() {
-    const g = this.g;
+    const g = this.g, calm = reduced() || lowSpec();
+    const hinted = this.hint?.slot;
     for (let i = 0; i < 3; i++) {
       const p = g.tray[i];
       if (p !== this.trayRefs[i]) {
@@ -1116,12 +1362,25 @@ export class GameScene extends Phaser.Scene implements Fx {
       const v = this.trayViews[i];
       if (!v || !p) continue;
       v.setVisible(!(this.drag && this.drag.slot === i));
-      const bob = reduced() ? 0 : Math.sin(this.clock / 520 + i * 2.1) * 4;
-      v.setPosition((TW / 3) * (i + 0.5), TH / 2 + bob);
-      const target = this.trayHover === i ? 1.12 : 1;
+      const bob = calm ? 0 : Math.sin(this.clock / 520 + i * 2.1) * 4;
+      v.setPosition(this.slotX0 + this.slotW * (i + 0.5), TH / 2 + bob);
+      const target = this.trayHover === i ? 1.12 : hinted === i ? 1.08 + 0.06 * Math.sin(this.clock / 140) : 1;
       v.setScale(v.scale + (target - v.scale) * 0.3);
       v.setAlpha(g.canPlaceAnywhere(p) ? 1 : 0.32);
     }
+    if (g.hold !== this.holdRef) {
+      this.holdView?.destroy();
+      this.holdView = g.hold ? this.pieceView(g.hold, this.pieceCellSize(g.hold, HOLD_W), false) : null;
+      if (this.holdView) this.trayC.add(this.holdView);
+      this.holdRef = g.hold;
+      this.holdLabel.setAlpha(g.hold ? 0.5 : 1);
+    }
+    if (this.holdView && g.hold) {
+      this.holdView.setVisible(!(this.drag && this.drag.slot === HOLD)).setPosition(this.holdX + HOLD_W / 2, TH / 2 + 12);
+      const target = hinted === HOLD ? 1.08 + 0.06 * Math.sin(this.clock / 140) : 1;
+      this.holdView.setScale(this.holdView.scale + (target - this.holdView.scale) * 0.3).setAlpha(g.canPlaceAnywhere(g.hold) ? 1 : 0.32);
+    }
+    this.undoBtn.setEnabled(g.canUndo());
   }
 
   private drawDrag() {
@@ -1157,8 +1416,14 @@ function graphemes(s: string): string[] {
   return Seg ? Array.from(new Seg(undefined, { granularity: 'grapheme' }).segment(s), (x) => x.segment) : [...s];
 }
 
+// 이어하기 전에 이미 프로필에 반영한 몫을 뺀 기록. 최고값(콤보·연쇄·한 방)은 빼지 않는다
+const MAX_KEYS = new Set(['maxCombo', 'maxChain', 'bestHit']);
+function sinceCommit(r: RunStats, c: RunStats): RunStats {
+  return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, MAX_KEYS.has(k) ? v : v - (c[k as keyof RunStats] ?? 0)])) as unknown as RunStats;
+}
+
 function MagnetGameStatsZero() {
-  return { lines: 0, bombs: 0, shatter: 0, maxCombo: 0, maxChain: 0, cards: 0, overloads: 0, turns: 0, fevers: 0, chests: 0, prisms: 0, allClears: 0, coins: 0, counted: false };
+  return { ...MagnetGame.emptyStats(), coins: 0, counted: false };
 }
 
 const hexInt = (css: string) => parseInt(css.slice(1), 16);

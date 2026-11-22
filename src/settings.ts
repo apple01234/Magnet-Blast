@@ -7,7 +7,7 @@ import { PRIVACY_URL } from './config';
 import { t, LANGS, lang, setLang } from './i18n';
 import { modal, text, button, slider, toggle, C, BODY } from './ui';
 
-export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => void; onClose?: () => void; onLanguage?: () => void } = {}) {
+export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => void; onClose?: () => void; onLanguage?: () => void; onLayout?: () => void } = {}) {
   // 아래쪽 버튼 목록. 개수에 맞춰 창 높이를 정한다
   const items: [string, string, () => void, string?][] = [];
   if (opts.onLanguage) items.push(['langBtn', `${t('set.language')}: ${lang().name}`, () => { m.close(); openLanguage(scene, opts.onLanguage!); }, 'globe']);
@@ -15,21 +15,29 @@ export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => voi
   if (iap.available()) items.push(['', t('set.restore'), () => { iap.restore(); }]);
   items.push(['', t('set.credits'), () => openCredits(scene), 'k-information']);
   if (PRIVACY_URL) items.push(['privacy', t('set.privacy'), () => { window.open(PRIVACY_URL, '_blank'); }]);
-  const H = 520 + items.length * 86 + 120, T = -H / 2;
-  const m = modal(scene, 600, H, 200);
+  const ROW = 70, gridY = 150 + 7 * ROW + 10;
+  const H = gridY + Math.ceil(items.length / 2) * 80 + 130, T = -H / 2;
+  const m = modal(scene, 620, H, 200);
   const b = m.box;
+  const st = profile.settings;
   b.add(text(scene, 0, T + 70, t('set.title'), 52, C.text, { maxW: 520 }));
-  const row = (y: number, label: string) => b.add(text(scene, -250, y, label, 26, C.text, { origin: [0, 0.5], maxW: 230 }));
-  row(T + 170, t('set.music'));
-  b.add(slider(scene, -10, T + 170, 240, profile.settings.bgm, (v) => { profile.settings.bgm = v; audio.updateVolumes(); save(); }));
-  row(T + 250, t('set.sfx'));
-  b.add(slider(scene, -10, T + 250, 240, profile.settings.sfx, (v) => { profile.settings.sfx = v; save(); audio.play('pluck', 6); }));
-  row(T + 330, t('set.vibrate'));
-  b.add(toggle(scene, 200, T + 330, profile.settings.vibrate, (v) => { profile.settings.vibrate = v; save(); if (v) audio.buzz(); }));
-  row(T + 410, t('set.reduceMotion'));
-  b.add(toggle(scene, 200, T + 410, profile.settings.reduceMotion, (v) => { profile.settings.reduceMotion = v; save(); }));
+  const row = (i: number, label: string) => b.add(text(scene, -260, T + 150 + i * ROW, label, 26, C.text, { origin: [0, 0.5], maxW: 330 }));
+  const flag = (i: number, label: string, key: 'vibrate' | 'reduceMotion' | 'lefty' | 'colorblind' | 'lowSpec', after?: (v: boolean) => void) => {
+    row(i, label);
+    b.add(toggle(scene, 210, T + 150 + i * ROW, st[key], (v) => { st[key] = v; save(); after?.(v); }).setName(`set-${key}`));
+  };
+  row(0, t('set.music'));
+  b.add(slider(scene, 0, T + 150, 240, st.bgm, (v) => { st.bgm = v; audio.updateVolumes(); save(); }));
+  row(1, t('set.sfx'));
+  b.add(slider(scene, 0, T + 150 + ROW, 240, st.sfx, (v) => { st.sfx = v; save(); audio.play('pluck', 6); }));
+  flag(2, t('set.vibrate'), 'vibrate', (v) => { if (v) audio.buzz(); });
+  flag(3, t('set.reduceMotion'), 'reduceMotion');
+  flag(4, t('set.lefty'), 'lefty', () => opts.onLayout?.());
+  flag(5, t('set.colorblind'), 'colorblind');
+  flag(6, t('set.lowSpec'), 'lowSpec');
   items.forEach(([name, label, fn, icon], i) => {
-    const btn = button(scene, 0, T + 500 + i * 86, 420, 66, label, fn, { color: C.card, icon, size: 26 });
+    const x = items.length % 2 && i === items.length - 1 ? 0 : i % 2 ? 140 : -140;
+    const btn = button(scene, x, T + gridY + Math.floor(i / 2) * 80 + 30, 266, 64, label, fn, { color: C.card, icon, size: 22 });
     if (name) btn.setName(name);
     b.add(btn);
   });

@@ -4,7 +4,10 @@ import { profile, save, addCoins, type Totals } from './save';
 import type { Mode, RunStats } from './logic';
 
 // mode: 이번 판 모드 (판 밖에서 확인할 때는 없음), cardLv: 가장 높은 카드 레벨, stars: 스테이지 별 합계
-export interface Ctx { totals: Totals; run: RunStats; score: number; dailyDone: boolean; streak: number; skins: number; mode?: Mode; cardLv: number; stars: number }
+export interface Ctx {
+  totals: Totals; run: RunStats; score: number; dailyDone: boolean; streak: number; skins: number; mode?: Mode; cardLv: number; stars: number;
+  logins: number; chapters: number; weeklyPlays: number;
+}
 export interface Achievement { id: string; reward: number; test: (c: Ctx) => boolean } // 이름·설명은 i18n 의 ach.<id>.n / .d
 
 export const ACHIEVEMENTS: Achievement[] = [
@@ -32,23 +35,39 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'games100', reward: 300, test: (c) => c.totals.games >= 100 },
   { id: 'card_lv10', reward: 300, test: (c) => c.cardLv >= 10 },
   { id: 'stars30', reward: 200, test: (c) => c.stars >= 30 },
+  { id: 'ice50', reward: 100, test: (c) => c.totals.ice >= 50 },
+  { id: 'stone30', reward: 120, test: (c) => c.totals.stones >= 30 },
+  { id: 'defuse10', reward: 120, test: (c) => c.totals.defused >= 10 },
+  { id: 'boss1', reward: 150, test: (c) => c.totals.bosses >= 1 },
+  { id: 'boss4', reward: 500, test: (c) => c.totals.bosses >= 4 },
+  { id: 'login7', reward: 100, test: (c) => c.logins >= 7 },
+  { id: 'login30', reward: 400, test: (c) => c.logins >= 30 },
+  { id: 'chapter1', reward: 150, test: (c) => c.chapters >= 1 },
+  { id: 'chapter_all', reward: 800, test: (c) => c.chapters >= 5 },
+  { id: 'stars150', reward: 400, test: (c) => c.stars >= 150 },
+  { id: 'weekly1', reward: 80, test: (c) => c.weeklyPlays >= 1 },
+  { id: 'zen_long', reward: 120, test: (c) => c.mode === 'zen' && c.run.turns >= 150 },
 ];
 
-// 스테이지 별 합계 (스테이지 기록이 없는 저장도 0)
-function stageStars(): number {
-  const st = (profile as unknown as { stages?: Record<string, unknown> }).stages;
-  return st ? Object.values(st).reduce<number>((a, n) => a + (Number(typeof n === 'object' && n ? (n as { stars?: number }).stars : n) || 0), 0) : 0;
-}
+const stageStars = () => Object.values(profile.stages ?? {}).reduce((a, n) => a + (Number(n) || 0), 0);
 
 export function ctxFrom(run: RunStats, score: number, dailyDone = false, mode?: Mode): Ctx {
-  const t = profile.totals;
   return {
-    totals: {
-      games: t.games, lines: t.lines + run.lines, bombs: t.bombs + run.bombs, shatter: t.shatter + run.shatter, cards: t.cards + run.cards, overloads: t.overloads + run.overloads,
-      fevers: t.fevers + run.fevers, chests: t.chests + run.chests, prisms: t.prisms + run.prisms, allClears: t.allClears + run.allClears,
-    },
+    totals: addRun(profile.totals, run),
     run, score, dailyDone, streak: profile.streak.count, skins: profile.skins.length, mode,
     cardLv: Math.max(1, ...Object.values(profile.cardLv)), stars: stageStars(),
+    logins: profile.login.total, chapters: profile.chapters.length, weeklyPlays: profile.weekly.plays,
+  };
+}
+
+// 누적 기록 + 한 판 기록 (합치는 값과 최고값을 고르는 값이 섞여 있다)
+export function addRun(t: Totals, r: RunStats): Totals {
+  return {
+    ...t,
+    lines: t.lines + r.lines, bombs: t.bombs + r.bombs, shatter: t.shatter + r.shatter, cards: t.cards + r.cards, overloads: t.overloads + r.overloads,
+    fevers: t.fevers + r.fevers, chests: t.chests + r.chests, prisms: t.prisms + r.prisms, allClears: t.allClears + r.allClears,
+    ice: t.ice + r.ice, stones: t.stones + r.stones, defused: t.defused + r.defused,
+    maxCombo: Math.max(t.maxCombo, r.maxCombo), maxChain: Math.max(t.maxChain, r.maxChain), bestHit: Math.max(t.bestHit, r.bestHit),
   };
 }
 

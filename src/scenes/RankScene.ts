@@ -7,6 +7,7 @@ import { getBoard, myNick, setNick, type Board, type BoardData } from '../rankin
 import { DW, C, BODY, text, button, inkBox, inkOn, fmt, hex, setupView } from '../ui';
 import { audio } from '../audio';
 import { t, lang } from '../i18n';
+import { ACHIEVEMENTS, achName } from '../achievements';
 
 const TABS: Board[] = ['daily', 'weekly', 'all', 'time'];
 const ROWS = 15, ROW_Y = 270, ROW_H = 52;
@@ -38,7 +39,8 @@ export class RankScene extends Phaser.Scene {
     this.list = this.add.container(0, 0);
     r.add(this.list);
     // 내 이름
-    const nameText = text(this, 48, 1200, t('rank.nick', { n: myNick() }), 22, C.text, { origin: [0, 0.5], font: BODY, bold: true, maxW: 440 });
+    const title = myTitle();
+    const nameText = text(this, 48, 1200, t('rank.nick', { n: myNick() }) + (title ? `  [${title}]` : ''), 22, C.text, { origin: [0, 0.5], font: BODY, bold: true, maxW: 440 });
     r.add(nameText);
     r.add(button(this, DW - 130, 1200, 200, 66, t('rank.change'), () => this.changeNick(nameText), { color: C.yellow, size: 24 }).setName('nickChange'));
     this.fetchBoard();
@@ -64,7 +66,10 @@ export class RankScene extends Phaser.Scene {
       this.list.add(inkBox(this.add.graphics(), 40, y - 22, DW - 84, 46, fill, { shadow: 3, line: 3 }));
       if (row.rank <= 3) this.list.add(this.add.circle(84, y + 1, 18, medal[row.rank - 1]).setStrokeStyle(3, C.ink));
       this.list.add(text(this, 84, y + 1, String(row.rank), row.rank >= 100 ? 18 : 24, row.rank <= 3 ? inkOn(medal[row.rank - 1]) : fg));
-      this.list.add(text(this, 124, y + 1, row.nick, 22, fg, { origin: [0, 0.5], font: BODY, bold: true, maxW: 380 }));
+      const nick = text(this, 124, y + 1, row.nick, 22, fg, { origin: [0, 0.5], font: BODY, bold: true, maxW: 380 });
+      this.list.add(nick);
+      const title = row.me ? myTitle() : '';
+      if (title) this.list.add(titleTag(this, 124 + Math.min(nick.displayWidth, 260) + 12, y, title));
       this.list.add(text(this, DW - 66, y + 1, fmt(row.score), 26, fg, { origin: [1, 0.5] }));
     });
     // 내 순위 (위 목록에 없어도 보이게)
@@ -157,7 +162,7 @@ export class RankScene extends Phaser.Scene {
       if (!overlay.isConnected) return;
       if (res === 'ok') {
         close();
-        nameText.setText(t('rank.nick', { n: profile.nick }));
+        nameText.setText(t('rank.nick', { n: profile.nick }) + (myTitle() ? `  [${myTitle()}]` : ''));
         this.fetchBoard();
       } else err.textContent = t(res === 'bad' ? 'nick.bad' : res === 'taken' ? 'nick.taken' : 'rank.offline');
     };
@@ -173,4 +178,17 @@ export class RankScene extends Phaser.Scene {
   }
 
   update(_t: number, dt: number) { this.backdrop.update(dt); }
+}
+
+// 칭호 (업적 이름). 지금은 내 줄에만 보인다
+function myTitle() {
+  const a = ACHIEVEMENTS.find((x) => x.id === profile.title);
+  return a && profile.achievements[a.id] ? achName(a) : '';
+}
+
+function titleTag(scene: Phaser.Scene, x: number, y: number, s: string) {
+  const c = scene.add.container(x, y).setAngle(-4);
+  const tt = text(scene, 0, 0, s, 15, '#faf4e6', { origin: [0, 0.5], maxW: 160 });
+  c.add([inkBox(scene.add.graphics(), -8, -14, tt.width + 16, 28, 0xd8323f, { r: 4, shadow: 2, line: 2 }), tt]);
+  return c;
 }

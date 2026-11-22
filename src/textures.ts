@@ -387,5 +387,78 @@ export function makeBaseTextures(scene: Phaser.Scene) {
     ctx.beginPath(); ctx.moveTo(22, 38); ctx.quadraticCurveTo(64, 46, 106, 38); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(22, 90); ctx.quadraticCurveTo(64, 82, 106, 90); ctx.stroke();
   });
+  makeHazardTextures(scene);
   ensureSkin(scene, 'classic');
+}
+
+// 장애물 덧칠: 얼음 막, 돌 블록, 사슬, 시한폭탄 테두리, 바닥 표시, 색약 무늬 8종
+function makeHazardTextures(scene: Phaser.Scene) {
+  const s = CELL_IN_TEX, h = s / 2 - s * 0.05, ink = '#1f1d1a';
+  canvasTex(scene, 'ov-ice', TEX, TEX, (ctx) => {
+    ctx.translate(TEX / 2, TEX / 2);
+    ctx.fillStyle = 'rgba(214,240,255,0.62)'; rrect(ctx, -h - 2, -h - 2, h * 2 + 4, h * 2 + 4, s * 0.16); ctx.fill();
+    ctx.strokeStyle = '#eaf8ff'; ctx.lineWidth = s * 0.05; rrect(ctx, -h + 2, -h + 2, h * 2 - 4, h * 2 - 4, s * 0.13); ctx.stroke();
+    ctx.strokeStyle = 'rgba(40,110,170,0.75)'; ctx.lineWidth = s * 0.028; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-h * 0.7, -h * 0.15); ctx.lineTo(-h * 0.2, -h * 0.35); ctx.lineTo(h * 0.15, h * 0.05); ctx.lineTo(h * 0.65, -h * 0.2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-h * 0.2, -h * 0.35); ctx.lineTo(-h * 0.35, h * 0.5); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath(); ctx.moveTo(-h * 0.75, -h * 0.55); ctx.lineTo(-h * 0.25, -h * 0.75); ctx.lineTo(-h * 0.45, -h * 0.5); ctx.closePath(); ctx.fill();
+  });
+  canvasTex(scene, 'blk-stone', TEX, TEX, (ctx) => {
+    ctx.translate(TEX / 2, TEX / 2);
+    ctx.fillStyle = ink; rrect(ctx, -h, -h + s * 0.02, h * 2, h * 2 + s * 0.06, s * 0.1); ctx.fill();
+    ctx.fillStyle = '#5d5850'; rrect(ctx, -h + s * 0.04, -h + s * 0.04, h * 2 - s * 0.08, h * 2 - s * 0.02, s * 0.08); ctx.fill();
+    ctx.fillStyle = '#8f887c'; rrect(ctx, -h + s * 0.04, -h + s * 0.04, h * 2 - s * 0.08, h * 2 - s * 0.14, s * 0.08); ctx.fill();
+    // 돌 결: 어긋난 금 두 줄과 자갈 점
+    ctx.strokeStyle = '#4a463f'; ctx.lineWidth = s * 0.035; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-h * 0.8, -h * 0.1); ctx.lineTo(-h * 0.1, -h * 0.25); ctx.lineTo(h * 0.25, h * 0.3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(h * 0.25, h * 0.3); ctx.lineTo(h * 0.8, h * 0.15); ctx.stroke();
+    ctx.fillStyle = '#b8b0a2';
+    for (const [x, y, r] of [[-0.5, -0.6, 0.09], [0.45, -0.5, 0.07], [-0.45, 0.5, 0.08], [0.55, 0.6, 0.06]]) { ctx.beginPath(); ctx.arc(x * h, y * h, r * s, 0, Math.PI * 2); ctx.fill(); }
+  });
+  canvasTex(scene, 'ov-chain', TEX, TEX, (ctx) => {
+    ctx.translate(TEX / 2, TEX / 2);
+    ctx.rotate(-Math.PI / 4);
+    for (let i = -2; i <= 2; i++) {
+      const vert = i % 2 !== 0;
+      ctx.lineWidth = s * 0.11; ctx.strokeStyle = ink;
+      ctx.beginPath(); ctx.ellipse(i * s * 0.2, 0, vert ? s * 0.08 : s * 0.15, vert ? s * 0.15 : s * 0.08, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = s * 0.05; ctx.strokeStyle = vert ? '#a9a39a' : '#d8d2c6';
+      ctx.beginPath(); ctx.ellipse(i * s * 0.2, 0, vert ? s * 0.08 : s * 0.15, vert ? s * 0.15 : s * 0.08, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+  });
+  canvasTex(scene, 'ov-fuse', TEX, TEX, (ctx) => {
+    ctx.translate(TEX / 2, TEX / 2);
+    ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(0, 0, s * 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8323c'; ctx.beginPath(); ctx.arc(0, 0, s * 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = s * 0.06; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(s * 0.17, -s * 0.2); ctx.quadraticCurveTo(s * 0.3, -s * 0.42, s * 0.42, -s * 0.36); ctx.stroke();
+    ctx.fillStyle = '#ffc83d'; spark4(ctx, s * 0.42, -s * 0.38, s * 0.1);
+  });
+  canvasTex(scene, 'mark', TEX, TEX, (ctx) => {
+    ctx.translate(TEX / 2, TEX / 2);
+    ctx.strokeStyle = '#ffc83d'; ctx.lineWidth = s * 0.07; ctx.setLineDash([s * 0.12, s * 0.08]);
+    rrect(ctx, -h + 4, -h + 4, h * 2 - 8, h * 2 - 8, s * 0.12); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,200,61,0.28)'; rrect(ctx, -h + 4, -h + 4, h * 2 - 8, h * 2 - 8, s * 0.12); ctx.fill();
+    ctx.fillStyle = '#ffc83d'; star5(ctx, 0, 0, s * 0.2, s * 0.09);
+  });
+  // 색약 무늬: 색 번호마다 다른 모양 (흰 바탕 + 잉크 테두리로 어느 색 위에서도 보이게)
+  const pats: ((ctx: CanvasRenderingContext2D, r: number) => void)[] = [
+    (c, r) => { c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); },
+    (c, r) => { c.beginPath(); c.moveTo(0, -r); c.lineTo(r, r * 0.8); c.lineTo(-r, r * 0.8); c.closePath(); },
+    (c, r) => { c.beginPath(); c.rect(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7); },
+    (c, r) => { c.beginPath(); c.moveTo(0, -r); c.lineTo(r, 0); c.lineTo(0, r); c.lineTo(-r, 0); c.closePath(); },
+    (c, r) => { const w = r * 0.38; c.beginPath(); c.rect(-w, -r, w * 2, r * 2); c.rect(-r, -w, r * 2, w * 2); },
+    (c, r) => star5(c, 0, 0, r * 1.15, r * 0.5),
+    (c, r) => { c.beginPath(); c.rect(-r, -r * 0.35, r * 2, r * 0.7); },
+    (c, r) => { c.beginPath(); c.moveTo(-r, r * 0.7); c.lineTo(0, -r * 0.7); c.lineTo(r, r * 0.7); },
+  ];
+  pats.forEach((draw, i) => canvasTex(scene, `pat-${i}`, 64, 64, (ctx) => {
+    ctx.translate(32, 32);
+    ctx.lineJoin = 'round';
+    draw(ctx, 15);
+    ctx.lineWidth = 7; ctx.strokeStyle = ink; ctx.stroke();
+    if (i !== 7) { ctx.fillStyle = '#faf4e6'; ctx.fill('evenodd'); } else { ctx.lineWidth = 3; ctx.strokeStyle = '#faf4e6'; ctx.stroke(); }
+  }));
 }

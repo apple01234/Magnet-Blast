@@ -68,6 +68,7 @@ function exposeTestHooks(game: Phaser.Game) {
   (window as unknown as Record<string, unknown>).__mb = {
     ready: () => game.scene.isActive('Game') && !!sc().g,
     scenes: () => game.scene.getScenes(true).map((s) => s.scene.key),
+    fps: () => Math.round(game.loop.actualFps),
     go: (key: string, data?: object) => switchTo(key, data),
     start: (mode: Mode = 'normal', stage?: number) => switchTo('Game', { mode, stage }),
     profile: () => JSON.parse(JSON.stringify(profile)),
@@ -94,6 +95,7 @@ function exposeTestHooks(game: Phaser.Game) {
       };
     },
     seed: (n: number) => gm().seed(n),
+    hint: () => gm().hintMove(),
     advance: (ms: number) => gm().tick(ms), // 게임 시계를 앞으로 (피버·타임어택)
     setFever: (n: number) => { gm().fever = n; },
     missions: () => todayMissions().map((m) => ({ id: m.id, goal: m.goal, reward: m.reward })),
