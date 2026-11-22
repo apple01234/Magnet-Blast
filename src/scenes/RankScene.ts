@@ -4,8 +4,9 @@ import { profile } from '../save';
 import { todayKey } from '../rng';
 import { Backdrop } from '../backdrop';
 import { getBoard, myNick, setNick, type Board, type BoardData } from '../ranking';
-import { DW, ZOOM, C, BODY, text, button, inkBox, inkOn, fmt, setupView, modal } from '../ui';
-import { t } from '../i18n';
+import { DW, C, BODY, text, button, inkBox, inkOn, fmt, hex, setupView } from '../ui';
+import { audio } from '../audio';
+import { t, lang } from '../i18n';
 
 const TABS: Board[] = ['daily', 'weekly', 'all', 'time'];
 const ROWS = 15, ROW_Y = 270, ROW_H = 52;
@@ -76,11 +77,10 @@ export class RankScene extends Phaser.Scene {
     if (data.me) this.list.add(text(this, DW - 66, y, fmt(data.me.best), 30, C.redS, { origin: [1, 0.5] }));
   }
 
-  // 이름 바꾸기 창. 글자 입력은 Phaser 에 없어서 HTML 입력칸을 창 위에 겹쳐 놓는다
+  // 이름 바꾸기 창. 휴대폰 키보드가 올라오면 기기마다 웹뷰 크기·위치가 제각각 바뀌어서 게임 화면 위에 겹친 입력칸이 깨졌다.
+  // 그래서 입력하는 동안은 게임 화면을 가리는 HTML 화면을 따로 띄우고(입력칸은 위쪽, 키보드에 안 가림),
+  // 게임 영역은 지금 크기로 고정해 두었다가 키보드가 다 내려간 뒤에 푼다
   private changeNick(nameText: Phaser.GameObjects.Text) {
-    const W = 560, H = 420;
-    // 키보드가 올라오면 창 높이가 줄어 게임 화면 전체가 다시 배치되며 깨진다.
-    // 입력하는 동안은 게임 영역 크기를 지금 픽셀 값으로 고정하고, 창은 키보드에 가리지 않게 위쪽에 띄운다
     const gameEl = document.getElementById('game');
     const prevStyle = gameEl?.style.cssText ?? '';
     const openH = window.innerHeight; // 키보드가 올라오기 전 창 높이
@@ -88,58 +88,60 @@ export class RankScene extends Phaser.Scene {
       const gr = gameEl.getBoundingClientRect();
       Object.assign(gameEl.style, { width: `${gr.width}px`, height: `${gr.height}px`, bottom: 'auto' });
     }
-    const m = modal(this, W, H, 200);
-    m.layer.setName('nickModal');
-    const b = m.box;
-    const vh = this.scale.height / ZOOM;
-    b.y = Math.min(vh / 2, Math.max(H / 2 + 24, vh * 0.3));
-    b.add(text(this, 0, -H / 2 + 60, t('nick.title'), 40, C.text, { maxW: W - 60 }));
-    b.add(text(this, 0, -H / 2 + 112, t('nick.hint'), 18, C.dim, { font: BODY, bold: true, maxW: W - 60 }));
-    b.add(inkBox(this.add.graphics(), -220, -44, 440, 72, 0xffffff, { shadow: 0, line: 3 }));
-    const err = text(this, 0, 62, '', 18, C.redS, { font: BODY, bold: true, maxW: W - 60 });
-    b.add(err);
-
+    const L = lang(), display = L.display, weight = L.weight || 'normal';
+    const body = 'system-ui, -apple-system, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans", sans-serif';
+    const ink = hex(C.ink);
+    const el = (tag: string, css: string, txt = '') => { const e = document.createElement(tag); e.style.cssText = css; if (txt) e.textContent = txt; return e; };
+    const overlay = el('div', `position:fixed;inset:0;z-index:20;background:${hex(C.paper)};display:flex;justify-content:center;align-items:flex-start;`
+      + 'padding:calc(env(safe-area-inset-top) + 28px) 16px 16px;box-sizing:border-box;overflow:auto;touch-action:auto;-webkit-user-select:text;user-select:text');
+    overlay.id = 'nick-overlay';
+    overlay.dir = L.rtl ? 'rtl' : 'ltr';
+    const card = el('div', `width:100%;max-width:440px;background:${hex(C.card)};border:4px solid ${ink};border-radius:14px;box-shadow:7px 7px 0 ${ink};`
+      + 'padding:22px 20px 20px;box-sizing:border-box;text-align:center');
+    card.append(
+      el('div', `font:${weight} 30px ${display};color:${C.text};margin-bottom:6px`, t('nick.title')),
+      el('div', `font:700 14px ${body};color:${C.dim};margin-bottom:16px`, t('nick.hint')),
+    );
     const input = document.createElement('input');
     input.id = 'nick-input';
     input.maxLength = 16;
     input.value = profile.nick;
     input.autocomplete = 'off';
     input.spellcheck = false;
-    Object.assign(input.style, {
-      position: 'fixed', zIndex: '10', border: 'none', outline: 'none', background: 'transparent', textAlign: 'center',
-      font: `700 20px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`, color: '#1f1d1a', userSelect: 'text', webkitUserSelect: 'text',
-    });
-    document.body.appendChild(input);
-    // 창 안 입력칸 자리에 맞춰 놓는다
-    const place = () => {
-      const rect = this.game.canvas.getBoundingClientRect();
-      const k = (rect.width / this.scale.width) * ZOOM;
-      Object.assign(input.style, {
-        left: `${rect.left + (b.x - 210) * k}px`, top: `${rect.top + (b.y - 40) * k}px`,
-        width: `${420 * k}px`, height: `${64 * k}px`, fontSize: `${Math.round(28 * k)}px`,
-      });
+    input.enterKeyHint = 'done';
+    // 글자 16px 이상: 작으면 iOS 가 입력칸을 확대한다
+    input.style.cssText = `width:100%;box-sizing:border-box;height:52px;padding:0 12px;border:3px solid ${ink};border-radius:10px;background:#fff;`
+      + `color:#1f1d1a;font:700 20px ${body};text-align:center;outline:none;-webkit-user-select:text;user-select:text`;
+    const err = el('div', `min-height:20px;margin:10px 0 6px;font:700 14px ${body};color:${C.redS}`);
+    err.id = 'nick-error';
+    const btn = (label: string, fill: number, id: string) => {
+      const b = el('button', `flex:1;height:54px;border:3px solid ${ink};border-radius:10px;background:${hex(fill)};color:${inkOn(fill)};`
+        + `box-shadow:4px 4px 0 ${ink};font:${weight} 22px ${display};cursor:pointer;touch-action:manipulation`, label);
+      b.id = id;
+      return b;
     };
-    place();
-    window.addEventListener('resize', place);
+    const cancelBtn = btn(t('nick.cancel'), C.card, 'nick-cancel');
+    const saveBtn = btn(t('nick.save'), C.red, 'nick-save');
+    const row = el('div', 'display:flex;gap:14px;margin-top:4px');
+    row.append(cancelBtn, saveBtn);
+    card.append(input, err, row);
+    overlay.append(card);
+    document.body.appendChild(overlay);
     setTimeout(() => { input.focus(); input.select(); }, 50);
 
-    let busy = false;
     // 고정을 풀 때: 키보드가 아직 내려가는 중이면(창이 아직 낮으면) 그 낮은 크기로 화면을 다시 짜서 깨진다.
-    // 창 높이가 원래대로 돌아온 뒤에 푼다
-    const unfreeze = () => {
-      if (window.innerHeight < openH - 40) return;
+    // 창 높이가 원래대로 돌아온 뒤에 푼다. 화면을 돌리면 원래 높이와 비교할 수 없으므로 바로 푼다
+    const release = () => {
       window.removeEventListener('resize', unfreeze);
       window.removeEventListener('orientationchange', release);
       if (gameEl) gameEl.style.cssText = prevStyle;
       window.scrollTo(0, 0); // iOS 가 입력칸을 보이려고 밀어 올린 화면을 되돌린다
     };
-    // 화면을 돌리면 원래 높이와 비교할 수 없으므로 바로 푼다
-    const release = () => { window.removeEventListener('resize', unfreeze); window.removeEventListener('orientationchange', release); if (gameEl) gameEl.style.cssText = prevStyle; };
+    const unfreeze = () => { if (window.innerHeight >= openH - 40) release(); };
+    let busy = false;
     const close = () => {
-      window.removeEventListener('resize', place);
       input.blur(); // 키보드를 내린다
-      input.remove();
-      m.close();
+      overlay.remove();
       window.addEventListener('resize', unfreeze);
       window.addEventListener('orientationchange', release);
       unfreeze();
@@ -149,20 +151,25 @@ export class RankScene extends Phaser.Scene {
       const v = input.value.trim();
       if (v === profile.nick) { close(); return; }
       busy = true;
-      err.setText('');
+      err.textContent = '';
       const res = await setNick(v);
       busy = false;
-      if (!m.layer.scene) return;
+      if (!overlay.isConnected) return;
       if (res === 'ok') {
         close();
         nameText.setText(t('rank.nick', { n: profile.nick }));
         this.fetchBoard();
-      } else err.setText(t(res === 'bad' ? 'nick.bad' : res === 'taken' ? 'nick.taken' : 'rank.offline'));
+      } else err.textContent = t(res === 'bad' ? 'nick.bad' : res === 'taken' ? 'nick.taken' : 'rank.offline');
     };
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') close(); });
-    b.add(button(this, -120, H / 2 - 70, 210, 76, t('nick.cancel'), close, { color: C.card, size: 26, sound: 'back' }).setName('nickCancel'));
-    b.add(button(this, 120, H / 2 - 70, 210, 76, t('nick.save'), submit, { color: C.red, size: 28 }).setName('nickSave'));
-    this.events.once('shutdown', () => { if (input.isConnected) close(); });
+    // 한글 등 조합 중의 Enter 는 글자 확정이므로 무시한다
+    input.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Enter') submit();
+      if (e.key === 'Escape') { audio.ui('back'); close(); }
+    });
+    cancelBtn.addEventListener('click', () => { audio.ui('back'); close(); });
+    saveBtn.addEventListener('click', () => { audio.ui('click'); submit(); });
+    this.events.once('shutdown', () => { if (overlay.isConnected) close(); });
   }
 
   update(_t: number, dt: number) { this.backdrop.update(dt); }

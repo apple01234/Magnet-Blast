@@ -662,20 +662,22 @@ async function ranking(browser) {
   // 4) 이름 바꾸기: 안 되는 이름은 거절, 되는 이름은 저장되고 순위표에 반영
   await clickButton(page, 'nickChange');
   await page.waitForSelector('#nick-input');
+  const nickErr = (msg) => page.waitForFunction((m) => document.getElementById('nick-error')?.textContent === m, msg);
   await page.fill('#nick-input', 'fuck you');
-  await clickButton(page, 'nickSave');
-  await waitFn(page, `mb => mb.texts().includes("That name can't be used. Try another one.")`);
+  await page.click('#nick-save');
+  await nickErr("That name can't be used. Try another one.");
   await page.fill('#nick-input', 'magnetqueen'); // 다른 사람(봇)이 쓰는 이름: 대소문자만 달라도 거절
-  await clickButton(page, 'nickSave');
-  await waitFn(page, `mb => mb.texts().includes('Someone already has that name. Try another one.')`);
+  await page.click('#nick-save');
+  await nickErr('Someone already has that name. Try another one.');
   await page.fill('#nick-input', 'Magnet Kid');
   await page.press('#nick-input', 'Enter');
   await waitFn(page, "mb => mb.texts().includes('Name: Magnet Kid') && mb.texts().includes('Magnet Kid')");
-  assert.strictEqual(await page.$('#nick-input'), null, '입력칸 정리');
+  assert.strictEqual(await page.$('#nick-overlay'), null, '입력 화면 정리');
   assert.strictEqual((await hook(page, 'profile')).nick, 'Magnet Kid');
   console.log('  ✓ 이름 바꾸기 (금지어·중복 이름 거절, 저장)');
 
-  // 4-2) 휴대폰 키보드: 창이 낮아져도 화면을 다시 짜지 않고, 키보드가 내려가기 전에 저장해도 깨지지 않는다
+  // 4-2) 휴대폰 키보드: 입력은 게임 화면을 가린 별도 화면에서 하고, 창이 낮아져도 게임 화면을 다시 짜지 않으며,
+  //      키보드가 내려가기 전에 저장해도 깨지지 않는다
   const vp = page.viewportSize();
   const canvasSize = () => page.evaluate(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return [Math.round(c.width), Math.round(c.height)]; });
   const before = await canvasSize();
@@ -684,6 +686,11 @@ async function ranking(browser) {
   await page.setViewportSize({ width: vp.width, height: Math.round(vp.height * 0.55) }); // 키보드가 올라옴
   await page.waitForTimeout(300);
   assert.deepStrictEqual(await canvasSize(), before, '입력 중에는 게임 화면 크기 그대로');
+  const box = await page.evaluate(() => { const r = document.getElementById('nick-input').getBoundingClientRect(); return [r.top, r.bottom]; });
+  assert.ok(box[0] >= 0 && box[1] <= Math.round(vp.height * 0.55), `입력칸이 키보드 위에 보임 ${box}`);
+  // 한글 조합 중 Enter(keyCode 229)는 저장하지 않는다
+  await page.dispatchEvent('#nick-input', 'keydown', { key: 'Enter', keyCode: 229 });
+  assert.ok(await page.$('#nick-overlay'), '조합 중 Enter 로 닫히지 않음');
   await page.fill('#nick-input', 'Magnet Kid2');
   await page.press('#nick-input', 'Enter'); // 키보드가 아직 올라와 있는 동안 저장
   await waitFn(page, "mb => mb.texts().includes('Name: Magnet Kid2')");
