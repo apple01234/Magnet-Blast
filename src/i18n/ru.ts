@@ -104,7 +104,6 @@ export const ru: Dict = {
   'g.outFloat': 'ЗА БОРТ!',
   'g.superBomb': 'СУПЕРБОМБА',
   'g.overload': 'ШОК КОНТЕНТ!',
-  'g.comeback': 'КАМБЭК!',
   'g.combo': 'КОМБО x{n}!',
   'g.chain': 'ЦЕПЬ x{n}!',
   'g.chainTag': '{label} · ЦЕПЬ {n}',

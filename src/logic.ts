@@ -1002,16 +1002,20 @@ export class MagnetGame {
     this.endGame();
   }
 
-  // 역전: 판이 거의 찬 위기에서 한 턴에 크게 비우면 보너스와 연출
+  // 역전: 판이 거의 찬 위기에서 한 턴에 크게 비우면 보너스. 글자로 알리지 않고 손맛으로만 느끼게 한다:
+  // 긴 히트스톱, 판이 숨을 내쉬듯 퍼지는 빛 고리, 배경이 환하게 밝아짐, 금빛 파편, 점수는 숫자만
   private checkComeback(peak: number) {
     if (this.mode === 'tutorial' || this.over || peak < CLUTCH.danger || peak - this.fillRatio() < CLUTCH.relief) return;
     this.evlog.push('comeback');
-    this.fx.banner(t('g.comeback'), 'overload');
-    this.fx.play('chime');
+    this.fx.hitstop(220);
+    this.fx.punch(0.6);
+    this.fx.flash(0.3);
     this.fx.buzz(true);
-    this.fx.hitstop(160);
-    this.fx.pulse(0x3ddc84, 0.9);
-    this.addScore(CLUTCH.bonus, { x: N / 2, y: N / 2, color: 0x3ddc84, label: t('g.comeback') });
+    this.fx.play('chime');
+    this.fx.pulse(0xffe7a3, 1);
+    this.fx.ring(N / 2, N / 2, 5, 0xfff3c4);
+    this.fx.burst(N / 2, N / 2, [GOLD_HEX, 0xffffff, 0xfff3c4], 60, 1.4);
+    this.addScore(CLUTCH.bonus, { x: N / 2, y: N / 2, color: GOLD_HEX, tally: false });
     this.addFever(CLUTCH.fever);
   }
   danger() { return this.mode !== 'tutorial' && this.fillRatio() >= CLUTCH.danger; }

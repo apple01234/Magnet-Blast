@@ -104,7 +104,6 @@ export const ur: Dict = {
   'g.outFloat': 'باہر!',
   'g.superBomb': 'سپر بم',
   'g.overload': 'کمال کر دیا!',
-  'g.comeback': 'زبردست واپسی!',
   'g.combo': '{n}× کومبو!',
   'g.chain': '{n}× چین!',
   'g.chainTag': '{label} · چین {n}',

@@ -84,6 +84,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   private feverIcon!: Phaser.GameObjects.Image;
   private feverShown = -1;
   private feverPulse = 0;
+  private beat = 0; private beatN = 0; // 위기 때 배경 심장 박동
   private timerText!: Phaser.GameObjects.Text;
   private timerIcon!: Phaser.GameObjects.Image;
   private timerShown = -1;
@@ -1161,7 +1162,11 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (this.g.feverMs > 0 && !this.g.over) {
       this.feverPulse -= dt;
       if (this.feverPulse <= 0) { this.feverPulse = 600; this.backdrop.pulse(0xff7a1a, 0.35); }
-    }
+    } else if (this.g.danger() && !this.g.over) {
+      // 위기: 글자나 표시 없이 배경만 심장처럼 두 번씩 어둡게 뛴다 (쿵쿵 … 쿵쿵)
+      this.beat -= dt;
+      if (this.beat <= 0) { this.beat = this.beatN++ % 2 ? 1000 : 200; this.backdrop.pulse(0x5a0f1c, 0.3); }
+    } else this.beat = 0;
     this.drawFever();
     this.drawTimer();
     for (let i = this.tweensQ.length - 1; i >= 0; i--) {
@@ -1281,8 +1286,6 @@ export class GameScene extends Phaser.Scene implements Fx {
       pv.lineStyle(5, C.yellow, 0.6 + 0.3 * Math.sin(this.clock / 150)).strokeRoundedRect(-BS / 2 + 2, -BS / 2 + 2, BS - 4, BS - 4, 24);
     }
     if (g.feverMs > 0) pv.lineStyle(8, 0xff7a1a, 0.55 + 0.35 * Math.sin(this.clock / 120)).strokeRoundedRect(-BS / 2 + 3, -BS / 2 + 3, BS - 6, BS - 6, 16);
-    // 위기: 판이 거의 차면 테두리가 붉게 뛴다 (여기서 크게 비우면 '역전!')
-    else if (g.danger() && !g.over) pv.lineStyle(8, 0xff3d55, 0.55 + 0.35 * Math.sin(this.clock / 170)).strokeRoundedRect(-BS / 2 + 3, -BS / 2 + 3, BS - 6, BS - 6, 16);
     this.tutorial?.drawHint(pv, this.clock);
     this.drawHint(pv);
     this.drawMarks();

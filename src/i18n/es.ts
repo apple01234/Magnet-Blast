@@ -104,7 +104,6 @@ export const es: Dict = {
   'g.outFloat': '¡FUERA!',
   'g.superBomb': 'SÚPER BOMBA',
   'g.overload': '¡NIVEL DIOS!',
-  'g.comeback': '¡REMONTADA!',
   'g.combo': '¡COMBO x{n}!',
   'g.chain': '¡CADENA x{n}!',
   'g.chainTag': '{label} · CADENA {n}',

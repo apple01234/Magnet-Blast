@@ -104,7 +104,6 @@ export const fr: Dict = {
   'g.outFloat': 'DEHORS !',
   'g.superBomb': 'SUPER BOMBE',
   'g.overload': "C'EST DU JAMAIS VU !",
-  'g.comeback': 'REMONTÉE !',
   'g.combo': 'COMBO x{n} !',
   'g.chain': 'CHAÎNE x{n} !',
   'g.chainTag': '{label} · CHAÎNE {n}',

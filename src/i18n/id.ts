@@ -104,7 +104,6 @@ export const id: Dict = {
   'g.outFloat': 'KELUAR!',
   'g.superBomb': 'BOM SUPER',
   'g.overload': 'MANTAP JIWA!',
-  'g.comeback': 'BANGKIT!',
   'g.combo': 'KOMBO x{n}!',
   'g.chain': 'BERANTAI x{n}!',
   'g.chainTag': '{label} · BERANTAI {n}',

@@ -105,7 +105,6 @@ export const ar: Dict = {
   'g.outFloat': 'برّه!',
   'g.superBomb': 'قنبلة خارقة',
   'g.overload': 'يا سلام عليك!',
-  'g.comeback': 'عودة قوية!',
   'g.combo': 'كومبو ×{n}!',
   'g.chain': 'سلسلة ×{n}!',
   'g.chainTag': '{label} · سلسلة {n}',

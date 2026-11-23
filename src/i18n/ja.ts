@@ -104,7 +104,6 @@ export const ja: Dict = {
   'g.outFloat': '場外！',
   'g.superBomb': 'スーパーボム',
   'g.overload': '神回キタ━(ﾟ∀ﾟ)━!',
-  'g.comeback': '大逆転！',
   'g.combo': '{n}コンボ！',
   'g.chain': '{n}連鎖！',
   'g.chainTag': '{label} · {n}連鎖',

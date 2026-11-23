@@ -105,7 +105,6 @@ export const hi: Dict = {
   'g.outFloat': 'बाहर!',
   'g.superBomb': 'सुपर बम',
   'g.overload': 'बवाल मचा दिया!',
-  'g.comeback': 'ज़बरदस्त वापसी!',
   'g.combo': '{n}x कॉम्बो!',
   'g.chain': '{n}x चेन!',
   'g.chainTag': '{label} · चेन {n}',
