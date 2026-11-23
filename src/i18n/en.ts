@@ -103,6 +103,7 @@ export const en = {
   'g.outFloat': 'OUT!',
   'g.superBomb': 'SUPER BOMB',
   'g.overload': 'OFF THE CHARTS!',
+  'g.comeback': 'COMEBACK!',
   'g.combo': '{n}x COMBO!',
   'g.chain': '{n}x CHAIN!',
   'g.chainTag': '{label} · {n} CHAIN',

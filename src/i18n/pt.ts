@@ -105,6 +105,7 @@ export const pt: Dict = {
   'g.outFloat': 'FORA!',
   'g.superBomb': 'SUPER BOMBA',
   'g.overload': 'SOBRECARGA TOTAL!',
+  'g.comeback': 'VIRADA!',
   'g.combo': 'COMBO x{n}!',
   'g.chain': 'CADEIA x{n}!',
   'g.chainTag': '{label} · CADEIA {n}',

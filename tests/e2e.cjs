@@ -1028,6 +1028,31 @@ async function funFeatures(browser) {
   assert.ok(deal.full < deal.empty - 0.35, `꽉 찬 판에서는 작은 블록 ${deal.full.toFixed(2)} < 빈 판 ${deal.empty.toFixed(2)}`);
   console.log(`  ✓ 판을 보고 블록 고르기 (셋 다 놓임 ${deal.all}/${deal.T}, 막대 ${deal.bar}/${deal.T}, 평균 크기 빈 판 ${deal.empty.toFixed(2)} → 꽉 찬 판 ${deal.full.toFixed(2)})`);
 
+  // 3-5) 역전: 위기(75% 찬 판)에서는 두 줄을 한 번에 지우는 2x2 '구원 블록'을 자주 주고, 그걸로 크게 비우면 '역전!' 보너스
+  const crisis = [0, 1, 2, 3, 4, 5].map((y) => [...Array(8)].map((_, x) => (x === y || x === (y + 4) % 8 ? '.' : '#')).join(''))
+    .concat(['###..###', '###..###']);
+  const rescue = await page.evaluate((rows) => {
+    const g = window.__mbScene.g, saved = g.board.map((r) => r.slice());
+    const count = (setup) => {
+      let n = 0;
+      for (let k = 0; k < 100; k++) { setup(); g.dry = 0; g.refillTray(); if (g.tray.some((p) => p && p.key === 'o20')) n++; }
+      return n;
+    };
+    const crisis = count(() => rows.forEach((r, y) => [...r].forEach((ch, x) => { g.board[y][x] = ch === '#' ? g.newBlock(0, false, null) : null; })));
+    const calm = count(() => { for (const r of g.board) r.fill(null); });
+    const stress = g.stress();
+    g.board = saved; g.refillTray();
+    return { crisis, calm, stress };
+  }, crisis);
+  assert.ok(rescue.crisis >= 70 && rescue.calm <= 45, `구원 블록 위기 ${rescue.crisis}/100, 평소 ${rescue.calm}/100`);
+  await hook(page, 'setBoard', crisis);
+  await hook(page, 'setTray', ['o20', null, null]);
+  const score0 = (await state(page)).score;
+  await drop(0, 3, 6);
+  s = await state(page);
+  assert.ok(s.log.includes('comeback') && s.score - score0 >= 1000 && s.board[7] === EMPTY, `역전 ${s.score - score0} ${s.log.slice(-4)}`);
+  console.log(`  ✓ 역전: 위기에 구원 블록 ${rescue.crisis}/100 (평소 ${rescue.calm}/100), 크게 비우면 보너스 +${s.score - score0}`);
+
   // 4) 타임어택: 타이틀 → 60초, 막히면 -5초 대신 줄 정리, 시간이 다 되면 끝 → 타임어택 순위
   await hook(page, 'go', 'Title');
   await clickButton(page, 'timeAttack');

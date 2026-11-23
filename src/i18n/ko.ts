@@ -104,6 +104,7 @@ export const ko: Dict = {
   'g.outFloat': 'OUT!',
   'g.superBomb': 'SUPER BOMB',
   'g.overload': '이게 되네?!',
+  'g.comeback': '역전!',
   'g.combo': '{n} COMBO!',
   'g.chain': '{n}연쇄!',
   'g.chainTag': '{label} · {n}연쇄',

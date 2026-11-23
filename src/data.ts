@@ -146,3 +146,10 @@ export const SHAPE_LIST_V1 = legacy; // 스테이지·튜토리얼용 (1.4 까�
 // - 세 블록을 어떤 순서로든 모두 놓을 수 있는 셋이 나올 때까지 tries 번 다시 뽑는다 (줄 지우기까지 계산, 자석은 빼고).
 //   찾는 칸 수가 nodes 를 넘으면 그 셋은 포기한다. 끝내 없으면 하나는 꼭 놓을 수 있게만 한다
 export const DEAL = { fillFrom: 0.4, small: 3, big: 0.2, gapFrom: 0.3, gapChance: 0.6, tries: 8, nodes: 4000 };
+// 역전 (동적 난이도, 1.5.1). 같은 세 모드에서:
+// - 위기 정도 stress 0~1 = max((fill − calm) / (panic − calm), (줄을 못 지운 턴 − dryFrom) / (dryFull − dryFrom))
+// - 위기일수록 rescue[0]→rescue[1] 확률로 한 자리에 '구원 블록'을 준다: 지금 판에 놓았을 때 줄을 가장 많이 지우는 블록
+// - 판이 emptyBelow 보다 비어 있으면 6칸 이상 블록이 최대 ×emptyBig (잘 풀릴 때는 조금 조인다)
+// 역전 보상 (튜토리얼 빼고 모든 모드): 놓은 순간 판이 danger 이상 찼는데 그 턴에 relief 이상 비우면
+// '역전!' + bonus 점수 + 피버 게이지 fever
+export const CLUTCH = { calm: 0.45, panic: 0.75, dryFrom: 3, dryFull: 7, rescue: [0.35, 0.9], emptyBelow: 0.25, emptyBig: 1.6, danger: 0.6, relief: 0.2, bonus: 1000, fever: 35 };

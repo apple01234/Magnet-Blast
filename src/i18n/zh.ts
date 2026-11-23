@@ -104,6 +104,7 @@ export const zh: Dict = {
   'g.outFloat': '出界！',
   'g.superBomb': '超级炸弹',
   'g.overload': '燃爆全场！',
+  'g.comeback': '绝地反击！',
   'g.combo': '{n} 连击！',
   'g.chain': '{n} 连锁！',
   'g.chainTag': '{label} · {n} 连锁',

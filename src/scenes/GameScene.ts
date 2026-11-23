@@ -1281,6 +1281,8 @@ export class GameScene extends Phaser.Scene implements Fx {
       pv.lineStyle(5, C.yellow, 0.6 + 0.3 * Math.sin(this.clock / 150)).strokeRoundedRect(-BS / 2 + 2, -BS / 2 + 2, BS - 4, BS - 4, 24);
     }
     if (g.feverMs > 0) pv.lineStyle(8, 0xff7a1a, 0.55 + 0.35 * Math.sin(this.clock / 120)).strokeRoundedRect(-BS / 2 + 3, -BS / 2 + 3, BS - 6, BS - 6, 16);
+    // 위기: 판이 거의 차면 테두리가 붉게 뛴다 (여기서 크게 비우면 '역전!')
+    else if (g.danger() && !g.over) pv.lineStyle(8, 0xff3d55, 0.55 + 0.35 * Math.sin(this.clock / 170)).strokeRoundedRect(-BS / 2 + 3, -BS / 2 + 3, BS - 6, BS - 6, 16);
     this.tutorial?.drawHint(pv, this.clock);
     this.drawHint(pv);
     this.drawMarks();

@@ -2,7 +2,7 @@
 // 연출은 Fx 인터페이스로 요청만 하고, 화면 쪽(GameScene)이 그린다. 좌표는 모두 '칸' 단위.
 import {
   N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, SCORE, CHAIN_STEP, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
-  CARD_INFO, SHAPES, SHAPE_LIST, SHAPE_LIST_V1, DEAL, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, keepChance, type CardType,
+  CARD_INFO, SHAPES, SHAPE_LIST, SHAPE_LIST_V1, DEAL, CLUTCH, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, keepChance, type CardType,
   FEVER, SPECIAL, TIME_ATTACK, STORM_MAKE, VORTEX_R, LASER_BLOCK, HAZARD, ZEN, SITUATIONAL, FREEZE, THAW_PTS,
 } from './data';
 import { mulberry32 } from './rng';
@@ -93,6 +93,7 @@ export class MagnetGame {
   private bossStep = 0;
   fuseBlown = false; // 스테이지에서 시한폭탄이 터짐 (실패)
   undoLeft = 0;
+  dry = 0; // 줄을 못 지우고 이어진 턴 수 (역전 도움)
   private snap: Snapshot | null = null;
   private uid = 0;
   private spinning = 0; // 지금 돌고 있는 자석 룰렛 수
@@ -144,6 +145,7 @@ export class MagnetGame {
     this.marksTotal = 0;
     this.bossIn = 0; this.bossStep = 0; this.fuseBlown = false;
     this.undoLeft = mode === 'stage' || mode === 'zen' || mode === 'weekly' ? 1 : 0;
+    this.dry = 0;
     this.snap = null;
     if (this.stage) {
       this.piecesLeft = this.stage.pieces;
@@ -196,9 +198,12 @@ export class MagnetGame {
     const pool = this.rule?.minCells ? SHAPE_LIST.filter((s) => s.cells.length >= this.rule!.minCells!) : SHAPE_LIST;
     const k = (n: number) => (L ? Math.min(RAMP.maxW, Math.max(RAMP.minW, 1 + RAMP.size * L * (n - 3))) : 1);
     // 판이 많이 찰수록 작은 블록이 잦고 큰 블록이 드물다
-    const f = this.dealsByBoard() ? Math.max(0, (this.fillRatio() - DEAL.fillFrom) / (1 - DEAL.fillFrom)) : 0;
-    const crowd = (n: number) => (n <= 3 ? 1 + (DEAL.small - 1) * f : n >= 6 ? 1 - (1 - DEAL.big) * f : 1);
-    if (!L && !f) return pool;
+    const fill = this.fillRatio(), by = this.dealsByBoard();
+    const f = by ? Math.max(0, (fill - DEAL.fillFrom) / (1 - DEAL.fillFrom)) : 0;
+    // 판이 많이 비었으면(잘 풀릴 때) 큰 블록을 조금 더 준다
+    const e = by ? Math.max(0, (CLUTCH.emptyBelow - fill) / CLUTCH.emptyBelow) : 0;
+    const crowd = (n: number) => (n <= 3 ? 1 + (DEAL.small - 1) * f : n >= 6 ? (1 - (1 - DEAL.big) * f) * (1 + (CLUTCH.emptyBig - 1) * e) : 1);
+    if (!L && !f && !e) return pool;
     return pool.map((s) => ({ ...s, weight: s.weight * k(s.cells.length) * crowd(s.cells.length) }));
   }
 
@@ -268,6 +273,7 @@ export class MagnetGame {
     for (let i = 0; i < DEAL.tries; i++) {
       if (i) this.tray = [this.makePiece(), this.makePiece(), this.makePiece()];
       this.gapAssist();
+      this.rescue();
       if (this.trayFitsAll() !== false) return;
     }
     // 끝내 없으면 하나는 꼭 놓을 수 있게 한다 (셋 다 못 놓아 바로 끝나는 일을 없앤다)
@@ -275,6 +281,42 @@ export class MagnetGame {
       for (let i = 0; i < 12; i++) { const p = this.makePiece(); if (this.canPlaceAnywhere(p)) { this.tray[2] = p; return; } }
       this.tray[2] = this.makePiece('dot0');
     }
+  }
+
+  // 위기 정도 0~1: 판이 많이 찼거나 줄을 오래 못 지웠을 때
+  stress() {
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    return Math.max(clamp((this.fillRatio() - CLUTCH.calm) / (CLUTCH.panic - CLUTCH.calm)), clamp((this.dry - CLUTCH.dryFrom) / (CLUTCH.dryFull - CLUTCH.dryFrom)));
+  }
+
+  // 위기일수록 자주, 지금 판에 놓으면 줄을 가장 많이 지우는 블록을 한 자리에 넣는다 (역전의 한 수)
+  private rescue() {
+    const st = this.stress();
+    if (!st || this.rand() >= CLUTCH.rescue[0] + (CLUTCH.rescue[1] - CLUTCH.rescue[0]) * st) return;
+    const filled = this.board.map((r) => r.map((b) => !!b));
+    const stone = this.board.map((r) => r.map((b) => !!b?.stone));
+    let best: string[] = [], bestScore = 0;
+    for (const s of SHAPE_LIST) {
+      if (this.rule?.minCells && s.cells.length < this.rule.minCells) continue;
+      for (let y = 0; y <= N - s.h; y++) for (let x = 0; x <= N - s.w; x++) {
+        if (!s.cells.every(([cx, cy]) => !filled[y + cy][x + cx])) continue;
+        const on = (xx: number, yy: number) => filled[yy][xx] || s.cells.some(([cx, cy]) => x + cx === xx && y + cy === yy);
+        let lines = 0;
+        for (let i = 0; i < N; i++) {
+          let row = true, col = true, rowSoft = false, colSoft = false;
+          for (let j = 0; j < N; j++) {
+            if (!on(j, i)) row = false; else if (!stone[i][j]) rowSoft = true;
+            if (!on(i, j)) col = false; else if (!stone[j][i]) colSoft = true;
+          }
+          if (row && rowSoft) lines++;
+          if (col && colSoft) lines++;
+        }
+        if (!lines) continue;
+        const score = lines * 10 + s.cells.length; // 줄을 많이, 같으면 큰 블록으로 (한 번에 시원하게)
+        if (score > bestScore) { bestScore = score; best = [s.key]; } else if (score === bestScore && !best.includes(s.key)) best.push(s.key);
+      }
+    }
+    if (best.length) this.tray[this.randInt(3)] = this.makePiece(best[this.randInt(best.length)]);
   }
 
   // 막대 하나만 넣으면 지워지는 가로·세로 줄이 있으면 가끔 그 길이의 막대를 한 자리에 넣어 준다
@@ -828,6 +870,7 @@ export class MagnetGame {
     if (this.piecesLeft !== Infinity) this.piecesLeft--;
     this.addScore(SCORE.cell * piece.cells.length, { x: gx + piece.w / 2, y: gy, color: 0xcfd6ff, tally: false });
     const landed = this.landPiece(placed, gx, gy, piece);
+    const peak = this.fillRatio(); // 놓은 직후 판이 찬 정도 (역전 판정)
     return this.runBusy(async () => {
       await landed;
       const had = !this.boardEmpty();
@@ -839,6 +882,8 @@ export class MagnetGame {
       if (!(await this.clearFullLines(stats))) await this.spin(placedMagnets);
       await this.cascade(stats);
       if (had) this.checkAllClear();
+      this.checkComeback(peak);
+      this.dry = stats.clears ? 0 : this.dry + 1;
       if (stats.clears === 0) this.combo = 0;
       if (this.multTurns > 0 && --this.multTurns === 0) { this.mult = 1; this.fx.banner(t('g.x2End'), 'info'); }
       await this.tickFuses();
@@ -956,6 +1001,20 @@ export class MagnetGame {
     if (this.mode === 'time') { this.unjam(); return; }
     this.endGame();
   }
+
+  // 역전: 판이 거의 찬 위기에서 한 턴에 크게 비우면 보너스와 연출
+  private checkComeback(peak: number) {
+    if (this.mode === 'tutorial' || this.over || peak < CLUTCH.danger || peak - this.fillRatio() < CLUTCH.relief) return;
+    this.evlog.push('comeback');
+    this.fx.banner(t('g.comeback'), 'overload');
+    this.fx.play('chime');
+    this.fx.buzz(true);
+    this.fx.hitstop(160);
+    this.fx.pulse(0x3ddc84, 0.9);
+    this.addScore(CLUTCH.bonus, { x: N / 2, y: N / 2, color: 0x3ddc84, label: t('g.comeback') });
+    this.addFever(CLUTCH.fever);
+  }
+  danger() { return this.mode !== 'tutorial' && this.fillRatio() >= CLUTCH.danger; }
 
   boardEmpty() { return this.board.every((r) => r.every((b) => !b)); }
 

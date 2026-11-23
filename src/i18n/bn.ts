@@ -104,6 +104,7 @@ export const bn: Dict = {
   'g.outFloat': 'বাইরে!',
   'g.superBomb': 'সুপার বোমা',
   'g.overload': 'অস্থির!',
+  'g.comeback': 'দুর্দান্ত প্রত্যাবর্তন!',
   'g.combo': '{n}x কম্বো!',
   'g.chain': '{n}x চেইন!',
   'g.chainTag': '{label} · চেইন {n}',
