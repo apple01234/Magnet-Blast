@@ -10,11 +10,12 @@
 <meta property="og:title" content="Magnet Blast">
 <meta property="og:description" content="An 8×8 block puzzle with a magnetic twist. Fill a line, make magnets collide, and set off chain reactions.">
 <meta property="og:url" content="https://magnet-blast-pi.vercel.app/">
-<meta property="og:image" content="https://magnet-blast-pi.vercel.app/og.png?v=2">
+<meta property="og:image" content="https://magnet-blast-pi.vercel.app/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Magnet Blast title and gameplay showing the 8×8 board and magnetic blocks">
+<meta property="og:image:alt" content="Magnet Blast logo alongside the game's 8×8 board and block tray">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://magnet-blast-pi.vercel.app/og.png?v=3">
 <meta name="google-adsense-account" content="ca-pub-5263248284705534">
 <!-- Google AdSense (웹사이트 전용). 튜토리얼을 마친 뒤 불러오고 앱 빌드에서는 이 템플릿을 지운다. -->
 <template id="web-ads">
@@ -44,14 +45,19 @@
     box-sizing: border-box;
   }
   #boot {
-    position: fixed; inset: 0; display: grid; place-items: center; color: #7a7062;
-    font: 700 14px system-ui, sans-serif; letter-spacing: 0.1em; pointer-events: none;
+    position: fixed; inset: 0; display: grid; place-content: center; justify-items: center;
+    gap: 24px; background: #f2ead8; pointer-events: none;
   }
+  #boot img { width: min(76vw, 280px); height: auto; }
+  #boot progress { width: 112px; height: 6px; accent-color: #2e5bc2; }
 </style>
 </head>
 <body>
 <div id="game"></div>
-<div id="boot">LOADING…</div>
+<div id="boot" role="status" aria-label="Magnet Blast">
+  <img src="./splash.png" alt="" width="720" height="610" fetchpriority="high">
+  <progress id="boot-progress" value="0" max="1" aria-hidden="true"></progress>
+</div>
 <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

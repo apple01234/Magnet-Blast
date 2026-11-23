@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { SAMPLE_KEYS, bgmKey } from '../audio';
 import { makeBaseTextures, ensureSkin } from '../textures';
 import { profile } from '../save';
-import { ZOOM, DW, C, applyTheme } from '../ui';
+import { applyTheme } from '../ui';
 import { setLang } from '../i18n';
 import { webTutorialRequested } from '../monetization';
 
@@ -18,16 +18,8 @@ export class BootScene extends Phaser.Scene {
   preload() {
     applyTheme(profile.skin);
     setLang(profile.settings.lang);
-    this.cameras.main.setZoom(ZOOM).setOrigin(0, 0);
-    const vw = this.scale.width / ZOOM, vh = this.scale.height / ZOOM;
-    const bar = this.add.graphics();
-    const w = Math.min(DW, vw) * 0.6, x = (vw - w) / 2, y = vh / 2;
-    this.load.on('progress', (p: number) => {
-      bar.clear();
-      bar.fillStyle(C.paper2).fillRoundedRect(x, y - 8, w, 16, 8);
-      bar.fillStyle(C.red).fillRoundedRect(x, y - 8, Math.max(16, w * p), 16, 8);
-      bar.lineStyle(3, C.ink).strokeRoundedRect(x, y - 8, w, 16, 8);
-    });
+    const progress = document.querySelector<HTMLProgressElement>('#boot-progress');
+    if (progress) this.load.on('progress', (value: number) => { progress.value = value; });
     const base = 'assets/';
     for (const k of FX) this.load.image(k, `${base}fx/${k}.png`);
     for (const k of K_ICONS) this.load.image(`k-${k}`, `${base}icons/k-${k}.png`);
