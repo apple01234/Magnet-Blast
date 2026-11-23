@@ -38,7 +38,7 @@ export const MUSIC = [
 ];
 
 // 이미지: ElevenLabs Creative(이미지 생성, gpt-image-2.6-sunburst, 16:9 2K, 품질 xhigh)에서 만든 키 아트. 4장 중 3번째를 골랐다
-// 원본 assets-src/elevenlabs/keyart.png → 제목은 게임 글꼴로 따로 얹어 release/store/, public/og.png, release/chroma/thumbnail.png
+// 원본 assets-src/elevenlabs/keyart.png → 제목은 게임 글꼴로 따로 얹어 release/store/, release/chroma/thumbnail.png
 export const IMAGES = [
   {
     key: 'keyart',

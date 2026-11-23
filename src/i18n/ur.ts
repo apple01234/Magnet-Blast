@@ -541,4 +541,7 @@ export const ur: Dict = {
   'cardHint.thaw': "برف پگھلائیں",
   'cardHint.freeze': "ٹائمر روکیں یا بڑھائیں",
   'cardHint.none': "کچھ نہیں بدلا",
+  'hint.title': "اشارہ",
+  'hint.reward': "اشارے کے لیے اشتہار دیکھیں",
+  'hint.coins': "{n} سکے استعمال کریں",
 };

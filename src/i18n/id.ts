@@ -541,4 +541,7 @@ export const id: Dict = {
   'cardHint.thaw': "Cairkan es",
   'cardHint.freeze': "Jeda atau tambah waktu",
   'cardHint.none': "Tidak ada perubahan",
+  'hint.title': "Petunjuk",
+  'hint.reward': "Tonton iklan untuk petunjuk",
+  'hint.coins': "Pakai {n} koin",
 };

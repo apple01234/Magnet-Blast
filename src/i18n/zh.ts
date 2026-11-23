@@ -541,4 +541,7 @@ export const zh: Dict = {
   'cardHint.thaw': "融化冰块",
   'cardHint.freeze': "暂停或延长计时",
   'cardHint.none': "没有变化",
+  'hint.title': "提示",
+  'hint.reward': "看广告获取提示",
+  'hint.coins': "使用{n}个金币",
 };

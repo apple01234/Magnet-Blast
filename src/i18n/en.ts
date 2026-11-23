@@ -540,6 +540,9 @@ export const en = {
   'cardHint.thaw': "Melt ice",
   'cardHint.freeze': "Pause or extend timers",
   'cardHint.none': "Nothing changed",
+  'hint.title': "Hint",
+  'hint.reward': "Watch ad for a hint",
+  'hint.coins': "Use {n} coins",
 };
 
 export type Key = keyof typeof en;

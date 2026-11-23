@@ -89,7 +89,7 @@ function exposeTestHooks(game: Phaser.Game) {
         board: g.board.map((r) => r.map((b) => (!b ? '.' : b.special ? (b.special === 'chest' ? 'C' : 'P') : b.gold ? 'G' : b.fixed ? b.fixed.toLowerCase()
           : b.mag ? String(b.mag.d) : b.color === 4 ? 'B' : '#')).join('')),
         magnetChance: g.magnetChance(), anims: s.animating, log: g.evlog.slice(), shownScore: s.shownScore, runStats: { ...g.runStats },
-        tutorial: s.mode === 'tutorial', tally: s.tallyText, canPlace: g.canPlaceNow(),
+        tutorial: s.mode === 'tutorial', canPlace: g.canPlaceNow(),
         fever: g.fever, feverMs: g.feverMs, timeLeft: g.timeLeft, timeUp: g.timeUp,
         stage: g.stage?.id ?? 0, stageWon: g.stageWon, stageProgress: g.stageProgress(),
       };

@@ -541,4 +541,7 @@ export const ja: Dict = {
   'cardHint.thaw': "氷を溶かす",
   'cardHint.freeze': "タイマーを止めるか延ばす",
   'cardHint.none': "変化はなかったよ",
+  'hint.title': "ヒント",
+  'hint.reward': "広告を見てヒントを得る",
+  'hint.coins': "コイン{n}枚を使う",
 };

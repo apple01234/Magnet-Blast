@@ -102,11 +102,11 @@ export class TitleScene extends Phaser.Scene {
     title(t('title.line1'), 410, C.text, 104);
     title(t('title.line2'), 520, C.redS, 104);
 
-    // 윗줄: 코인 · 언어 · 설정 (1.5.3: 타이틀을 단순하게. 메뉴 14개 → 큰 버튼 3개 + 아래 아이콘 5개)
+    // 위에는 코인 잔액, 맨 아래에는 언어와 설정.
     const redraw = () => this.scene.restart();
     root.add(coinPill(this, 110, 56, profile.coins));
-    root.add(button(this, 584, 56, 72, 64, '', showLanguage, { color: C.blue, icon: 'globe', iconOnly: true }).setName('langOpen'));
-    const settings = button(this, 666, 56, 72, 64, '', () => {
+    root.add(button(this, 565, 1233, 84, 80, '', showLanguage, { color: C.blue, icon: 'globe', iconOnly: true }).setName('langOpen'));
+    const settings = button(this, 657, 1233, 84, 80, '', () => {
       visitMenuStop('settings');
       guide?.setVisible(false);
       openSettings(this, { onTutorial: () => this.startGame('tutorial', true), onLanguage: redraw, onClose: refreshGuide });
@@ -168,7 +168,7 @@ export class TitleScene extends Phaser.Scene {
       root.add(text(this, x, 1186, label, 18, C.text, { font: BODY, bold: true, maxW: 128 }));
     });
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
-    root.add(text(this, 40, 1256, 'v1.6.1', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    root.add(text(this, 40, 1256, 'v1.6.2', 16, C.dim, { origin: [0, 0.5], font: BODY }));
     if (!profile.langChosen) showLanguage();
     else if (isMenuTourActive()) refreshGuide();
     else if (profile.tutorialDone && loginPending()) this.time.delayedCall(reduced() ? 0 : 350, () => openLogin(this, redraw));

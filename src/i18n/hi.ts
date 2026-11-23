@@ -542,4 +542,7 @@ export const hi: Dict = {
   'cardHint.thaw': "बर्फ पिघलेगी",
   'cardHint.freeze': "टाइमर रुकेगा या समय बढ़ेगा",
   'cardHint.none': "कुछ नहीं बदला",
+  'hint.title': "संकेत",
+  'hint.reward': "संकेत के लिए विज्ञापन देखें",
+  'hint.coins': "{n} सिक्के खर्च करें",
 };

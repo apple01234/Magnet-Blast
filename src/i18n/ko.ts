@@ -541,4 +541,7 @@ export const ko: Dict = {
   'cardHint.thaw': "얼음을 녹여요",
   'cardHint.freeze': "타이머를 멈추거나 늘려요",
   'cardHint.none': "변화가 없어요",
+  'hint.title': "힌트",
+  'hint.reward': "광고 보고 힌트 받기",
+  'hint.coins': "코인 {n}개 쓰기",
 };

@@ -541,4 +541,7 @@ export const ru: Dict = {
   'cardHint.thaw': "Растопить лёд",
   'cardHint.freeze': "Остановить или продлить таймеры",
   'cardHint.none': "Ничего не изменилось",
+  'hint.title': "Подсказка",
+  'hint.reward': "Посмотреть рекламу за подсказку",
+  'hint.coins': "Потратить {n} монет",
 };

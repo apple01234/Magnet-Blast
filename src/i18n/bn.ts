@@ -541,4 +541,7 @@ export const bn: Dict = {
   'cardHint.thaw': "বরফ গলে যাবে",
   'cardHint.freeze': "টাইমার থামাও বা সময় বাড়াও",
   'cardHint.none': "কিছু বদলায়নি",
+  'hint.title': "ইঙ্গিত",
+  'hint.reward': "ইঙ্গিত পেতে বিজ্ঞাপন দেখুন",
+  'hint.coins': "{n} কয়েন ব্যবহার করুন",
 };

@@ -542,4 +542,7 @@ export const ar: Dict = {
   'cardHint.thaw': "أذب الجليد",
   'cardHint.freeze': "أوقف المؤقتات أو مدّدها",
   'cardHint.none': "لم يتغيّر شيء",
+  'hint.title': "تلميح",
+  'hint.reward': "شاهد إعلانًا للحصول على تلميح",
+  'hint.coins': "استخدم {n} عملة",
 };

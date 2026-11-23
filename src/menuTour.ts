@@ -36,7 +36,7 @@ export function tapCue(scene: Phaser.Scene, parent: Phaser.GameObjects.Container
   const { x, y, width, height } = target;
   g.lineStyle(9, C.ink).strokeRoundedRect(x - width / 2 - 6, y - height / 2 - 6, width + 12, height + 12, 14);
   g.lineStyle(5, 0xffdf51).strokeRoundedRect(x - width / 2 - 6, y - height / 2 - 6, width + 12, height + 12, 14);
-  const cursor = scene.add.graphics({ x: x + Math.min(80, width / 4), y: y + height / 3 });
+  const cursor = scene.add.graphics({ x: x + Math.min(80, width / 4), y: Math.min(y + height / 3, 1229) });
   drawGuideCursor(cursor, 0, 0);
   parent.add([g, cursor]);
   if (!reduced()) scene.tweens.add({ targets: cursor, y: cursor.y - 11, duration: 380, yoyo: true, repeat: -1 });

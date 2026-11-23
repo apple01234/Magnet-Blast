@@ -8,9 +8,12 @@
 <title>Magnet Blast</title>
 <meta property="og:type" content="website">
 <meta property="og:title" content="Magnet Blast">
-<meta property="og:description" content="A block puzzle where every block is a magnet. Opposite poles explode, same poles push. Free to play in your browser.">
+<meta property="og:description" content="An 8×8 block puzzle with a magnetic twist. Fill a line, make magnets collide, and set off chain reactions.">
 <meta property="og:url" content="https://magnet-blast-pi.vercel.app/">
-<meta property="og:image" content="https://magnet-blast-pi.vercel.app/og.png">
+<meta property="og:image" content="https://magnet-blast-pi.vercel.app/og.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Magnet Blast title and gameplay showing the 8×8 board and magnetic blocks">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="google-adsense-account" content="ca-pub-5263248284705534">
 <!-- Google AdSense (웹사이트 전용). 튜토리얼을 마친 뒤 불러오고 앱 빌드에서는 이 템플릿을 지운다. -->
@@ -29,9 +32,15 @@
   }
   /* 세로형 게임: 넓은 화면에서는 가운데 세로 기둥(최대 3:4)으로 보여 준다 */
   #game {
-    position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
-    width: min(100vw, 75vh);
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    position: fixed;
+    inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    margin-inline: auto;
+    width: min(100%, 75vh);
+    max-width: calc(100% - var(--safe-left) - var(--safe-right));
     box-sizing: border-box;
   }
   #boot {

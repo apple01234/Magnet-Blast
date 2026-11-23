@@ -4,33 +4,33 @@ import type { GameScene } from './scenes/GameScene';
 import { profile, save } from './save';
 import { audio } from './audio';
 import { ads } from './monetization';
-import { button, C, drawGuideCursor, DW, reduced, text } from './ui';
+import { button, C, drawGuideCursor, DW, reduced } from './ui';
 import type { PieceCell } from './logic';
-import { t, lang, type Key } from './i18n';
+import { t, lang } from './i18n';
 
 interface Step {
   board: string[];
   target: [number, number];
   piece?: string;
   cell?: Partial<PieceCell>;
-  caption?: Key;
+  rule: 'line' | 'pull' | 'push' | 'chain' | 'spin' | 'hammer';
   extra?: boolean;
   push?: ReadonlyArray<readonly [number, number, number, number]>;
 }
 
 const E = '........';
 const STEPS: Step[] = [
-  { board: [E, E, E, E, E, E, E, '#######.'], target: [7, 7], piece: 'dot0', caption: 'tut.tap' },
-  { board: [E, E, E, E, E, E, '##.#####', '##.#####'], target: [2, 6], piece: 'i21', extra: true },
-  { board: [E, E, E, E, E, '##.#####', '###.####', '####.###'], target: [2, 5], piece: 'diag30', extra: true },
-  { board: [E, E, E, '..#.#...', '...n....', '..##....', E, E], target: [4, 4], piece: 'dot0', cell: { fixed: 'S' } },
-  { board: [E, E, E, '.#n.....', '.#......', '..##....', E, E], target: [2, 4], piece: 'dot0', cell: { fixed: 'S' }, extra: true },
+  { board: [E, E, E, E, E, E, E, '#######.'], target: [7, 7], piece: 'dot0', rule: 'line' },
+  { board: [E, E, E, E, E, E, '##.#####', '##.#####'], target: [2, 6], piece: 'i21', rule: 'line' },
+  { board: [E, E, E, E, E, '##.#####', '###.####', '####.###'], target: [2, 5], piece: 'diag30', rule: 'line', extra: true },
+  { board: [E, E, E, '..#.#...', '...n....', '..##....', E, E], target: [4, 4], piece: 'dot0', cell: { fixed: 'S' }, rule: 'pull' },
+  { board: [E, E, E, '.#n.....', '.#......', '..##....', E, E], target: [2, 4], piece: 'dot0', cell: { fixed: 'S' }, rule: 'pull', extra: true },
   { board: [E, E, E, '...n....', E, E, E, E], target: [2, 3], piece: 'dot0', cell: { fixed: 'N' },
-    caption: 'tut.onlyPush', push: [[2, 3, 1, 3], [3, 3, 4, 3]] },
+    rule: 'push', push: [[2, 3, 1, 3], [3, 3, 4, 3]] },
   { board: [E, E, E, '....s.n.', E, E, E, E], target: [7, 3], piece: 'dot0', cell: { fixed: 'N' },
-    caption: 'tut.pushChain', push: [[6, 3, 5, 3], [7, 3, 8, 3]] },
-  { board: [E, E, E, E, E, E, E, E], target: [3, 5], piece: 'dot0', cell: { d: 0 }, extra: true },
-  { board: [E, E, E, '...##...', '...##...', E, E, E], target: [3, 3] },
+    rule: 'chain', push: [[6, 3, 5, 3], [7, 3, 8, 3]] },
+  { board: [E, E, E, E, E, E, E, E], target: [3, 5], piece: 'dot0', cell: { d: 0 }, rule: 'spin', extra: true },
+  { board: [E, E, E, '...##...', '...##...', E, E, E], target: [3, 3], rule: 'hammer' },
 ];
 
 export class Tutorial {
@@ -41,7 +41,8 @@ export class Tutorial {
   private guide: Phaser.GameObjects.Graphics;
   private progress: Phaser.GameObjects.Graphics;
   private check: Phaser.GameObjects.Image;
-  private caption: Phaser.GameObjects.Text;
+  private diagram: Phaser.GameObjects.Graphics;
+  private hammer: Phaser.GameObjects.Image;
   private next: number | null = null;
   private finishing = false;
   private skipped = false;
@@ -51,15 +52,16 @@ export class Tutorial {
     this.panel = s.add.container();
     this.guide = s.add.graphics();
     this.progress = s.add.graphics();
-    this.check = s.add.image(DW / 2, 222, 'k-checkmark').setDisplaySize(72, 72).setVisible(false);
-    this.caption = text(s, DW / 2, 222, '', 37, C.text, { maxW: 620 });
-    const skip = button(s, lang().rtl ? 112 : DW - 112, 58, 142, 60, t(full ? 'tut.skip' : 'title.start'), () => {
+    this.check = s.add.image(DW / 2, 171, 'k-checkmark').setDisplaySize(64, 64).setVisible(false);
+    this.diagram = s.add.graphics();
+    this.hammer = s.add.image(DW / 2 + 65, 163, 'gi-flat-hammer').setDisplaySize(90, 84).setVisible(false);
+    const skip = button(s, lang().rtl ? 112 : DW - 112, 1232, 142, 60, t('tut.skip'), () => {
       this.skipped = true;
       this.finish();
     }, {
       color: C.paper2, size: 23, sound: 'back',
     }).setName('tutSkip');
-    this.panel.add([this.progress, this.check, this.caption, this.guide, skip]);
+    this.panel.add([this.progress, this.diagram, this.hammer, this.check, this.guide, skip]);
     s.root.add(this.panel);
     this.loadStep();
   }
@@ -78,13 +80,61 @@ export class Tutorial {
 
   private showProgress(cleared: boolean) {
     this.check.setVisible(cleared);
-    this.caption.setText(this.step.caption ? t(this.step.caption) : '').setVisible(!cleared);
+    this.drawRule(cleared);
     this.progress.clear();
     this.steps.forEach((_, i) => {
       const x = DW / 2 + (i - (this.steps.length - 1) / 2) * 32;
       this.progress.fillStyle(i < this.i || (i === this.i && cleared) ? C.green : i === this.i ? C.yellow : C.paper2);
-      this.progress.lineStyle(3, C.ink).fillCircle(x, 148, 8).strokeCircle(x, 148, 8);
+      this.progress.lineStyle(3, C.ink).fillCircle(x, 102, 7).strokeCircle(x, 102, 7);
     });
+  }
+
+  private drawRule(cleared: boolean) {
+    const g = this.diagram.clear();
+    const rule = this.step.rule;
+    this.hammer.setVisible(!cleared && rule === 'hammer');
+    if (cleared) return;
+    const x = rule === 'line' ? DW / 2 - 20 : DW / 2, y = 173;
+    const tile = (dx: number, dy: number, fill: number) => {
+      const px = x + dx - 19, py = y + dy - 19;
+      g.fillStyle(fill).fillRoundedRect(px, py, 38, 38, 5);
+      g.lineStyle(4, C.ink).strokeRoundedRect(px, py, 38, 38, 5);
+    };
+    const spark = (dx: number) => {
+      g.fillStyle(C.yellow).fillRect(x + dx - 4, y - 24, 8, 48).fillRect(x + dx - 24, y - 4, 48, 8);
+      g.fillRect(x + dx - 12, y - 12, 24, 24);
+      g.fillStyle(C.red).fillRect(x + dx - 5, y - 5, 10, 10);
+    };
+    switch (rule) {
+      case 'line':
+        for (const dx of [-154, -111, -68]) tile(dx, 0, C.green);
+        tile(-25, 0, C.yellow);
+        this.drawArrow(g, x + 20, y, 0);
+        for (const dx of [66, 109, 152, 195]) tile(dx, 0, C.paper2);
+        break;
+      case 'pull':
+        tile(-97, 0, C.red); tile(97, 0, C.blue);
+        this.drawArrow(g, x - 49, y, 0); this.drawArrow(g, x + 49, y, Math.PI);
+        spark(0);
+        break;
+      case 'push':
+        tile(-23, 0, C.red); tile(23, 0, C.red);
+        this.drawArrow(g, x - 76, y, Math.PI); this.drawArrow(g, x + 76, y, 0);
+        break;
+      case 'chain':
+        tile(-137, 0, C.red); tile(-94, 0, C.red); tile(31, 0, C.blue);
+        this.drawArrow(g, x - 42, y, 0); this.drawArrow(g, x + 82, y, 0);
+        spark(134);
+        break;
+      case 'spin':
+        tile(-72, 0, C.red); tile(72, 0, C.blue);
+        this.drawArrow(g, x, y, -Math.PI / 4);
+        break;
+      case 'hammer':
+        for (const dx of [-74, -31]) for (const dy of [-20, 23]) tile(dx, dy, C.yellow);
+        this.drawArrow(g, x + 5, y, Math.PI);
+        break;
+    }
   }
 
   onTurnEnded() {
@@ -157,18 +207,12 @@ export class Tutorial {
     const phase = (clock % 1700) / 1700;
     const heading = Math.atan2(to.y - from.y, to.x - from.x);
     const dx = Math.cos(heading), dy = Math.sin(heading);
-    // 점선과 화살표는 움직임을 줄인 설정에서도 방향을 보여 준다.
-    const distance = Math.hypot(to.x - from.x, to.y - from.y);
-    for (let d = 82; d < distance - 68; d += 33) {
-      g.fillStyle(C.ink, 0.65).fillCircle(from.x + d * dx, from.y + d * dy, 5);
-      g.fillStyle(C.yellow, 0.85).fillCircle(from.x + d * dx, from.y + d * dy, 3);
-    }
     const arrowX = to.x - dx * 53, arrowY = to.y - dy * 53;
-    if (card) this.drawArrow(g, arrowX, arrowY, heading);
+    if (card || this.i > 0) this.drawArrow(g, arrowX, arrowY, heading);
     g.lineStyle(5, C.ink).strokeRoundedRect(from.x - 56, from.y - 69, 112, 138, 17);
     g.lineStyle(3, C.yellow, 0.7 + 0.3 * pulse).strokeRoundedRect(from.x - 55, from.y - 68, 110, 136, 16);
 
-    if (!card) {
+    if (!card && (this.i === 0 || !motion)) {
       // 멀리서도 탭할 위치를 알 수 있도록 화살표 끝을 첫 목표 칸에 둔다.
       const first = piece?.cells[0];
       if (first) drawGuideCursor(g, left + (first.x + 0.52) * cs, top + (first.y + 0.52) * cs);

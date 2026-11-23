@@ -542,4 +542,7 @@ export const pt: Dict = {
   'cardHint.thaw': "Derreta o gelo",
   'cardHint.freeze': "Pause ou aumente o tempo",
   'cardHint.none': "Nada mudou",
+  'hint.title': "Dica",
+  'hint.reward': "Ver anúncio para receber dica",
+  'hint.coins': "Usar {n} moedas",
 };

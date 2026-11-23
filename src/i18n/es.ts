@@ -541,4 +541,7 @@ export const es: Dict = {
   'cardHint.thaw': "Derrite el hielo",
   'cardHint.freeze': "Pausa o alarga los temporizadores",
   'cardHint.none': "No hubo cambios",
+  'hint.title': "Pista",
+  'hint.reward': "Ver anuncio para una pista",
+  'hint.coins': "Usar {n} monedas",
 };

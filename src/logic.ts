@@ -123,6 +123,7 @@ export class MagnetGame {
   tray: (Piece | null)[] = [];
   hand: CardType[] = [];
   private cardBag: (CardType | null)[] = [];
+  private reliefDrought = 0;
   score = 0; best = 0; combo = 0; mult = 1; multTurns = 0;
   busy = false; over = false; selectMode: SelectMode | null = null;
   mode: Mode = 'normal';
@@ -180,6 +181,7 @@ export class MagnetGame {
     this.board = Array.from({ length: N }, () => Array(N).fill(null));
     this.hand = [];
     this.cardBag = [];
+    this.reliefDrought = CARD_BAG.length - 1;
     this.score = 0; this.combo = 0; this.mult = 1; this.multTurns = 0;
     this.busy = false; this.over = false; this.selectMode = null; this.uid = 0; this.revived = false;
     this.spinning = 0; this.queue = []; this.specialQ = [];
@@ -205,7 +207,8 @@ export class MagnetGame {
       this.hand = [...(this.stage.cards ?? [])];
       if (this.stage.boss) this.bossIn = this.stage.boss.every;
     }
-    this.refillTray();
+    if (mode === 'normal') this.tray = ['i30', 'l30', 'o20'].map((key) => this.makePiece(key, { magnets: false }));
+    else this.refillTray();
   }
 
   // 스테이지 처음 판 (stages.ts 의 글자 형식)
@@ -500,17 +503,25 @@ export class MagnetGame {
   }
 
   randomCard(): CardType {
-    let eligible = CARD_TYPES;
-    if (this.mode === 'normal') {
-      if (!this.cardBag.length) this.cardBag = [...CARD_BAG];
-      const [guaranteed] = this.cardBag.splice(this.randInt(this.cardBag.length), 1);
-      if (guaranteed) return guaranteed;
-      eligible = CARD_PROGRESSION.filter(({ turns }) => this.runStats.turns >= turns).flatMap(({ types }) => types);
-    }
+    if (this.mode !== 'normal') return this.weightedCard(CARD_TYPES);
+    if (!this.cardBag.length) this.cardBag = [...CARD_BAG];
+    // 일곱 장 묶음에 망치·십자를 보존하고, 두 보장 카드 사이에도 최대 여섯 장만 둔다.
+    const reliefIndex = this.reliefDrought >= CARD_BAG.length - 1
+      ? this.cardBag.findIndex((type) => type !== null) : -1;
+    const [guaranteed] = this.cardBag.splice(reliefIndex >= 0 ? reliefIndex : this.randInt(this.cardBag.length), 1);
+    const eligible = CARD_PROGRESSION.filter(({ turns }) => this.runStats.turns >= turns).flatMap(({ types }) => types);
+    const card = guaranteed ?? this.weightedCard(eligible, this.stress());
+    this.reliefDrought = card === 'hammer' || card === 'cross' ? 0 : this.reliefDrought + 1;
+    return card;
+  }
+
+  private weightedCard(eligible: readonly CardType[], stress = 0) {
     return this.pickWeighted(eligible.map((type) => ({
-      type, weight: CARD_INFO[type].weight * (this.cardUseful(type) ? 1 : SITUATIONAL),
+      type, weight: CARD_INFO[type].weight * (this.cardUseful(type) ? 1 : SITUATIONAL)
+        * (type === 'hammer' || type === 'cross' ? 1 + 2 * stress : 1),
     }))).type;
   }
+
   private cardUseful(type: CardType) {
     if (type === 'thaw') return this.someBlock((b) => b.ice > 0);
     if (type === 'freeze') return this.mode === 'time' || !!this.stage?.boss || this.someBlock((b) => b.fuse > 0);
@@ -896,7 +907,7 @@ export class MagnetGame {
   private awardCards(lines: number) {
     if (this.mode === 'tutorial' || this.rule?.noCards) return;
     let n = 0;
-    if (lines >= 2) n++;
+    if (lines >= 2 || (lines > 0 && this.mode === 'normal' && this.runStats.lines === lines)) n++;
     if (this.combo === 2 || (this.combo >= 4 && this.combo % 4 === 0)) n++;
     if (!n && this.rand() < 0.3 * Math.max(0, 1 - RAMP.card * this.level())) n++;
     for (let i = 0; i < n; i++) this.awardRandomCard();

@@ -26,9 +26,9 @@ import { STAGES, stageById, stageGoalText, starRuleText, starsFor, STAGE_REWARD,
 import { thisWeek, WEEKLY_REWARD } from '../weekly';
 
 // 레이아웃 (설계 좌표 720x1280 안)
-const BX = 50, BY = 300, BS = 620, PAD = 11, CS = (BS - PAD * 2) / N;
-const TX = 50, TY = 935, TW = 620, TH = 165, HOLD_W = 132;
-const HAND_Y = 1200, CARD_SC = 0.51;
+const BX = 50, BY = 248, BS = 620, PAD = 11, CS = (BS - PAD * 2) / N;
+const TX = 50, TY = BY + BS + 16, TW = 620, TH = 136, HOLD_W = 132;
+const HAND_Y = 1119, CARD_SC = 0.49, TOOLS_Y = 1229, TOOL_SIZE = 88;
 
 interface Particle { img: Phaser.GameObjects.Image; vx: number; vy: number; life: number; max: number; vr: number; spark: boolean; gravity: number; fade: boolean }
 interface Ring { img: Phaser.GameObjects.Image; t: number; max: number; r: number }
@@ -69,7 +69,6 @@ export class GameScene extends Phaser.Scene implements Fx {
   private trayViews: (Phaser.GameObjects.Container | null)[] = [null, null, null];
   private trayRefs: (Piece | null)[] = [null, null, null];
   private handC!: Phaser.GameObjects.Container;
-  private handTitle!: Phaser.GameObjects.Text;
   private cards: CardView[] = [];
   private selectPanel!: Phaser.GameObjects.Container;
   private selectMsg!: Phaser.GameObjects.Text;
@@ -96,13 +95,8 @@ export class GameScene extends Phaser.Scene implements Fx {
   private trayHover = -1;
   // HUD
   private scoreText!: Phaser.GameObjects.Text;
-  private scoreLabel!: Phaser.GameObjects.Text;
   private bestText!: Phaser.GameObjects.Text;
   private modeText!: Phaser.GameObjects.Text;
-  private tBase!: Phaser.GameObjects.Container; private tBaseText!: Phaser.GameObjects.Text;
-  private tMult!: Phaser.GameObjects.Container; private tMultText!: Phaser.GameObjects.Text;
-  private tLabel!: Phaser.GameObjects.Text;
-  private tFire!: Phaser.GameObjects.Image;
   private chips!: Phaser.GameObjects.Container;
   private feverBar!: Phaser.GameObjects.Graphics;
   private feverIcon!: Phaser.GameObjects.Image;
@@ -119,8 +113,6 @@ export class GameScene extends Phaser.Scene implements Fx {
   private rings: Ring[] = [];
   private floats: Float[] = [];
   private trauma = 0; private freezeUntil = 0; private punchA = 0; private boardFlash = 0;
-  private tallyQ: { base: number; mul: number; label: string }[] = [];
-  private tallyRunning = false;
   shownScore = 0;
   private clock = 0;
   paused = false;
@@ -141,6 +133,8 @@ export class GameScene extends Phaser.Scene implements Fx {
   private undoBtn!: Button;
   private hintBtn!: Button;
   private hint: Move | null = null;
+  private hintPending = false;
+  private freeHintUsed = false;
   private markLayer!: Phaser.GameObjects.Container;
   private marks: Phaser.GameObjects.Image[] = [];
   private bossC!: Phaser.GameObjects.Container;
@@ -166,7 +160,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.trayViews = [null, null, null];
     this.trayRefs = [null, null, null];
     this.particles = []; this.rings = []; this.floats = []; this.tweensQ = []; this.uiAnims = [];
-    this.drag = null; this.cardDrag = null; this.paused = false; this.overModal = null; this.tallyQ = []; this.tallyRunning = false;
+    this.drag = null; this.cardDrag = null; this.paused = false; this.overModal = null;
     this.holdView = null; this.holdRef = null; this.hint = null; this.marks = []; this.bossShown = '';
     this.skinId = profile.skin;
     ensureSkin(this, this.skinId);
@@ -215,22 +209,18 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.tweensQ.length = 0; // 이전 판에서 기다리던 연출은 버린다
     this.shownScore = 0;
     this.scoreText.setText('0');
-    this.scoreLabel.x = this.scoreText.x + this.scoreText.width + 14;
-    this.tallyQ.length = 0;
-    this.setTallyIdle(true);
-    this.tBaseText.setText('0'); this.tMultText.setText('×1');
-    this.tLabel.setText(this.idleLabel());
     this.modeText.setText(mode === 'daily' ? t('hud.modeDaily', { date: todayKey().slice(5).replace('-', '/') }) : mode === 'time' ? t('hud.modeTime')
       : mode === 'stage' ? t('stage.hud', { n: this.stageId }) : mode === 'zen' ? t('hud.modeZen') : mode === 'weekly' ? t('hud.modeWeekly') : '');
-    this.bestLabel.setText(mode === 'stage' ? t(`stage.k.${this.stageDef().goal.kind}` as Key) : t('common.best'));
+    this.bestLabel.setVisible(mode === 'stage').setText(mode === 'stage' ? t(`stage.k.${this.stageDef().goal.kind}` as Key) : '');
+    this.bestText.setVisible(mode === 'stage');
     this.timerText.setVisible(mode === 'time'); this.timerIcon.setVisible(mode === 'time');
     this.timerShown = -1; this.feverShown = -1;
     this.hud.setVisible(mode !== 'tutorial');
     this.trayC.setVisible(true);
-    this.handTitle.setVisible(mode !== 'tutorial');
     this.tutorial?.destroy();
     this.tutorial = mode === 'tutorial' ? new Tutorial(this, this.fullTutorial) : null;
     this.hint = null;
+    this.hintPending = this.freeHintUsed = false;
     this.layoutTools();
     this.statsChanged();
     this.handChanged();
@@ -252,11 +242,11 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.trayC.addAt(this.trayBg, 0);
     this.holdLabel = text(this, 0, 22, t('hud.hold'), 17, C.dim, { font: BODY, bold: true, maxW: HOLD_W - 16 });
     this.trayC.add(this.holdLabel);
-    this.undoBtn = button(this, 0, 1110, 70, 46, '', () => this.g.undo(), { color: C.card, icon: 'gi-backward-time', iconOnly: true, sound: null }).setName('undo') as Button;
-    this.hintBtn = button(this, 0, 1110, 108, 46, String(HINT_COST), () => this.useHint(), { color: C.yellow, icon: 'gi-light-bulb', size: 20 }).setName('hint') as Button;
+    this.undoBtn = button(this, 0, TOOLS_Y, TOOL_SIZE, TOOL_SIZE, '', () => { if (this.g.undo()) this.hint = null; }, { color: C.card, icon: 'gi-backward-time', iconOnly: true, sound: null }).setName('undo') as Button;
+    this.hintBtn = button(this, 0, TOOLS_Y, TOOL_SIZE, TOOL_SIZE, '', () => this.useHint(), { color: C.yellow, icon: 'gi-light-bulb', iconOnly: true }).setName('hint') as Button;
     this.root.add([this.undoBtn, this.hintBtn]);
     // 보스: 얼굴 + 체력 막대 + 다음 행동까지 남은 턴
-    this.bossC = this.add.container(0, 274).setVisible(false);
+    this.bossC = this.add.container(0, 222).setVisible(false);
     this.bossBar = this.add.graphics();
     this.bossFace = this.add.image(0, 0, 'gi-evil-minion').setDisplaySize(40, 40).setTint(C.ink);
     this.bossTurns = text(this, 0, 0, '', 17, C.text, { origin: [1, 0.5], font: BODY, bold: true });
@@ -283,68 +273,69 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.holdLabel.setVisible(this.hasHold).setPosition(this.holdX + HOLD_W / 2, 20);
     this.trayRefs = [null, null, null]; // 칸 너비가 바뀌었을 수 있으니 다시 그린다
     this.holdRef = null;
-    const undo = this.g.undoLeft > 0, hint = m === 'stage' || m === 'zen' || m === 'weekly';
-    const bx = (i: number) => (lefty ? 92 + i * 128 : DW - 85 - i * 128);
-    this.undoBtn.setVisible(undo).setPosition(bx(0), 1110);
-    this.hintBtn.setVisible(hint).setPosition(undo ? bx(1) : bx(0), 1110);
-    this.handTitle.setOrigin(lefty ? 1 : 0, 0.5).setX(lefty ? DW - 52 : 52);
+    const undo = this.g.undoLeft > 0, hint = m === 'normal' || m === 'stage' || m === 'zen' || m === 'weekly';
+    this.undoBtn.setVisible(undo).setPosition(lefty ? DW - 93 : 93, TOOLS_Y);
+    this.hintBtn.setVisible(hint).setPosition(lefty ? 93 : DW - 93, TOOLS_Y);
     this.bossC.setVisible(!!this.g.stage?.boss);
     this.bossShown = '';
   }
 
   private useHint() {
     const g = this.g;
-    if (g.busy || g.over || g.selectMode || this.paused) return;
-    if (this.hint) return;
-    if (profile.coins < HINT_COST) { toast(this, t('toast.noCoins'), t('toast.noCoinsSub', { n: HINT_COST - profile.coins }), 'gi-two-coins'); audio.ui('error'); return; }
-    const mv = g.hintMove();
-    if (!mv) { this.banner(t('g.noHint'), 'info'); return; }
-    addCoins(-HINT_COST);
-    audio.play('chime', 2, 4);
-    this.hint = mv;
+    if (g.busy || g.over || g.selectMode || this.paused || this.hintPending || this.hint || this.drag || this.cardDrag) return;
+    const move = g.hintMove();
+    if (!move) { this.banner(t('g.noHint'), 'info'); return; }
+    const casual = this.mode === 'normal' || this.mode === 'zen';
+    if (casual && !this.freeHintUsed) {
+      this.freeHintUsed = true;
+      this.revealHint(move);
+      return;
+    }
+    this.hintPending = true;
+    const m = modal(this, 550, 410);
+    const close = () => { this.hintPending = false; m.close(); };
+    m.box.add(text(this, 0, -148, t('hint.title'), 38, C.text, { maxW: 490 }));
+    const coins = button(this, 0, 44, 440, 68, t('hint.coins', { n: HINT_COST }), () => {
+      if (profile.coins < HINT_COST) return;
+      addCoins(-HINT_COST);
+      close();
+      this.revealHint(move);
+    }, { color: C.card, icon: 'gi-two-coins', size: 24 }).setName('hintCoins').setEnabled(profile.coins >= HINT_COST);
+    m.box.add([coins, button(this, 0, 136, 254, 60, t('common.close'), close, { color: C.paper2, size: 24 }).setName('hintClose')]);
+    if (!casual || profile.removeAds || !ads.rewardedAvailable()) return;
+    const started = this.runStart;
+    const reward = button(this, 0, -40, 440, 68, t('hint.reward'), async () => {
+      reward.setEnabled(false);
+      m.close();
+      const earned = await ads.showRewarded(t('hint.title'));
+      if (!this.sys.isActive() || this.runStart !== started) return;
+      this.hintPending = false;
+      if (earned) this.revealHint(move);
+      else this.adFailToast();
+    }, { color: C.yellow, icon: 'k-video', size: 24 }).setName('hintReward');
+    m.box.add(reward);
   }
 
-  // 레이아웃 구성
+  private revealHint(move: Move) {
+    this.tapPiece = null;
+    this.hint = move;
+    audio.play('chime', 2, 4);
+  }
+
   private buildHud() {
     const r = this.hud = this.add.container();
     this.root.add(r);
-    const pause = button(this, 56, 52, 76, 68, '', () => this.openPause(), { color: C.card, icon: 'k-pause', iconOnly: true }).setName('pause');
-    r.add(pause);
-    this.modeText = text(this, DW / 2, 40, '', 22, C.dim);
-    r.add(this.modeText);
-    this.bestLabel = text(this, 684, 30, t('common.best'), 18, C.dim, { origin: [1, 0.5] });
-    r.add(this.bestLabel);
-    this.bestText = text(this, 684, 62, '0', 32, C.text, { origin: [1, 0.5] });
-    r.add(this.bestText);
-    this.scoreText = text(this, 36, 140, '0', 84, C.text, { origin: [0, 0.5] });
-    this.scoreText.setShadow(5, 4, C.redS, 0, false, true); // 빨간 판이 살짝 어긋나게 찍힌 느낌
-    this.scoreLabel = text(this, 60, 158, t('common.points'), 30, C.text, { origin: [0, 0.5] });
-    r.add([this.scoreText, this.scoreLabel]);
-    // 점수 계산대: [기본 점수] × [배율]
-    const box = (x: number, w: number, color: number) => {
-      const c = this.add.container(x + w / 2, 222);
-      const g = inkBox(this.add.graphics(), -w / 2, -31, w, 62, color, { shadow: 5 });
-      const t = text(this, w / 2 - 16, 0, '0', 44, C.light, { origin: [1, 0.5] });
-      c.add([g, t]);
-      return [c, t] as const;
-    };
-    this.tFire = this.add.image(343, 222, 'burst').setAlpha(0).setDisplaySize(190, 190); // 큰 점수일 때 배율 뒤에 터지는 딱지
-    r.add(this.tFire);
-    [this.tBase, this.tBaseText] = box(36, 200, C.blue);
-    [this.tMult, this.tMultText] = box(278, 130, C.red);
-    r.add([this.tBase, text(this, 258, 222, '×', 40, C.text), this.tMult]);
-    this.tLabel = text(this, 684, 222, '', 20, C.dim, { origin: [1, 0.5], font: BODY, bold: true, wrap: 250, align: 'right' });
-    r.add(this.tLabel);
-    this.chips = this.add.container(36, 274);
-    r.add(this.chips);
-    // 피버 게이지 (위 가운데). 피버 중에는 남은 시간이 줄어든다
-    this.feverIcon = this.add.image(DW / 2 - 168, 84, 'gi-fire').setDisplaySize(34, 34).setTint(0xff7a1a);
+    const pause = button(this, DW / 2, TOOLS_Y, TOOL_SIZE, TOOL_SIZE, '', () => this.openPause(), { color: C.blue, icon: 'k-pause', iconOnly: true }).setName('pause');
+    this.modeText = text(this, DW / 2, 96, '', 23, C.dim, { maxW: 570 });
+    this.bestLabel = text(this, 670, 132, '', 19, C.dim, { origin: [1, 0.5], maxW: 180 });
+    this.bestText = text(this, 670, 168, '', 33, C.text, { origin: [1, 0.5], maxW: 180 });
+    this.scoreText = text(this, DW / 2, 153, '0', 76, C.text, { maxW: 330 });
+    this.chips = this.add.container(50, 222);
     this.feverBar = this.add.graphics();
-    r.add([this.feverBar, this.feverIcon]);
-    // 타임어택 남은 시간 (점수 오른쪽)
-    this.timerIcon = this.add.image(560, 140, 'gi-stopwatch').setDisplaySize(44, 44).setTint(hexInt(C.text));
-    this.timerText = text(this, 684, 140, '60', 64, C.text, { origin: [1, 0.5] }).setName('timer');
-    r.add([this.timerIcon, this.timerText]);
+    this.feverIcon = this.add.image(DW / 2 - 120, 211, 'gi-fire').setDisplaySize(24, 24).setTint(0xff7a1a);
+    this.timerIcon = this.add.image(560, 155, 'gi-stopwatch').setDisplaySize(35, 35).setTint(hexInt(C.text));
+    this.timerText = text(this, 670, 155, '60', 49, C.text, { origin: [1, 0.5] }).setName('timer');
+    r.add([pause, this.modeText, this.bestLabel, this.bestText, this.scoreText, this.chips, this.feverBar, this.feverIcon, this.timerIcon, this.timerText]);
   }
 
   // 피버 게이지·타이머 그리기 (값이 바뀔 때만)
@@ -354,10 +345,12 @@ export class GameScene extends Phaser.Scene implements Fx {
     const key = Math.round(v * 200) + (on ? 1000 : 0);
     if (key === this.feverShown) return;
     this.feverShown = key;
-    const x = DW / 2 - 140, w = 300, b = this.feverBar;
+    const x = DW / 2 - 96, w = 192, b = this.feverBar;
     b.clear();
-    inkBox(b, x, 72, w, 24, C.paper2, { r: 12, shadow: 3, line: 3 });
-    if (v > 0) b.fillStyle(on ? 0xffc83d : 0xff7a1a).fillRoundedRect(x + 4, 76, Math.max(16, (w - 8) * v), 16, 8);
+    this.feverIcon.setVisible(v > 0);
+    if (!v) return;
+    inkBox(b, x, 203, w, 16, C.paper2, { r: 8, shadow: 0, line: 2 });
+    b.fillStyle(on ? 0xffc83d : 0xff7a1a).fillRoundedRect(x + 3, 206, Math.max(10, (w - 6) * v), 10, 5);
   }
   private drawTimer() {
     if (this.mode !== 'time') return;
@@ -403,9 +396,8 @@ export class GameScene extends Phaser.Scene implements Fx {
   }
 
   private buildHand() {
-    this.handTitle = text(this, 52, 1118, '', 18, C.dim, { origin: [0, 0.5], font: BODY, bold: true });
     this.handC = this.add.container(0, 0);
-    this.root.add([this.handTitle, this.handC]);
+    this.root.add(this.handC);
   }
 
   private buildSelectPanel() {
@@ -425,7 +417,7 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   private buildCardCue() {
     this.cardTrayFx = this.add.graphics();
-    const cue = this.add.container(DW / 2, 1115).setVisible(false);
+    const cue = this.add.container(DW / 2, TY + TH + 31).setVisible(false);
     const plate = inkBox(this.add.graphics(), -226, -25, 452, 50, C.card, { r: 8, shadow: 3, line: 3 });
     this.cardCueIcon = this.add.image(-199, 0, CARD_INFO.hammer.icon).setDisplaySize(32, 32).setTint(C.ink);
     this.cardCueLabel = text(this, 15, 0, '', 20, C.text, { font: BODY, bold: true, maxW: 376 });
@@ -472,7 +464,6 @@ export class GameScene extends Phaser.Scene implements Fx {
   }
   cardCenter(i: number) { const cv = this.cards[i]; return cv ? this.toPage(cv.baseX, HAND_Y) : null; }
   get animating() { return this.tweensQ.length; }
-  get tallyText() { return this.tLabel.text; }
   get boardRect() { return { x: BX, y: BY, s: BS, pad: PAD, cs: CS }; }
 
   cellX(x: number) { return -BS / 2 + PAD + x * CS; }
@@ -508,7 +499,7 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   private canUseCard(i: number) {
     const g = this.g;
-    return !!g.hand[i] && !this.paused && !this.overModal && !this.drag && !this.cardDrag
+    return !!g.hand[i] && !this.paused && !this.overModal && !this.hintPending && !this.drag && !this.cardDrag
       && !g.busy && !g.over && !g.timeUp && !g.selectMode && (!this.tutorial || this.tutorial.allowCard());
   }
 
@@ -519,7 +510,7 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   private bindInput() {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (this.paused || this.overModal || this.cardDrag) return;
+      if (this.paused || this.overModal || this.cardDrag || this.hintPending) return;
       const { x, y } = this.local(p);
       const g = this.g;
       if (g.selectMode) {
@@ -547,6 +538,16 @@ export class GameScene extends Phaser.Scene implements Fx {
           }
         }
         return;
+      }
+      const hint = this.hint;
+      if (cell && hint && (this.mode === 'normal' || this.mode === 'zen') && g.canPlaceNow()) {
+        const suggested = g.tray[hint.slot];
+        if (suggested && g.fits(suggested, hint.gx, hint.gy)
+            && suggested.cells.some((c) => c.x + hint.gx === cell.gx && c.y + hint.gy === cell.gy)) {
+          this.tapPiece = this.hint = null;
+          g.placePiece(hint.slot, hint.gx, hint.gy);
+          return;
+        }
       }
       const pick = this.selectedPiece();
       if (cell && pick) {
@@ -805,50 +806,8 @@ export class GameScene extends Phaser.Scene implements Fx {
     audio.sample('coin', 0.9);
   }
 
-  // 점수판 연출. 게임 진행과 따로 큐로 돈다
-  tally(base: number, mul: number, label: string) {
-    if (this.mode === 'tutorial') return;
-    this.tallyQ.push({ base, mul, label });
-    if (!this.tallyRunning) this.runTally();
-  }
-  private setTallyIdle(idle: boolean) {
-    const a = idle ? 0.45 : 1;
-    this.tBase.setAlpha(a); this.tMult.setAlpha(a);
-  }
-  private slam(target: Phaser.GameObjects.Container, big: boolean) {
-    if (reduced()) return;
-    this.tweens.killTweensOf(target);
-    target.setScale(big ? 1.55 : 1.25).setAngle(big ? -6 : 3);
-    this.tweens.add({ targets: target, scale: 1, angle: 0, duration: 320, ease: 'Back.Out' });
-  }
-  private async runTally() {
-    this.tallyRunning = true;
-    while (this.tallyQ.length) {
-      const t = this.tallyQ.shift()!;
-      const fast = this.tallyQ.length > 1 ? 0.45 : 1; // 연쇄가 밀리면 빠르게 넘긴다
-      this.setTallyIdle(false);
-      this.tLabel.setText(t.label);
-      this.tMultText.setText('×' + Math.round(t.mul * 10) / 10);
-      this.slam(this.tMult, true);
-      audio.slam(t.mul);
-      let lastTick = -1;
-      await this.uiAnim(320 * fast, (p) => {
-        this.tBaseText.setText(fmt(t.base * easeOut(p)));
-        const step = Math.floor(p * 8);
-        if (step !== lastTick) { lastTick = step; audio.count(step); }
-      });
-      this.tBaseText.setText(fmt(t.base));
-      const total = t.base * t.mul;
-      this.tFire.setAlpha(total >= 1000 ? 1 : 0);
-      if (total >= 300) { this.slam(this.tBase, false); this.slam(this.tMult, false); }
-      await this.uiAnim(260 * fast, () => {});
-    }
-    await this.uiAnim(500, () => {});
-    if (!this.tallyQ.length) {
-      this.setTallyIdle(true);
-      this.tFire.setAlpha(0);
-      this.tallyRunning = false;
-    } else this.runTally();
+  tally(_base: number, mul: number, _label: string) {
+    if (this.mode !== 'tutorial') audio.slam(mul);
   }
 
   statsChanged() {
@@ -856,13 +815,11 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (g.mode === 'stage' && g.stage) {
       const n = g.stage.goal.n, v = Math.min(n, g.stageProgress());
       this.bestText.setText(`${fmt(v)}/${fmt(n)}`).setColor(v >= n ? hex(C.green) : C.text);
-    } else this.bestText.setText(fmt(g.best)).setColor(C.text);
+    }
     this.chips.removeAll(true);
     const chips: [string, number][] = [];
     if (g.piecesLeft !== Infinity) chips.push([t('hud.blocksLeft', { n: Math.max(0, g.piecesLeft) }), C.blue]);
     if (g.frozenMs > 0) chips.push([t('hud.frozen'), C.blue]);
-    if (g.mult > 1) chips.push([t('hud.x2', { n: g.multTurns }), C.yellow]);
-    if (g.combo >= 2) chips.push([t('hud.combo', { n: g.combo }), C.red]);
     let x = 0;
     for (const [label, bg] of chips) {
       const t = text(this, x + 14, 0, label, 20, inkOn(bg), { origin: [0, 0.5] });
@@ -876,7 +833,6 @@ export class GameScene extends Phaser.Scene implements Fx {
   handChanged(newIndex = -1) {
     const g = this.g;
     const teaching = this.mode === 'tutorial';
-    this.handTitle.setText(t('hud.cards', { n: g.hand.length, m: g.handLimit() }));
     this.handC.setVisible(!teaching || !!g.hand.length);
     // 칸·줄 선택 패널
     const s = g.selectMode;
@@ -901,10 +857,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.handC.setData('sig', sig);
     this.handC.removeAll(true);
     this.cards = [];
-    if (!g.hand.length) {
-      this.handC.add(text(this, DW / 2, HAND_Y, t('hud.noCards'), 20, C.dim, { font: BODY, bold: true, maxW: 600 }));
-      return;
-    }
+    if (!g.hand.length) return;
     const n = g.hand.length, gap = 112;
     g.hand.forEach((type, i) => {
       const info = CARD_INFO[type];
@@ -1035,7 +988,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     const slots = preview.slots?.map((slot) => this.slotPosition(slot)) ?? [];
     for (const at of slots) drawCardSlot(tray, type, at, this.slotW - 22, TH - 28, appear);
     if (preview.timer && !this.tutorial) {
-      const clock = this.mode === 'time' ? { x: 617, y: 137, w: 153 } : { x: profile.settings.lefty ? 185 : 535, y: 274, w: 322 };
+      const clock = this.mode === 'time' ? { x: 617, y: 155, w: 153 } : { x: profile.settings.lefty ? 185 : 535, y: 222, w: 322 };
       drawCardSlot(tray, type, clock, clock.w, 58, appear);
     }
     if (this.cardCue.visible) {
@@ -1349,7 +1302,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   }
 
   openPause() {
-    if (this.paused || this.overModal || this.mode === 'tutorial') return;
+    if (this.paused || this.overModal || this.mode === 'tutorial' || this.hintPending) return;
     this.clearCardDrag();
     this.paused = true;
     this.handChanged();
@@ -1534,7 +1487,6 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.shownScore += gap > 0 ? Math.max(1, Math.ceil(gap * fraction)) : gap;
     if (this.shownScore > score) this.shownScore = score;
     this.scoreText.setText(this.shownScore.toLocaleString());
-    this.scoreLabel.x = this.scoreText.x + this.scoreText.width + 14;
     if (!reduced() && gap > 3 && !this.tweens.isTweening(this.scoreText)) {
       this.scoreText.setScale(1.12).setAngle(-1.5);
       this.tweens.add({ targets: this.scoreText, scale: 1, angle: 0, duration: 220, ease: 'Back.Out' });
@@ -1560,9 +1512,11 @@ export class GameScene extends Phaser.Scene implements Fx {
     const target = this.drag ? this.dropCell(this.drag) : cell && piece && this.tapDrop(piece, cell);
     if (!this.drag && selection && g.canPlaceNow()) {
       const first = selection.piece.cells[0];
-      pv.fillStyle(C.yellow, 0.8);
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-        if (g.fits(selection.piece, x, y)) pv.fillCircle(this.cellX(x + first.x) + CS / 2, this.cellY(y + first.y) + CS / 2, 5);
+        if (!g.fits(selection.piece, x, y)) continue;
+        const left = this.cellX(x + first.x) + 5, top = this.cellY(y + first.y) + 5;
+        pv.fillStyle(C.yellow, 0.15).fillRoundedRect(left, top, CS - 10, CS - 10, 7);
+        pv.lineStyle(3, C.yellow, 0.7).strokeRoundedRect(left, top, CS - 10, CS - 10, 7);
       }
     }
     if (target && piece) {
@@ -1618,16 +1572,16 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   private lit = new Set<Block>();
 
-  // 힌트: 놓을 자리를 점선 테두리로 깜빡인다 (블록을 놓으면 사라진다)
+  // 힌트: 추천 블록이 차지할 칸을 보여 준다.
   private drawHint(pv: Phaser.GameObjects.Graphics) {
     const h = this.hint, g = this.g;
     if (!h) return;
     const p = h.slot === HOLD ? g.hold : g.tray[h.slot];
     if (!p || !g.fits(p, h.gx, h.gy)) { this.hint = null; return; }
-    const a = 0.45 + 0.35 * Math.sin(this.clock / 160);
+    const a = reduced() ? 0.95 : 0.8 + 0.15 * Math.sin(this.clock / 160);
     for (const c of p.cells) {
       const x = this.cellX(h.gx + c.x), y = this.cellY(h.gy + c.y);
-      pv.fillStyle(0xffffff, a * 0.35).fillRoundedRect(x + 4, y + 4, CS - 8, CS - 8, 8);
+      pv.fillStyle(C.yellow, a * 0.33).fillRoundedRect(x + 4, y + 4, CS - 8, CS - 8, 8);
       pv.lineStyle(4, C.yellow, a).strokeRoundedRect(x + 4, y + 4, CS - 8, CS - 8, 8);
     }
   }
