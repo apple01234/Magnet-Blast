@@ -57,7 +57,6 @@ export class TitleScene extends Phaser.Scene {
     this.deco = [];
     const decoLayer = this.add.container(0, 0);
     const root = this.add.container(0, 0);
-    setupView(this, (ox, oy, vw, vh) => { root.setPosition(ox, oy); this.backdrop.resize(vw, vh); this.vh = vh; decoLayer.setPosition(ox, 0); });
     const targets: Partial<Record<MenuTourStop, MenuTourTarget>> = {};
     let guide: Phaser.GameObjects.Container | undefined;
     const refreshGuide = () => {
@@ -75,6 +74,29 @@ export class TitleScene extends Phaser.Scene {
       guide?.setVisible(false);
       openLanguage(this, redraw);
     };
+
+    const redraw = () => this.scene.restart();
+    const coins = coinPill(this, 110, 0, profile.coins).setName('titleCoins');
+    const language = button(this, 565, 0, 84, 80, '', showLanguage, { color: C.blue, icon: 'globe', iconOnly: true }).setName('langOpen');
+    const settings = button(this, 657, 0, 84, 80, '', () => {
+      visitMenuStop('settings');
+      guide?.setVisible(false);
+      openSettings(this, { onTutorial: () => this.startGame('tutorial', true), onLanguage: redraw, onClose: refreshGuide });
+    }, { color: C.blue, icon: 'k-gear', iconOnly: true }).setName('settings');
+    targets.settings = { button: settings, label: t('set.title'), icon: 'k-gear' };
+    root.add([coins, language, settings]);
+    setupView(this, (ox, oy, vw, vh) => {
+      root.setPosition(ox, oy);
+      this.backdrop.resize(vw, vh);
+      this.vh = vh;
+      decoLayer.setPosition(ox, 0);
+      // The canvas already excludes the system bars. The header follows its top edge.
+      const headerY = 58 - oy;
+      coins.setY(headerY);
+      language.setY(headerY);
+      settings.setY(headerY);
+      if (guide?.visible && menuTourStop() === 'settings') refreshGuide();
+    });
 
     // 천천히 떨어지는 블록들
     for (let i = 0; i < 9; i++) {
@@ -102,17 +124,6 @@ export class TitleScene extends Phaser.Scene {
     title(t('title.line1'), 410, C.text, 104);
     title(t('title.line2'), 520, C.redS, 104);
 
-    // 위에는 코인 잔액, 맨 아래에는 언어와 설정.
-    const redraw = () => this.scene.restart();
-    root.add(coinPill(this, 110, 56, profile.coins));
-    root.add(button(this, 565, 1233, 84, 80, '', showLanguage, { color: C.blue, icon: 'globe', iconOnly: true }).setName('langOpen'));
-    const settings = button(this, 657, 1233, 84, 80, '', () => {
-      visitMenuStop('settings');
-      guide?.setVisible(false);
-      openSettings(this, { onTutorial: () => this.startGame('tutorial', true), onLanguage: redraw, onClose: refreshGuide });
-    }, { color: C.blue, icon: 'k-gear', iconOnly: true }).setName('settings');
-    targets.settings = { button: settings, label: t('set.title'), icon: 'k-gear' };
-    root.add(settings);
     if (profile.best) root.add(text(this, DW / 2, 604, `${t('common.best')}  ${fmt(profile.best)}`, 24, C.dim));
 
     const play = button(this, DW / 2, 700, 560, 116, profile.tutorialDone ? t('title.start') : t('title.startFirst'), () => {
@@ -168,7 +179,7 @@ export class TitleScene extends Phaser.Scene {
       root.add(text(this, x, 1186, label, 18, C.text, { font: BODY, bold: true, maxW: 128 }));
     });
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
-    root.add(text(this, 40, 1256, 'v1.6.3', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    root.add(text(this, 40, 1256, 'v1.6.4', 16, C.dim, { origin: [0, 0.5], font: BODY }));
     if (!profile.langChosen) showLanguage();
     else if (isMenuTourActive()) refreshGuide();
     else if (profile.tutorialDone && loginPending()) this.time.delayedCall(reduced() ? 0 : 350, () => openLogin(this, redraw));

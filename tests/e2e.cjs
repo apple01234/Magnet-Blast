@@ -755,6 +755,43 @@ async function mobile(browser) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
   await openGame(page, { tutorialDone: false });
+  const titleHeader = () => page.evaluate(() => {
+    const { top, left, width } = document.querySelector('canvas').getBoundingClientRect();
+    const [coins, language, settings] = ['titleCoins', 'langOpen', 'settings'].map((name) => window.__mb.button(name));
+    return { top, inset: settings.y - top, aligned: coins.y === language.y && language.y === settings.y,
+      positions: [coins, language, settings].map(({ x }) => (x - left) / width) };
+  });
+  const beforeResize = await titleHeader();
+  assert.ok(beforeResize.aligned && beforeResize.inset > 20 && beforeResize.inset < 40);
+  const [coinX, langX, settingsX] = beforeResize.positions;
+  assert.ok(coinX < 0.25 && langX > 0.7 && settingsX > langX);
+
+  await page.setViewportSize({ width: 390, height: 950 });
+  await page.evaluate(() => {
+    const host = document.querySelector('#game');
+    host.style.setProperty('--safe-top', '40px');
+    host.style.setProperty('--safe-bottom', '22px');
+    window.dispatchEvent(new Event('resize'));
+  });
+  await page.waitForFunction(() => {
+    const { top, bottom } = document.querySelector('canvas').getBoundingClientRect();
+    return top >= 40 && Math.abs(bottom - 928) < 1;
+  });
+  const afterResize = await titleHeader();
+  assert.ok(afterResize.aligned && Math.abs(afterResize.inset - beforeResize.inset) < 1, '타이틀 헤더는 안전 영역 상단에 고정');
+  await clickButton(page, 'settings');
+  await clickButton(page, 'settingsClose');
+  await clickButton(page, 'langOpen');
+  await clickButton(page, 'lang-en');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    const host = document.querySelector('#game');
+    host.style.removeProperty('--safe-top');
+    host.style.removeProperty('--safe-bottom');
+    window.dispatchEvent(new Event('resize'));
+  });
+  await page.waitForFunction(() => document.querySelector('canvas').getBoundingClientRect().top === 0);
+  console.log('  ✓ 타이틀 코인·언어·설정 상단 배치, 화면 크기 및 안전 영역 변경과 버튼 동작');
   await clickButton(page, 'play');
   await waitState(page, 's => s.tutorial && s.tray[0] === "dot0"');
   // Phaser 시계가 느려도 줄을 지운 뒤 다음 연습판이 열려야 한다.

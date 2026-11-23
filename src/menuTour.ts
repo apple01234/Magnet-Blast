@@ -52,7 +52,7 @@ export function drawMenuGuide(
   const step = profile.menuTourStep ?? 0;
   const guide = scene.add.container().setName('menuGuide');
   root.add(guide);
-  const y = target.button.y <= 100 ? 160 : 972;
+  const y = menuTourStop() === 'settings' ? target.button.y + 108 : 972;
   guide.add(inkBox(scene.add.graphics(), 50, y - 58, 614, 115, C.card, { r: 14 }));
   guide.add(inkBox(scene.add.graphics(), 77, y - 27, 58, 58, C.blue, { r: 10, shadow: 0, line: 3 }));
   guide.add(scene.add.image(106, y + 2, target.icon).setDisplaySize(39, 39));
