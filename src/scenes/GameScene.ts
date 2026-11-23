@@ -28,8 +28,8 @@ import { thisWeek, WEEKLY_REWARD } from '../weekly';
 // 레이아웃 (설계 좌표 720x1280 안)
 const BX = 50, BY = 248, BS = 620, PAD = 11, CS = (BS - PAD * 2) / N;
 const TOUCH_DRAG_LIFT = CS * 0.65;
-const TX = 50, TY = BY + BS + 16, TW = 620, TH = 136, HOLD_W = 132;
-const HAND_Y = 1119, CARD_SC = 0.49, TOOLS_Y = 1229, TOOL_SIZE = 88;
+const TX = 50, TY = BY + BS + 16, TW = 620, TH = 184, HOLD_W = 132;
+const HAND_Y = 1189, CARD_SC = 0.49, TOOLS_Y = 1229, TOOLS_EDGE = 60, TOOL_SIZE = 88;
 
 interface Particle { img: Phaser.GameObjects.Image; vx: number; vy: number; life: number; max: number; vr: number; spark: boolean; gravity: number; fade: boolean }
 interface Ring { img: Phaser.GameObjects.Image; t: number; max: number; r: number }
@@ -93,6 +93,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   get cardPreview() { return this.currentCardPreview; }
   get activeCardEffect() { return this.cardCast?.applied ? this.cardCast.type : null; }
   private hud!: Phaser.GameObjects.Container;
+  private pauseBtn!: Button;
   private trayHover = -1;
   // HUD
   private scoreText!: Phaser.GameObjects.Text;
@@ -129,7 +130,6 @@ export class GameScene extends Phaser.Scene implements Fx {
   private slotX0 = 0; private slotW = TW / 3; private holdX = 0;
   private holdView: Phaser.GameObjects.Container | null = null;
   private holdRef: Piece | null = null;
-  private trayCell = 0; // 트레이 블록의 칸 크기 (지금 셋 공통)
   private holdLabel!: Phaser.GameObjects.Text;
   private undoBtn!: Button;
   private hintBtn!: Button;
@@ -178,7 +178,11 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.buildCardCue();
     this.dragLayer = this.add.container(0, 0);
     this.root.add(this.dragLayer);
-    setupView(this, (ox, oy, vw, vh) => { this.root.setPosition(ox, oy); this.backdrop.resize(vw, vh); });
+    setupView(this, (ox, oy, vw, vh) => {
+      this.root.setPosition(ox, oy);
+      this.pauseBtn.setY(58 - oy);
+      this.backdrop.resize(vw, vh);
+    });
     this.bindInput();
     this.startRun(this.mode);
     audio.music('game');
@@ -272,11 +276,13 @@ export class GameScene extends Phaser.Scene implements Fx {
       for (let x = this.holdX + 14; x < this.holdX + HOLD_W - 10; x += 16) g.lineBetween(x, TH - 18, x + 8, TH - 18);
     }
     this.holdLabel.setVisible(this.hasHold).setPosition(this.holdX + HOLD_W / 2, 20);
+    for (const view of this.trayViews) view?.destroy();
+    this.trayViews = [null, null, null];
     this.trayRefs = [null, null, null]; // 칸 너비가 바뀌었을 수 있으니 다시 그린다
     this.holdRef = null;
     const undo = this.g.undoLeft > 0, hint = m === 'normal' || m === 'stage' || m === 'zen' || m === 'weekly';
-    this.undoBtn.setVisible(undo).setPosition(lefty ? DW - 93 : 93, TOOLS_Y);
-    this.hintBtn.setVisible(hint).setPosition(lefty ? 93 : DW - 93, TOOLS_Y);
+    this.undoBtn.setVisible(undo).setPosition(lefty ? DW - TOOLS_EDGE : TOOLS_EDGE, TOOLS_Y);
+    this.hintBtn.setVisible(hint).setPosition(lefty ? TOOLS_EDGE : DW - TOOLS_EDGE, TOOLS_Y);
     this.bossC.setVisible(!!this.g.stage?.boss);
     this.bossShown = '';
   }
@@ -326,8 +332,8 @@ export class GameScene extends Phaser.Scene implements Fx {
   private buildHud() {
     const r = this.hud = this.add.container();
     this.root.add(r);
-    const pause = button(this, DW / 2, TOOLS_Y, TOOL_SIZE, TOOL_SIZE, '', () => this.openPause(), { color: C.blue, icon: 'k-pause', iconOnly: true }).setName('pause');
-    this.modeText = text(this, DW / 2, 96, '', 23, C.dim, { maxW: 570 });
+    this.pauseBtn = button(this, BX + BS - TOOL_SIZE / 2 - 6, 58, TOOL_SIZE, TOOL_SIZE, '', () => this.openPause(), { color: C.blue, icon: 'k-pause', iconOnly: true }).setName('pause');
+    this.modeText = text(this, DW / 2, 96, '', 23, C.dim, { maxW: 420 });
     this.bestLabel = text(this, 670, 132, '', 19, C.dim, { origin: [1, 0.5], maxW: 180 });
     this.bestText = text(this, 670, 168, '', 33, C.text, { origin: [1, 0.5], maxW: 180 });
     this.scoreText = text(this, DW / 2, 153, '0', 76, C.text, { maxW: 330 });
@@ -336,7 +342,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.feverIcon = this.add.image(DW / 2 - 120, 211, 'gi-fire').setDisplaySize(24, 24).setTint(0xff7a1a);
     this.timerIcon = this.add.image(560, 155, 'gi-stopwatch').setDisplaySize(35, 35).setTint(hexInt(C.text));
     this.timerText = text(this, 670, 155, '60', 49, C.text, { origin: [1, 0.5] }).setName('timer');
-    r.add([pause, this.modeText, this.bestLabel, this.bestText, this.scoreText, this.chips, this.feverBar, this.feverIcon, this.timerIcon, this.timerText]);
+    r.add([this.pauseBtn, this.modeText, this.bestLabel, this.bestText, this.scoreText, this.chips, this.feverBar, this.feverIcon, this.timerIcon, this.timerText]);
   }
 
   // 피버 게이지·타이머 그리기 (값이 바뀔 때만)
@@ -418,9 +424,9 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   private buildCardCue() {
     this.cardTrayFx = this.add.graphics();
-    const cue = this.add.container(DW / 2, TY + TH + 31).setVisible(false);
-    const plate = inkBox(this.add.graphics(), -226, -25, 452, 50, C.card, { r: 8, shadow: 3, line: 3 });
-    this.cardCueIcon = this.add.image(-199, 0, CARD_INFO.hammer.icon).setDisplaySize(32, 32).setTint(C.ink);
+    const cue = this.add.container(DW / 2, TY + TH + 21).setVisible(false);
+    const plate = inkBox(this.add.graphics(), -226, -17, 452, 34, C.card, { r: 8, shadow: 3, line: 3 });
+    this.cardCueIcon = this.add.image(-199, 0, CARD_INFO.hammer.icon).setDisplaySize(26, 26).setTint(C.ink);
     this.cardCueLabel = text(this, 15, 0, '', 20, C.text, { font: BODY, bold: true, maxW: 376 });
     cue.add([plate, this.cardCueIcon, this.cardCueLabel]);
     this.root.add([this.cardTrayFx, cue]);
@@ -859,7 +865,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.handC.removeAll(true);
     this.cards = [];
     if (!g.hand.length) return;
-    const n = g.hand.length, gap = 112;
+    const n = g.hand.length, gap = 100;
     g.hand.forEach((type, i) => {
       const info = CARD_INFO[type];
       const x = DW / 2 + (i - (n - 1) / 2) * gap;
@@ -996,7 +1002,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       const none = type !== 'joker' && !preview.cells.length && !preview.slots?.length && !preview.timer;
       const outcome = none ? t('cardHint.none') : CARD_INFO[type].pick ? t(`card.${type}`) : this.cardHint(type);
       const label = applied ? displayedCast?.label ?? outcome : this.cardHint(type);
-      this.cardCueIcon.setTexture(CARD_INFO[type].icon).setDisplaySize(32, 32);
+      this.cardCueIcon.setTexture(CARD_INFO[type].icon).setDisplaySize(26, 26);
       if (this.cardCueLabel.text !== label) this.cardCueLabel.setText(label).setFontSize(20).setScale(Math.min(1, 376 / Math.max(1, this.cardCueLabel.width)));
       this.cardCue.setAlpha(applied ? Math.min(1, (1190 - elapsed) / 190) : 1);
     }
@@ -1397,8 +1403,8 @@ export class GameScene extends Phaser.Scene implements Fx {
     return c;
   }
 
-  private pieceCellSize(p: Piece, w = this.slotW) {
-    return Math.min(w * 0.84 / Math.max(p.w, 2.5), TH * 0.8 / Math.max(p.h, 2.5), CS * 0.72);
+  pieceCellSize(p: Piece, w = this.slotW) {
+    return Math.floor(Math.min((w - 28) / p.w, (TH - 34) / p.h, CS * 0.70));
   }
 
   private lastNow = 0;
@@ -1640,17 +1646,12 @@ export class GameScene extends Phaser.Scene implements Fx {
       this.tapOutline.lineStyle(7, C.ink).strokeRoundedRect(x, 8, w, TH - 16, 10);
       this.tapOutline.lineStyle(4, C.yellow).strokeRoundedRect(x, 8, w, TH - 16, 10);
     }
-    // 트레이의 블록 셋은 모두 같은 칸 크기(정수 픽셀)로 그린다. 블록마다 따로 맞추면 같은 칸이 블록마다 크기가 달라 보였다.
-    // 새 블록이 들어올 때만 다시 정하고, 하나를 놓아 빠질 때는 그대로 둔다
-    if (g.tray.some((p, i) => p && p !== this.trayRefs[i])) {
-      const cell = Math.floor(Math.min(...g.tray.filter((p): p is Piece => !!p).map((p) => this.pieceCellSize(p))));
-      if (cell !== this.trayCell) { this.trayCell = cell; this.trayRefs = [null, null, null]; }
-    }
+    // 큰 조각만 슬롯에 맞춰 줄인다.
     for (let i = 0; i < 3; i++) {
       const p = g.tray[i];
       if (p !== this.trayRefs[i]) {
         this.trayViews[i]?.destroy();
-        this.trayViews[i] = p ? this.pieceView(p, this.trayCell, false) : null;
+        this.trayViews[i] = p ? this.pieceView(p, this.pieceCellSize(p), false) : null;
         if (this.trayViews[i]) this.trayC.add(this.trayViews[i]!);
         this.trayRefs[i] = p;
       }

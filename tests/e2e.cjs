@@ -804,6 +804,23 @@ async function mobile(browser) {
   assert.ok((await hook(page, 'texts')).includes('Skip'), '첫 연습을 건너뛰고 바로 플레이할 수 있음');
   await page.touchscreen.tap(skip.x, skip.y);
   await waitState(page, 's => s.mode === "normal" && s.runStats.turns === 0');
+  await hook(page, 'setTray', ['i50', 'i51', 'o20']);
+  await page.waitForFunction(() => {
+    const s = window.__mbScene;
+    return s.g.tray.every((p, i) => p && s.trayRefs[i] === p);
+  });
+  const tray = await page.evaluate(() => {
+    const s = window.__mbScene;
+    return s.trayViews.map((view, i) => {
+      const bounds = view.getBounds();
+      const { x, y } = s.slotPosition(i);
+      return { width: bounds.width, height: bounds.height,
+        inside: Math.abs(bounds.centerX - (s.root.x + x)) + bounds.width / 2 < s.slotW / 2
+          && Math.abs(bounds.centerY - (s.root.y + y)) + bounds.height / 2 < y - s.trayC.y };
+    });
+  });
+  assert.ok(tray.every((shape) => shape.inside), '긴 조각도 개별 슬롯 안에 들어감');
+  assert.ok(tray[2].width > 90, '큰 장대 때문에 작은 정사각형까지 줄어들지 않음');
   await hook(page, 'setTray', ['o20', 'dot0', 'dot0']);
   const tapAt = async (key, ...args) => {
     const pos = await hook(page, key, ...args);
@@ -832,7 +849,8 @@ async function mobile(browser) {
   });
   const pausePos = await hook(page, 'button', 'pause');
   const hintPos = await hook(page, 'button', 'hint');
-  assert.ok(pausePos.y > 844 * 0.8 && hintPos.y === pausePos.y && hintPos.x > 390 * 0.75, '한 손으로 닿는 위치에 버튼 배치');
+  assert.ok(pausePos.x > 390 * 0.8 && pausePos.y > 75 && pausePos.y < 95, '정지는 안전 영역의 오른쪽 위');
+  assert.ok(hintPos.y > 844 * 0.8 && hintPos.x > 390 * 0.8, '힌트는 오른쪽 아래');
   await page.touchscreen.tap(pausePos.x, pausePos.y);
   await waitState(page, 's => s.paused');
   await clickButton(page, 'resume');

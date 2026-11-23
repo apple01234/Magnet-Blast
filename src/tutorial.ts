@@ -276,8 +276,12 @@ export class Tutorial {
     const dx = Math.cos(heading), dy = Math.sin(heading);
     const arrowX = to.x - dx * 53, arrowY = to.y - dy * 53;
     if (card || this.i > 0) this.drawArrow(g, arrowX, arrowY, heading);
-    g.lineStyle(5, C.ink).strokeRoundedRect(from.x - 56, from.y - 69, 112, 138, 17);
-    g.lineStyle(3, C.yellow, 0.7 + 0.3 * pulse).strokeRoundedRect(from.x - 55, from.y - 68, 110, 136, 16);
+    const cellSize = piece ? this.s.pieceCellSize(piece) : 0;
+    const frameW = Math.max(112, w * cellSize + 22);
+    const frameH = Math.max(138, h * cellSize + 22);
+    const frameX = from.x - frameW / 2, frameY = from.y - frameH / 2;
+    g.lineStyle(5, C.ink).strokeRoundedRect(frameX, frameY, frameW, frameH, 17);
+    g.lineStyle(3, C.yellow, 0.7 + 0.3 * pulse).strokeRoundedRect(frameX + 1, frameY + 1, frameW - 2, frameH - 2, 16);
 
     if (!card && !motion) {
       // 멀리서도 탭할 위치를 알 수 있도록 화살표 끝을 첫 목표 칸에 둔다.
