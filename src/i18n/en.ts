@@ -368,7 +368,8 @@ export const en = {
   // 1.4.0
   'title.weekly': 'Weekly',
   'title.zen': 'Zen',
-  'title.stats': 'Records',
+  'title.zenSub': 'No game over. Play at your own pace.',
+  'title.modes': 'Modes',
   'hud.modeZen': 'Zen',
   'hud.modeWeekly': 'Weekly',
   'hud.zenTally': 'No pressure',

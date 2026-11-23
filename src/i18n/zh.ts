@@ -369,7 +369,8 @@ export const zh: Dict = {
   // 1.4.0
   'title.weekly': '每周挑战',
   'title.zen': '禅模式',
-  'title.stats': '记录',
+  'title.zenSub': '没有游戏结束，慢慢玩',
+  'title.modes': '模式',
   'hud.modeZen': '禅模式',
   'hud.modeWeekly': '每周挑战',
   'hud.zenTally': '慢慢来',

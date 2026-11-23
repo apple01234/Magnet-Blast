@@ -370,7 +370,8 @@ export const ar: Dict = {
   // 1.4.0
   'title.weekly': 'الأسبوعي',
   'title.zen': 'زِن',
-  'title.stats': 'السجلات',
+  'title.zenSub': 'بلا خسارة. العب على مهلك',
+  'title.modes': 'الأوضاع',
   'hud.modeZen': 'زِن',
   'hud.modeWeekly': 'الأسبوعي',
   'hud.zenTally': 'بلا ضغط',

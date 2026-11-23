@@ -369,7 +369,8 @@ export const bn: Dict = {
   // 1.4.0
   'title.weekly': 'সাপ্তাহিক',
   'title.zen': 'জেন',
-  'title.stats': 'রেকর্ড',
+  'title.zenSub': 'গেম ওভার নেই। ধীরে-সুস্থে খেলো',
+  'title.modes': 'মোড',
   'hud.modeZen': 'জেন',
   'hud.modeWeekly': 'সাপ্তাহিক',
   'hud.zenTally': 'কোনো চাপ নেই',

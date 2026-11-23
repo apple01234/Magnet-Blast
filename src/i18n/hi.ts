@@ -370,7 +370,8 @@ export const hi: Dict = {
   // 1.4.0
   'title.weekly': 'वीकली चैलेंज',
   'title.zen': 'ज़ेन',
-  'title.stats': 'रिकॉर्ड',
+  'title.zenSub': 'कोई गेम ओवर नहीं। आराम से खेलो',
+  'title.modes': 'मोड',
   'hud.modeZen': 'ज़ेन',
   'hud.modeWeekly': 'वीकली चैलेंज',
   'hud.zenTally': 'कोई जल्दी नहीं',

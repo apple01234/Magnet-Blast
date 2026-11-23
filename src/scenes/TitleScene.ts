@@ -7,15 +7,14 @@ import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
 import { Backdrop } from '../backdrop';
 import { openSettings, openLanguage } from '../settings';
 import { ACHIEVEMENTS } from '../achievements';
-import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView, inkBox, inkOn } from '../ui';
+import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView, inkBox, inkOn, modal } from '../ui';
 import { GOLD_HEX } from '../logic';
 import { totalStars } from './StageScene';
-import { t, lang, type Key } from '../i18n';
+import { t, type Key } from '../i18n';
 import { flushPending } from '../ranking';
 import { missionsDone } from '../missions';
 import { thisWeek, WEEKLY_REWARD } from '../weekly';
 import { loginPending, openLogin } from '../login';
-import { openStats } from '../stats';
 
 // 말굽자석 로고: 잉크 외곽선, 어긋난 그림자, 빨강(N)/파랑(S) 끝
 function drawMagnet(scene: Phaser.Scene, s: number) {
@@ -82,62 +81,84 @@ export class TitleScene extends Phaser.Scene {
     title(t('title.line1'), 410, C.text, 104);
     title(t('title.line2'), 520, C.redS, 104);
 
+    // 윗줄: 코인 · 언어 · 설정 (1.5.3: 타이틀을 단순하게. 메뉴 14개 → 큰 버튼 3개 + 아래 아이콘 5개)
+    const redraw = () => this.scene.restart();
     root.add(coinPill(this, 110, 56, profile.coins));
-    root.add(text(this, 684, 38, t('common.best'), 18, C.dim, { origin: [1, 0.5] }));
-    root.add(text(this, 684, 70, fmt(profile.best), 32, C.text, { origin: [1, 0.5] }));
+    root.add(button(this, 584, 56, 72, 64, '', () => openLanguage(this, redraw), { color: C.card, icon: 'globe', iconOnly: true }).setName('langOpen'));
+    root.add(button(this, 666, 56, 72, 64, '', () => openSettings(this, { onTutorial: () => this.startGame('tutorial'), onLanguage: redraw }), { color: C.card, icon: 'k-gear', iconOnly: true }).setName('settings'));
+    if (profile.best) root.add(text(this, DW / 2, 604, `${t('common.best')}  ${fmt(profile.best)}`, 24, C.dim));
 
-    const play = button(this, DW / 2 - 85, 690, 350, 100, profile.tutorialDone ? t('title.start') : t('title.startFirst'), () => this.startGame(profile.tutorialDone ? 'normal' : 'tutorial'), { color: C.red, size: 46 });
+    const play = button(this, DW / 2, 700, 560, 116, profile.tutorialDone ? t('title.start') : t('title.startFirst'), () => this.startGame(profile.tutorialDone ? 'normal' : 'tutorial'), { color: C.red, size: 52 });
     play.setName('play');
     root.add(play);
-    // 스테이지 모드: 모은 별 딱지를 모서리에 붙인다
-    const stage = button(this, DW / 2 + 180, 690, 160, 100, t('title.stage'), () => this.scene.start('Stage'), { color: C.yellow, size: 26 });
+    // 스테이지: 모은 별 딱지를 모서리에 붙인다
+    const stage = button(this, DW / 2 - 143, 836, 270, 92, t('title.stage'), () => this.scene.start('Stage'), { color: C.yellow, icon: 'gi-stairs-goal', size: 28 });
     stage.setName('stage');
-    const sb = this.add.container(58, -50).setAngle(8);
+    const sb = this.add.container(104, -46).setAngle(8);
     sb.add(inkBox(this.add.graphics(), -46, -18, 92, 36, C.card, { r: 18, shadow: 3, line: 3 }));
     sb.add(this.add.image(-24, 0, 'k-star').setDisplaySize(24, 24).setTint(GOLD_HEX));
     sb.add(text(this, 12, 0, String(totalStars()), 20, inkOn(C.card), { maxW: 50 }));
     stage.add(sb);
-    root.add(stage);
-    const d = dailyToday(), wk = thisWeek();
-    // 세 칸씩 네 줄: 모드 / 무한·상점·카드 / 업적·순위·기록
-    const X3 = [DW / 2 - 222, DW / 2, DW / 2 + 222], W3 = 206;
-    const daily = button(this, X3[0], 800, W3, 84, t('title.daily'), () => this.startGame('daily'), { color: C.blue, icon: 'gi-calendar', size: 24 }).setName('daily');
-    const time = button(this, X3[1], 800, W3, 84, t('title.time'), () => this.startGame('time'), { color: C.green, icon: 'gi-stopwatch', size: 24 }).setName('timeAttack');
-    const weekly = button(this, X3[2], 800, W3, 84, t('title.weekly'), () => this.startGame('weekly'), { color: C.red, icon: 'gi-target-arrows', size: 24 }).setName('weekly');
-    root.add([daily, time, weekly]);
-    const sub = (x: number, s: string) => root.add(text(this, x, 866, s, 16, C.dim, { font: BODY, bold: true, maxW: W3 + 8 }));
-    sub(X3[0], d.plays ? t('title.dailyBest', { n: fmt(d.best) }) : t('title.dailySub'));
-    sub(X3[1], profile.timeBest ? t('title.timeBest', { n: fmt(profile.timeBest) }) : t('title.timeSub'));
-    sub(X3[2], t(`weekly.r.${wk.rule.id}` as Key));
-    // 이번 주 규칙 딱지
-    if (profile.weekly.week !== wk.key || !profile.weekly.rewarded) {
-      const tag = this.add.container(W3 / 2 - 12, -44).setAngle(10);
-      tag.add(inkBox(this.add.graphics(), -30, -14, 60, 28, C.yellow, { r: 14, shadow: 2, line: 3 }));
-      tag.add(text(this, 0, 0, `+${WEEKLY_REWARD}`, 16, inkOn(C.yellow), { maxW: 54 }));
-      weekly.add(tag);
-    }
+    // 모드: 일일·타임어택·주간·무한은 창 하나에 모았다
+    const modes = button(this, DW / 2 + 143, 836, 270, 92, t('title.modes'), () => this.openModes(), { color: C.blue, icon: 'gi-target-arrows', size: 28 });
+    modes.setName('modes');
+    const wk = thisWeek();
+    if (profile.weekly.week !== wk.key || !profile.weekly.rewarded) modes.add(this.tag(`+${WEEKLY_REWARD}`, 108, -46));
+    root.add([stage, modes]);
+
+    // 아랫줄 아이콘: 상점 · 카드 · 미션 · 순위표 · 업적 (기록은 업적 화면 오른쪽 위에 있다)
     const done = Object.keys(profile.achievements).length;
-    root.add([
-      button(this, X3[0], 958, W3, 78, t('title.zen'), () => this.startGame('zen'), { color: C.card, icon: 'gi-lotus', size: 24 }).setName('zen'),
-      button(this, X3[1], 958, W3, 78, t('title.shop'), () => this.scene.start('Shop'), { color: C.yellow, icon: 'k-shoppingCart', size: 24 }).setName('shop'),
-      button(this, X3[2], 958, W3, 78, t('title.cards'), () => this.scene.start('Cards'), { color: C.blue, icon: 'gi-card-joker', size: 24 }).setName('cards'),
-      button(this, X3[0], 1066, W3, 78, t('title.achievements', { a: done, b: ACHIEVEMENTS.length }), () => this.scene.start('Achievements'), { color: C.card, icon: 'k-trophy', size: 21 }).setName('achievements'),
-      button(this, X3[1], 1066, W3, 78, t('title.rank'), () => this.scene.start('Rank'), { color: C.green, icon: 'k-trophy', size: 24 }).setName('rank'),
-      button(this, X3[2], 1066, W3, 78, t('title.stats'), () => openStats(this), { color: C.card, icon: 'gi-histogram', size: 24 }).setName('stats'),
-    ]);
-    const redraw = () => this.scene.restart();
-    root.add(button(this, 650, 1200, 76, 70, '', () => openSettings(this, { onTutorial: () => this.startGame('tutorial'), onLanguage: redraw }), { color: C.card, icon: 'k-gear', iconOnly: true }).setName('settings'));
-    root.add(button(this, 525, 1200, 150, 70, lang().code.toUpperCase(), () => openLanguage(this, redraw), { color: C.card, icon: 'globe', size: 22 }).setName('langOpen'));
+    const dock: [string, string, number, string, () => void][] = [
+      ['shop', t('title.shop'), C.yellow, 'k-shoppingCart', () => this.scene.start('Shop')],
+      ['cards', t('title.cards'), C.blue, 'gi-card-joker', () => this.scene.start('Cards')],
+      ['missions', t('title.missions', { a: missionsDone(), b: 3 }), C.yellow, 'gi-checklist', () => this.scene.start('Missions')],
+      ['rank', t('title.rank'), C.green, 'k-trophy', () => this.scene.start('Rank')],
+      ['achievements', t('title.achievements', { a: done, b: ACHIEVEMENTS.length }), C.card, 'gi-crown', () => this.scene.start('Achievements')],
+    ];
+    dock.forEach(([name, label, color, icon, go], i) => {
+      const x = DW / 2 + (i - 2) * 132;
+      root.add(button(this, x, 1110, 104, 96, '', go, { color, icon, iconOnly: true }).setName(name));
+      root.add(text(this, x, 1186, label, 18, C.text, { font: BODY, bold: true, maxW: 128 }));
+    });
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
     if (!profile.langChosen) openLanguage(this, redraw);
     else if (profile.tutorialDone && loginPending()) this.time.delayedCall(reduced() ? 0 : 350, () => openLogin(this, redraw));
-    root.add(button(this, 200, 1200, 300, 70, t('title.missions', { a: missionsDone(), b: 3 }), () => this.scene.start('Missions'), { color: C.yellow, icon: 'gi-checklist', size: 24 }).setName('missions'));
-    root.add(text(this, 40, 1256, 'v1.5', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    root.add(text(this, 40, 1256, 'v1.5.3', 16, C.dim, { origin: [0, 0.5], font: BODY }));
 
     audio.music('title');
     flushPending();
     ads.init();
     iap.init().catch(() => {});
+  }
+
+  // 버튼 모서리 딱지
+  private tag(str: string, x: number, y: number) {
+    const tag = this.add.container(x, y).setAngle(10);
+    tag.add(inkBox(this.add.graphics(), -32, -15, 64, 30, C.yellow, { r: 15, shadow: 2, line: 3 }));
+    tag.add(text(this, 0, 0, str, 16, inkOn(C.yellow), { maxW: 56 }));
+    return tag;
+  }
+
+  // 모드 창: 일일 도전 · 타임어택 · 주간 도전 · 무한 모드. 버튼 밑에 한 줄 설명(최고 기록)
+  private openModes() {
+    const d = dailyToday(), wk = thisWeek();
+    const rows: [string, string, number, string, string, 'daily' | 'time' | 'weekly' | 'zen'][] = [
+      ['daily', t('title.daily'), C.blue, 'gi-calendar', d.plays ? t('title.dailyBest', { n: fmt(d.best) }) : t('title.dailySub'), 'daily'],
+      ['timeAttack', t('title.time'), C.green, 'gi-stopwatch', profile.timeBest ? t('title.timeBest', { n: fmt(profile.timeBest) }) : t('title.timeSub'), 'time'],
+      ['weekly', t('title.weekly'), C.red, 'gi-target-arrows', t(`weekly.r.${wk.rule.id}` as Key), 'weekly'],
+      ['zen', t('title.zen'), C.card, 'gi-lotus', t('title.zenSub'), 'zen'],
+    ];
+    const H = 230 + rows.length * 160, T = -H / 2;
+    const m = modal(this, 600, H);
+    m.layer.setName('modesSheet');
+    m.box.add(text(this, 0, T + 62, t('title.modes'), 46, C.text, { maxW: 520 }));
+    rows.forEach(([name, label, color, icon, sub, mode], i) => {
+      const y = T + 170 + i * 160;
+      const b = button(this, 0, y, 500, 88, label, () => { m.close(); this.startGame(mode); }, { color, icon, size: 30 }).setName(name);
+      if (mode === 'weekly' && (profile.weekly.week !== wk.key || !profile.weekly.rewarded)) b.add(this.tag(`+${WEEKLY_REWARD}`, 226, -42));
+      m.box.add([b, text(this, 0, y + 64, sub, 18, C.dim, { font: BODY, bold: true, maxW: 500 })]);
+    });
+    m.box.add(button(this, 0, H / 2 - 64, 240, 72, t('common.close'), () => m.close(), { color: C.card, size: 24, sound: 'back' }).setName('modesClose'));
   }
 
   private startGame(mode: 'normal' | 'daily' | 'tutorial' | 'time' | 'zen' | 'weekly') {

@@ -369,7 +369,8 @@ export const id: Dict = {
   // 1.4.0
   'title.weekly': 'Mingguan',
   'title.zen': 'Zen',
-  'title.stats': 'Rekor',
+  'title.zenSub': 'Tanpa game over. Main santai',
+  'title.modes': 'Mode',
   'hud.modeZen': 'Zen',
   'hud.modeWeekly': 'Mingguan',
   'hud.zenTally': 'Santai aja',

@@ -369,7 +369,8 @@ export const ru: Dict = {
   // 1.4.0
   'title.weekly': 'Вызов недели',
   'title.zen': 'Дзен',
-  'title.stats': 'Статистика',
+  'title.zenSub': 'Без проигрыша. Играй в своём темпе',
+  'title.modes': 'Режимы',
   'hud.modeZen': 'Дзен',
   'hud.modeWeekly': 'Вызов недели',
   'hud.zenTally': 'Без спешки',

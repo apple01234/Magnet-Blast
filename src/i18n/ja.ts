@@ -369,7 +369,8 @@ export const ja: Dict = {
   // 1.4.0
   'title.weekly': '週間チャレンジ',
   'title.zen': 'のんびり',
-  'title.stats': '記録',
+  'title.zenSub': 'ゲームオーバーなし。のんびり遊ぼう',
+  'title.modes': 'モード',
   'hud.modeZen': 'のんびり',
   'hud.modeWeekly': '週間チャレンジ',
   'hud.zenTally': '焦らなくていい',

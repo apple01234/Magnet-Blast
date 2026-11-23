@@ -369,7 +369,8 @@ export const ko: Dict = {
   // 1.4.0
   'title.weekly': '주간 도전',
   'title.zen': '무한 모드',
-  'title.stats': '기록',
+  'title.zenSub': '게임 오버 없이 느긋하게',
+  'title.modes': '모드',
   'hud.modeZen': '무한 모드',
   'hud.modeWeekly': '주간 도전',
   'hud.zenTally': '천천히 해도 돼요',

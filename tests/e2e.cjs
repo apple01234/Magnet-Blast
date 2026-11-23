@@ -1055,6 +1055,7 @@ async function funFeatures(browser) {
 
   // 4) 타임어택: 타이틀 → 60초, 막히면 -5초 대신 줄 정리, 시간이 다 되면 끝 → 타임어택 순위
   await hook(page, 'go', 'Title');
+  await clickButton(page, 'modes'); // 타이틀 → 모드 창 → 타임어택
   await clickButton(page, 'timeAttack');
   await waitState(page, 's => s.mode === "time" && s.tray.length === 3');
   s = await state(page);

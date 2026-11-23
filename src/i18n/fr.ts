@@ -369,7 +369,8 @@ export const fr: Dict = {
   // 1.4.0
   'title.weekly': 'Hebdo',
   'title.zen': 'Zen',
-  'title.stats': 'Records',
+  'title.zenSub': 'Pas de game over. À ton rythme',
+  'title.modes': 'Modes',
   'hud.modeZen': 'Zen',
   'hud.modeWeekly': 'Hebdo',
   'hud.zenTally': 'Zéro pression',

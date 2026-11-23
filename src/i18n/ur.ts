@@ -369,7 +369,8 @@ export const ur: Dict = {
   // 1.4.0
   'title.weekly': 'ہفتہ وار',
   'title.zen': 'زین',
-  'title.stats': 'ریکارڈ',
+  'title.zenSub': 'کوئی گیم اوور نہیں۔ آرام سے کھیلیں',
+  'title.modes': 'موڈز',
   'hud.modeZen': 'زین',
   'hud.modeWeekly': 'ہفتہ وار',
   'hud.zenTally': 'کوئی دباؤ نہیں',
