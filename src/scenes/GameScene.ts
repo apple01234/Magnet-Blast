@@ -27,6 +27,7 @@ import { thisWeek, WEEKLY_REWARD } from '../weekly';
 
 // 레이아웃 (설계 좌표 720x1280 안)
 const BX = 50, BY = 248, BS = 620, PAD = 11, CS = (BS - PAD * 2) / N;
+const TOUCH_DRAG_LIFT = CS * 0.65;
 const TX = 50, TY = BY + BS + 16, TW = 620, TH = 136, HOLD_W = 132;
 const HAND_Y = 1119, CARD_SC = 0.49, TOOLS_Y = 1229, TOOL_SIZE = 88;
 
@@ -44,7 +45,7 @@ type BlockLook = { color: number; gold: boolean; mag: { angle: number } | null; 
 const BOSS_ICON: Record<string, string> = { witch: 'gi-frozen-orb', golem: 'gi-stone-pile', warden: 'gi-crossed-chains', tyrant: 'gi-evil-minion' };
 const SPECIAL_ICON: Record<string, string> = { chest: 'gi-locked-chest', prism: 'gi-crystal-growth', paint: 'gi-splash', bolt: 'gi-thunder-struck' };
 interface CardDrag {
-  id: number; card: CardView; type: CardType; x: number; y: number; x0: number; y0: number;
+  id: number; card: CardView; type: CardType; x: number; y: number; x0: number; y0: number; lift: number;
   ghost: Phaser.GameObjects.Container | null;
 }
 interface CardView { c: Phaser.GameObjects.Container; shine: Phaser.GameObjects.Image; baseX: number; hover: boolean; i: number; type: CardType }
@@ -460,7 +461,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   cardPosition() { return { x: DW / 2, y: HAND_Y }; }
   dropPoint(i: number, gx: number, gy: number, touch = false) {
     const p = (i === HOLD ? this.g.hold : this.g.tray[i])!;
-    return this.toPage(BX + PAD + (gx + p.w / 2) * CS, BY + PAD + (gy + p.h / 2) * CS + (touch ? CS * 1.6 : 0));
+    return this.toPage(BX + PAD + (gx + p.w / 2) * CS, BY + PAD + (gy + p.h / 2) * CS + (touch ? TOUCH_DRAG_LIFT : 0));
   }
   cardCenter(i: number) { const cv = this.cards[i]; return cv ? this.toPage(cv.baseX, HAND_Y) : null; }
   get animating() { return this.tweensQ.length; }
@@ -563,7 +564,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       const slot = fromHold ? HOLD : this.traySlotAt(x);
       const piece = fromHold ? g.hold : g.tray[slot];
       if (!piece || (this.tutorial && !this.tutorial.allowSlot(slot))) return;
-      this.drag = { id: p.id, slot, piece, x, y, x0: x, y0: y, lift: p.wasTouch && !this.tutorial ? CS * 1.6 : 0, vx: 0, tilt: 0, grow: 0, view: this.pieceView(piece, CS, true) };
+      this.drag = { id: p.id, slot, piece, x, y, x0: x, y0: y, lift: p.wasTouch ? TOUCH_DRAG_LIFT : 0, vx: 0, tilt: 0, grow: 0, view: this.pieceView(piece, CS, true) };
       this.dragLayer.add(this.drag.view);
       audio.play('pick');
     });
@@ -577,7 +578,7 @@ export class GameScene extends Phaser.Scene implements Fx {
           card.ghost = this.cardGhost(card.card).setAlpha(0.85);
           this.dragLayer.add(card.ghost);
         }
-        card.ghost?.setPosition(x, y - 74);
+        card.ghost?.setPosition(x, y - (card.lift || 74));
         return;
       }
       if (this.drag && p.id === this.drag.id) {
@@ -612,7 +613,7 @@ export class GameScene extends Phaser.Scene implements Fx {
           this.g.useCard(card.card.i);
           return;
         }
-        const target = this.cardTarget(this.boardCell(x, y));
+        const target = this.cardTarget(this.boardCell(x, y - card.lift));
         if (target) {
           this.g.useCard(card.card.i);
           this.g.selectAt(target.gx, target.gy);
@@ -885,7 +886,7 @@ export class GameScene extends Phaser.Scene implements Fx {
           if (!this.canUseCard(i)) return;
           this.tapPiece = null;
           const { x, y } = this.local(p);
-          this.cardDrag = { id: p.id, card: cv, type, x, y, x0: x, y0: y, ghost: null };
+          this.cardDrag = { id: p.id, card: cv, type, x, y, x0: x, y0: y, lift: p.wasTouch ? TOUCH_DRAG_LIFT : 0, ghost: null };
         });
       } else {
         c.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -933,7 +934,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     const type = s?.type ?? drag?.type ?? (held && this.canUseCard(held.i) ? held.type : undefined);
     if (!type) return null;
     const point = drag ?? this.cardPointer;
-    const cell = point && this.boardCell(point.x, point.y);
+    const cell = point && this.boardCell(point.x, point.y - (drag?.lift ?? 0));
     const anchor: BoardCell | undefined = cell ? [cell.gx, cell.gy] : undefined;
     const target = this.cardTarget(cell);
     // 드래그와 탭 모두 손을 떼기 전 같은 범위를 확인한다.

@@ -746,12 +746,13 @@ async function mobile(browser) {
   const page = await ctx.newPage();
   watchErrors(page, errors);
   const cdp = await ctx.newCDPSession(page);
-  const touchDrag = async (from, to) => {
+  const touchDrag = async (from, to, during) => {
     const pt = (p) => [{ x: p.x, y: p.y, id: 1 }];
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(from) });
     for (let i = 1; i <= 10; i++) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt({ x: from.x + (to.x - from.x) * i / 10, y: from.y + (to.y - from.y) * i / 10 }) });
     }
+    await during?.();
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
   await openGame(page, { tutorialDone: false });
@@ -838,11 +839,28 @@ async function mobile(browser) {
   await waitState(page, 's => !s.paused');
   await hook(page, 'giveCard', 'hammer');
   await page.waitForTimeout(550);
-  await touchDrag(await hook(page, 'card', 0), await hook(page, 'cell', 3, 3));
+  const hammerTarget = await hook(page, 'cell', 3, 3);
+  const nextRow = await hook(page, 'cell', 3, 4);
+  await touchDrag(await hook(page, 'card', 0), { x: hammerTarget.x, y: hammerTarget.y + (nextRow.y - hammerTarget.y) * 0.65 }, () =>
+    page.waitForFunction(() => {
+      const s = window.__mbScene;
+      const anchor = s.aimedCard()?.preview.anchor;
+      return s.cardDrag?.ghost && anchor?.[0] === 3 && anchor[1] === 3;
+    }));
   await waitState(page, 's => !s.busy && s.runStats.cards === 1');
   assert.deepStrictEqual((await state(page)).board, Array(8).fill(EMPTY));
   // 드래그 배치와 터치 오프셋도 일반 판에서 동작한다.
-  await touchDrag(await hook(page, 'slot', 1), await hook(page, 'dropPoint', 1, 4, 2, true));
+  const placement = await hook(page, 'cell', 4, 2);
+  const finger = await hook(page, 'dropPoint', 1, 4, 2, true);
+  assert.ok(finger.y - placement.y > 20 && finger.y - placement.y < 31, '손가락 위로 약 25px만 들어 올림');
+  await touchDrag(await hook(page, 'slot', 1), finger, () =>
+    page.waitForFunction((expected) => {
+      const s = window.__mbScene;
+      if (!s.drag) return false;
+      const ghost = s.toPage(s.drag.view.x, s.drag.view.y);
+      const aim = s.dropCell(s.drag);
+      return Math.abs(ghost.x - expected.x) < 2 && Math.abs(ghost.y - expected.y) < 2 && aim.gx === 4 && aim.gy === 2;
+    }, placement));
   await waitState(page, 's => !s.busy && s.runStats.turns === 2');
   assert.strictEqual(plain((await state(page)).board[2]), '....#...');
   // 대각선 블록은 빈 좌상단 대신 실제로 닿을 첫 칸에 배치 표시를 준다.
@@ -852,7 +870,7 @@ async function mobile(browser) {
   await waitState(page, 's => !s.busy && s.runStats.turns === 3');
   const diagonalBoard = (await state(page)).board;
   for (const [x, y] of [[5, 5], [4, 6], [3, 7]]) assert.strictEqual(plain(diagonalBoard[y])[x], '#');
-  console.log('  ✓ 모바일 탭으로 고른 뒤 배치하기, 드래그 배치·망치 사용, 가로 스크롤 없음');
+  console.log('  ✓ 모바일 탭으로 고른 뒤 배치하기, 손가락 위 드래그와 배치·망치 위치 일치, 가로 스크롤 없음');
   await ctx.close();
   return errors;
 }
