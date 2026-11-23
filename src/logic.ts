@@ -253,7 +253,15 @@ export class MagnetGame {
     return { ...p, key: shape ? shape.key : p.key, w: p.h, h: p.w, cells };
   }
 
-  refillTray() { this.tray = [this.makePiece(), this.makePiece(), this.makePiece()]; }
+  refillTray() {
+    this.tray = [this.makePiece(), this.makePiece(), this.makePiece()];
+    // 일반·타임어택: 새 블록 셋 중 하나는 꼭 놓을 수 있게 한다 (셋 다 못 놓아 바로 끝나는 일을 없앤다).
+    // 일일 도전·스테이지는 모두 같은 블록 순서여야 해서 건드리지 않는다
+    if ((this.mode === 'normal' || this.mode === 'time') && !this.tray.some((p) => p && this.canPlaceAnywhere(p))) {
+      for (let i = 0; i < 12; i++) { const p = this.makePiece(); if (this.canPlaceAnywhere(p)) { this.tray[2] = p; return; } }
+      this.tray[2] = this.makePiece('dot0');
+    }
+  }
 
   fits(piece: Piece, gx: number, gy: number) {
     for (const c of piece.cells) {

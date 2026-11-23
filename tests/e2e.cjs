@@ -9,6 +9,8 @@ const fake = createFake();
 
 let URL = '';
 function watchErrors(page, errors) {
+  // 웹 빌드에 들어 있는 애드센스 스크립트는 빈 파일로 바꾼다 (테스트가 Google 광고 서버에 접속하지 않게)
+  page.route((u) => u.hostname.endsWith('googlesyndication.com'), (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   // 가짜 순위표 서버가 일부러 끊거나 거절한 요청의 '불러오기 실패' 로그는 빼고 센다
   page.on('console', (m) => { if (m.type() === 'error' && !(m.location().url || '').startsWith(HOST)) errors.push('console: ' + m.text()); });
@@ -65,16 +67,16 @@ async function desktop(browser) {
   await clickButton(page, 'play');
   await waitState(page, 's => s.mode === "normal" && s.tray.length === 3');
 
-  // 0) 시작 상태 + 자석 확률 스케일링 (30% → 최대 60%)
+  // 0) 시작 상태 + 자석 확률 스케일링 (25% → 최대 45%)
   let s = await state(page);
   assert.deepStrictEqual(s.board, Array(8).fill(EMPTY));
   assert.ok(s.tray.every(Boolean) && s.hand.length === 0 && s.score === 0);
-  assert.ok(Math.abs(s.magnetChance - 0.3) < 1e-9);
-  await hook(page, 'setScore', 2000);
-  assert.ok(Math.abs((await state(page)).magnetChance - 0.3 * Math.SQRT2) < 1e-9);
+  assert.ok(Math.abs(s.magnetChance - 0.25) < 1e-9);
+  await hook(page, 'setScore', 3000);
+  assert.ok(Math.abs((await state(page)).magnetChance - 0.25 * Math.SQRT2) < 1e-9);
   await hook(page, 'setScore', 99999);
-  assert.strictEqual((await state(page)).magnetChance, 0.6);
-  console.log('  ✓ 타이틀 → 플레이, 시작 상태, 자석 확률 30% → 60%');
+  assert.strictEqual((await state(page)).magnetChance, 0.45);
+  console.log('  ✓ 타이틀 → 플레이, 시작 상태, 자석 확률 25% → 45%');
 
   // 0-1) 특수 칸은 고정 극이 회전 자석보다 많고, 한 블록 안의 고정 극은 같은 극이며 서로 붙지 않는다
   const mix = await page.evaluate(() => {
@@ -821,6 +823,9 @@ async function cardLevels(browser) {
 
   // 7) 코인을 내고 레벨 업. 레벨이 오를수록 비싸진다 (Lv1→2: 100, Lv2→3: 200)
   const prof = () => hook(page, 'profile');
+  // 카드 목록은 한 화면보다 길어서, 블록 교체 카드가 보이게 휠로 내린다
+  const toReroll = async () => { await waitFn(page, "mb => mb.scenes().includes('Cards')"); await page.waitForTimeout(400); await page.mouse.move(640, 450); await page.mouse.wheel(0, 600); await page.waitForTimeout(150); };
+  await toReroll();
   await clickButton(page, 'levelUp-reroll');
   await waitFn(page, "mb => mb.texts().includes('Reroll Lv 2!')");
   let pr = await prof();
@@ -829,12 +834,14 @@ async function cardLevels(browser) {
   assert.ok(!(await hook(page, 'button', 'levelUp-reroll')), '다음 레벨은 횟수를 다시 채워야 함');
   await hook(page, 'setProfile', { cardXp: { ...pr.cardXp, reroll: 5 } });
   await hook(page, 'go', 'Cards');
+  await toReroll();
   await clickButton(page, 'levelUp-reroll');
   await waitFn(page, "mb => mb.texts().includes('Not enough coins')");
   pr = await prof();
   assert.ok(pr.cardLv.reroll === 2 && pr.coins === 50, '코인이 모자라면 그대로');
   await hook(page, 'setProfile', { coins: 230 });
   await hook(page, 'go', 'Cards');
+  await toReroll();
   await clickButton(page, 'levelUp-reroll');
   await waitFn(page, "mb => mb.texts().includes('Reroll Lv 3!')");
   pr = await prof();
@@ -939,7 +946,7 @@ async function funFeatures(browser) {
   assert.ok(specials > 100 && specials < 260, `특수 블록 비율 ${specials}/2000`);
   console.log(`  ✓ 특수 블록 등장 비율 ${(specials / 20).toFixed(1)}%`);
 
-  // 3-2) 점점 어려워진다: 블록 20개마다 단계가 오르고, 높은 단계에서는 큰 블록이 더 자주 나온다
+  // 3-2) 점점 어려워진다: 블록 30개마다 단계가 오르고(최대 5단계), 높은 단계에서는 큰 블록이 조금 더 자주 나온다
   const ramp = await page.evaluate(() => {
     const g = window.__mbScene.g;
     const avg = (turns) => {
@@ -949,15 +956,30 @@ async function funFeatures(browser) {
       return cells / 3000;
     };
     const res = { lv0: 0, lv1: 0, lv8: 0, size0: avg(0), size8: avg(400) };
-    g.runStats.turns = 19; res.lv0 = g.level();
-    g.runStats.turns = 20; res.lv1 = g.level();
+    g.runStats.turns = 29; res.lv0 = g.level();
+    g.runStats.turns = 30; res.lv1 = g.level();
     g.runStats.turns = 9999; res.lv8 = g.level();
     g.runStats.turns = 0;
     return res;
   });
-  assert.ok(ramp.lv0 === 0 && ramp.lv1 === 1 && ramp.lv8 === 8, `단계 ${JSON.stringify(ramp)}`);
-  assert.ok(ramp.size8 > ramp.size0 + 0.5, `높은 단계 평균 블록 크기 ${ramp.size0.toFixed(2)} → ${ramp.size8.toFixed(2)}`);
-  console.log(`  ✓ 난이도 단계: 20개마다 상승, 평균 블록 크기 ${ramp.size0.toFixed(2)} → ${ramp.size8.toFixed(2)}칸`);
+  assert.ok(ramp.lv0 === 0 && ramp.lv1 === 1 && ramp.lv8 === 5, `단계 ${JSON.stringify(ramp)}`);
+  assert.ok(ramp.size8 > ramp.size0 + 0.2 && ramp.size8 < ramp.size0 + 0.9, `높은 단계 평균 블록 크기 ${ramp.size0.toFixed(2)} → ${ramp.size8.toFixed(2)}`);
+  console.log(`  ✓ 난이도 단계: 30개마다 상승, 평균 블록 크기 ${ramp.size0.toFixed(2)} → ${ramp.size8.toFixed(2)}칸`);
+
+  // 3-3) 일반 모드: 새 블록 셋 중 하나는 꼭 놓을 수 있다 (빈칸 하나뿐인 판에서도)
+  const fitOk = await page.evaluate(() => {
+    const g = window.__mbScene.g, saved = g.board.map((r) => r.slice());
+    let ok = 0;
+    for (let k = 0; k < 40; k++) {
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) g.board[y][x] = (x === 3 && y === 4) ? null : g.newBlock(0, false, null);
+      g.refillTray();
+      if (g.tray.some((p) => p && g.canPlaceAnywhere(p))) ok++;
+    }
+    g.board = saved; g.refillTray();
+    return ok;
+  });
+  assert.strictEqual(fitOk, 40, `놓을 수 있는 블록 ${fitOk}/40`);
+  console.log('  ✓ 일반 모드: 새 블록 셋 중 하나는 늘 놓을 수 있음');
 
   // 4) 타임어택: 타이틀 → 60초, 막히면 -5초 대신 줄 정리, 시간이 다 되면 끝 → 타임어택 순위
   await hook(page, 'go', 'Title');

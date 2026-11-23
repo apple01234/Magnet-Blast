@@ -111,6 +111,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   private slotX0 = 0; private slotW = TW / 3; private holdX = 0;
   private holdView: Phaser.GameObjects.Container | null = null;
   private holdRef: Piece | null = null;
+  private trayCell = 0; // 트레이 블록의 칸 크기 (지금 셋 공통)
   private holdLabel!: Phaser.GameObjects.Text;
   private undoBtn!: Button;
   private hintBtn!: Button;
@@ -231,7 +232,7 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   private layoutTools() {
     const lefty = profile.settings.lefty, m = this.mode;
-    this.hasHold = m !== 'tutorial';
+    this.hasHold = false; // 보관 칸은 1.4.2 에서 뺐다 (사용자 요청: 어렵고 헷갈림)
     const slots = this.hasHold ? TW - HOLD_W - 12 : TW;
     this.slotW = slots / 3;
     this.slotX0 = this.hasHold && lefty ? HOLD_W + 12 : 0;
@@ -1128,7 +1129,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   }
 
   private pieceCellSize(p: Piece, w = this.slotW) {
-    return Math.min(w * 0.82 / Math.max(p.w, 2.5), TH * 0.74 / Math.max(p.h, 2.5), CS * 0.72);
+    return Math.min(w * 0.84 / Math.max(p.w, 2.5), TH * 0.8 / Math.max(p.h, 2.5), CS * 0.72);
   }
 
   private lastNow = 0;
@@ -1351,11 +1352,17 @@ export class GameScene extends Phaser.Scene implements Fx {
   private drawTray() {
     const g = this.g, calm = reduced() || lowSpec();
     const hinted = this.hint?.slot;
+    // 트레이의 블록 셋은 모두 같은 칸 크기(정수 픽셀)로 그린다. 블록마다 따로 맞추면 같은 칸이 블록마다 크기가 달라 보였다.
+    // 새 블록이 들어올 때만 다시 정하고, 하나를 놓아 빠질 때는 그대로 둔다
+    if (g.tray.some((p, i) => p && p !== this.trayRefs[i])) {
+      const cell = Math.floor(Math.min(...g.tray.filter((p): p is Piece => !!p).map((p) => this.pieceCellSize(p))));
+      if (cell !== this.trayCell) { this.trayCell = cell; this.trayRefs = [null, null, null]; }
+    }
     for (let i = 0; i < 3; i++) {
       const p = g.tray[i];
       if (p !== this.trayRefs[i]) {
         this.trayViews[i]?.destroy();
-        this.trayViews[i] = p ? this.pieceView(p, this.pieceCellSize(p), false) : null;
+        this.trayViews[i] = p ? this.pieceView(p, this.trayCell, false) : null;
         if (this.trayViews[i]) this.trayC.add(this.trayViews[i]!);
         this.trayRefs[i] = p;
       }
@@ -1363,7 +1370,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       if (!v || !p) continue;
       v.setVisible(!(this.drag && this.drag.slot === i));
       const bob = calm ? 0 : Math.sin(this.clock / 520 + i * 2.1) * 4;
-      v.setPosition(this.slotX0 + this.slotW * (i + 0.5), TH / 2 + bob);
+      v.setPosition(Math.round(this.slotX0 + this.slotW * (i + 0.5)), Math.round(TH / 2 + bob));
       const target = this.trayHover === i ? 1.12 : hinted === i ? 1.08 + 0.06 * Math.sin(this.clock / 140) : 1;
       v.setScale(v.scale + (target - v.scale) * 0.3);
       v.setAlpha(g.canPlaceAnywhere(p) ? 1 : 0.32);

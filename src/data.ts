@@ -6,7 +6,7 @@ export const DIRS: [number, number][] = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1
 export const COLOR_COUNT = 8;
 export const GOLD = '#ffc83d';
 // 칸이 특수 칸(회전 자석 또는 고정 극)이 될 확률 = min(0.6, 0.3 × 2^(점수/4000))
-export const MAG = { base: 0.3, max: 0.6, scoreFor2x: 4000 };
+export const MAG = { base: 0.25, max: 0.45, scoreFor2x: 6000 }; // 1.4.2 쉽게: 0.3 → 0.6 (4000점마다 2배) 에서 낮춤
 export const FIXED_SHARE = 0.7; // 특수 칸 중 N/S 고정 극이 차지하는 몫. 나머지가 회전 자석
 export const SCORE = { cell: 1, line: 100, bomb: 300, bombBlock: 20, oob: 150, gold: 50, overload: 2000, hammer: 50, colorBlock: 30, allClear: 2000, ice: 25, stone: 60, defuse: 120, bolt: 25 }; // allClear: 판을 모두 비우면
 export const CHAIN_STEP = 0.5; // 자석 연쇄 n단계 득점 배율 = 1 + 0.5·(n−1)
@@ -23,12 +23,12 @@ export const SPECIAL = { chance: 0.08, chestShare: 0.55, chestCoins: [10, 25] as
 // 점점 어려워지기: 놓은 블록 every 개마다 단계가 오른다 (max 까지).
 // 단계 L 에서 모양 가중치 ×(1 + size·L·(칸 수 − 3)), [minW, maxW] 로 자름 → 큰 블록이 자주, 작은 블록이 드물게.
 // 줄을 지웠을 때 운으로 받는 카드 확률은 ×(1 − card·L)
-export const RAMP = { every: 20, max: 8, size: 0.18, minW: 0.1, maxW: 3, card: 0.1 };
+export const RAMP = { every: 30, max: 5, size: 0.1, minW: 0.25, maxW: 2, card: 0.06 }; // 1.4.2 쉽게: 20턴마다·8단계·큰 블록 3배까지 에서 낮춤
 export const TIME_ATTACK = { ms: 60000, jamMs: 5000 };
 // 장애물이 일반 판에 섞이는 정도. 난이도 단계(RAMP) L 에 따라:
 // 얼음 칸 확률 = min(iceMax, ice·(L − 1)), 페인트·번개 블록은 특수 블록 몫 중 extraShare.
 // dropFrom 턴부터 dropEvery 턴마다 빈칸 하나에 돌(또는 L ≥ timerLv 이면 시한폭탄)이 떨어진다
-export const HAZARD = { ice: 0.035, iceMax: 0.18, extraShare: 0.35, dropFrom: 60, dropEvery: 30, timerLv: 4, fuse: 7, chainLv: 6 };
+export const HAZARD = { ice: 0.02, iceMax: 0.1, extraShare: 0.25, dropFrom: 90, dropEvery: 45, timerLv: 4, fuse: 8, chainLv: 5 }; // 1.4.2 쉽게 (전: 얼음 0.035·최대 0.18, 60턴부터 30턴마다, 폭탄 7턴, 사슬 6단계)
 export const ZEN = { clearLines: 3 }; // 무한 모드에서 막히면 가장 꽉 찬 줄 몇 개를 비워 준다
 export const HINT_COST = 20;
 
