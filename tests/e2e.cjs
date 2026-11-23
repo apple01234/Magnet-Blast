@@ -600,23 +600,16 @@ async function tutorial(browser) {
   assert.deepStrictEqual((await state(page)).hand, []);
   await place(0, 0);
   assert.strictEqual((await state(page)).runStats.turns, 0, '목표가 아닌 곳에 놓을 수 없음');
-  await place(7, 7);
-  await waitState(page, 's => s.tray[0] === "i21" && s.runStats.lines === 1');
-  assert.deepStrictEqual((await state(page)).traySize[0], [1, 2]);
-  await tapCell(page, 2, 7); // 둘째 칸을 눌러도 세로 블록 전체가 놓인다
-  await waitState(page, 's => s.tray[0] === "diag30" && s.runStats.lines === 3');
-  await place(2, 5);
-  await waitState(page, 's => s.board[4][3] === "n" && s.runStats.lines === 6');
-  await place(4, 4);
-  await waitState(page, 's => s.board[3][2] === "n" && s.runStats.bombs === 1');
-  await place(2, 4);
-  await waitState(page, 's => s.board[3][3] === "n" && s.runStats.bombs === 2');
+  const goal = await hook(page, 'dropPoint', 0, 7, 7);
+  const neighbor = await hook(page, 'dropPoint', 0, 6, 7);
+  await mouseDrag(page, await hook(page, 'slot', 0), { x: goal.x + (neighbor.x - goal.x) * 0.62, y: goal.y });
+  await waitState(page, 's => s.board[4][3] === "n" && s.runStats.lines === 1');
+  await tapCell(page, 4, 4);
+  await waitState(page, 's => s.board[3][3] === "n" && s.runStats.bombs === 1');
   await place(2, 3);
   await waitState(page, 's => s.board[3] === "....s.n." && s.runStats.shatter === 0');
   await tapCell(page, 7, 3);
-  await waitState(page, 's => s.tray[0] === "dot0" && s.runStats.shatter === 1 && s.runStats.bombs === 3 && s.runStats.maxChain === 2');
-  await place(3, 5);
-  await waitState(page, 's => s.hand[0] === "hammer" && s.log.includes("spin")');
+  await waitState(page, 's => s.hand[0] === "hammer" && s.runStats.shatter === 1 && s.runStats.bombs === 2 && s.runStats.maxChain === 2');
   assert.deepStrictEqual((await state(page)).tray, [null, null, null]);
   assert.deepStrictEqual((await state(page)).hand, ['hammer']);
   assert.strictEqual(adRequests, 0, '첫 튜토리얼에서 AdSense 요청 없음');
@@ -627,8 +620,8 @@ async function tutorial(browser) {
   await dragHammer(0, 0);
   assert.ok(!(await state(page)).select, '탭한 다음이라도 카드를 다시 잡아 끌 수 있음');
   assert.deepStrictEqual((await state(page)).hand, ['hammer'], '목표 밖에서 놓은 망치는 손으로 돌아옴');
-  await dragHammer(4, 4); // 표시된 2x2 안 어디든 놓을 수 있다
-  await waitState(page, 's => s.tutorial && s.runStats.cards === 1 && s.board.every((r) => r === "........")');
+  await tapCell(page, 4, 4); // 표시된 2x2 안을 누르면 망치를 바로 쓸 수 있다
+  await waitState(page, 's => s.tutorial && s.runStats.cards === 1 && s.runStats.turns === 4 && s.board.every((r) => r === "........")');
   await waitFn(page, 'mb => mb.scenes().includes("Title") && mb.button("menuGuideSkip")');
   const after = await hook(page, 'profile');
   assert.ok(after.tutorialDone);
@@ -669,12 +662,16 @@ async function tutorial(browser) {
   await page.waitForURL((url) => url.searchParams.get('tutorial') === '1');
   await waitState(page, 's => s.tutorial && s.runStats.turns === 0');
   assert.strictEqual(adRequests, 1, '설정에서 다시 연 튜토리얼도 광고를 불러오지 않음');
+  await tapCell(page, 7, 7);
+  await waitState(page, 's => s.tutorial && s.tray[0] === "i21"');
+  await tapCell(page, 2, 7);
+  await waitState(page, 's => s.tutorial && s.tray[0] === "diag30" && s.runStats.lines === 3');
   const adOnSkip = page.waitForRequest((r) => isAdScript(r.url()));
   await clickButton(page, 'tutSkip');
   await waitFn(page, 'mb => mb.scenes().includes("Title")');
   await adOnSkip;
   assert.ok(!new globalThis.URL(page.url()).searchParams.has('tutorial'));
-  console.log('  ✓ 9판 연습과 두 단계 자석 연쇄, 타이틀 복귀·메뉴 직접 열기·카드 강화 실습, 광고 없는 튜토리얼');
+  console.log('  ✓ 첫 연습 5판, 목표 근처 보정과 망치 탭, 전체 연습 다시 보기, 메인 메뉴와 광고 흐름');
   await ctx.close();
   return errors;
 }
@@ -728,17 +725,22 @@ async function mobile(browser) {
   // Phaser 시계가 느려도 줄을 지운 뒤 다음 연습판이 열려야 한다.
   await page.evaluate(() => { window.__mbScene.time.timeScale = 0; });
   await touchDrag(await hook(page, 'slot', 0), await hook(page, 'cell', 7, 7));
-  await waitState(page, 's => s.tutorial && s.tray[0] === "i21"');
+  await waitState(page, 's => s.tutorial && s.board[4][3] === "n" && s.runStats.lines === 1');
   await page.evaluate(() => { window.__mbScene.time.timeScale = 1; });
   const skip = await hook(page, 'button', 'tutSkip');
+  assert.ok((await hook(page, 'texts')).includes('Play'), '첫 연습 도중에도 바로 플레이할 수 있음');
   await page.touchscreen.tap(skip.x, skip.y);
-  await waitFn(page, 'mb => mb.scenes().includes("Title")');
-  await clickButton(page, 'play');
-  await waitState(page, 's => s.mode === "normal"');
+  await waitState(page, 's => s.mode === "normal" && s.runStats.turns === 0');
   await hook(page, 'setTray', ['o20', 'dot0', 'dot0']);
-  // 일반 판의 블록은 손가락보다 위로 든다.
-  await touchDrag(await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 3, 3, true));
-  await idle(page);
+  const tapAt = async (key, ...args) => {
+    const pos = await hook(page, key, ...args);
+    await page.touchscreen.tap(pos.x, pos.y);
+  };
+  await tapAt('slot', 0);
+  await tapAt('cell', 7, 7); // 2x2 블록이 판을 넘어가는 경우 그대로 손패에 남는다.
+  assert.strictEqual((await state(page)).tray[0], 'o20');
+  await tapAt('cell', 3, 3);
+  await waitState(page, 's => !s.busy && s.runStats.turns === 1');
   const s = await state(page);
   assert.strictEqual(plain(s.board[3]), '...##...');
   const m = await page.evaluate(() => ({ sy: window.scrollY, sw: document.documentElement.scrollWidth, vw: innerWidth, cw: document.querySelector('canvas').getBoundingClientRect().width }));
@@ -750,7 +752,18 @@ async function mobile(browser) {
   await touchDrag(await hook(page, 'card', 0), await hook(page, 'cell', 3, 3));
   await waitState(page, 's => !s.busy && s.runStats.cards === 1');
   assert.deepStrictEqual((await state(page)).board, Array(8).fill(EMPTY));
-  console.log('  ✓ 모바일에서 움직임 줄이기 튜토리얼·블록 배치·망치 사용, 가로 스크롤 없음');
+  // 드래그 배치와 터치 오프셋도 일반 판에서 동작한다.
+  await touchDrag(await hook(page, 'slot', 1), await hook(page, 'dropPoint', 1, 4, 2, true));
+  await waitState(page, 's => !s.busy && s.runStats.turns === 2');
+  assert.strictEqual(plain((await state(page)).board[2]), '....#...');
+  // 대각선 블록은 빈 좌상단 대신 실제로 닿을 첫 칸에 배치 표시를 준다.
+  await hook(page, 'setTray', ['diag31', 'dot0', 'dot0']);
+  await tapAt('slot', 0);
+  await tapAt('cell', 5, 5);
+  await waitState(page, 's => !s.busy && s.runStats.turns === 3');
+  const diagonalBoard = (await state(page)).board;
+  for (const [x, y] of [[5, 5], [4, 6], [3, 7]]) assert.strictEqual(plain(diagonalBoard[y])[x], '#');
+  console.log('  ✓ 모바일 탭으로 고른 뒤 배치하기, 드래그 배치·망치 사용, 가로 스크롤 없음');
   await ctx.close();
   return errors;
 }
@@ -767,7 +780,7 @@ async function ranking(browser) {
   const checker = Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => ((x + y) % 2 ? '.' : '#')).join(''));
   const over = async (mode, score) => {
     await hook(page, 'start', mode);
-    await waitState(page, 's => s.tray.length === 3');
+    await waitState(page, `s => s.mode === ${JSON.stringify(mode)} && !s.over && s.tray.length === 3`);
     await hook(page, 'setBoard', checker);
     await hook(page, 'setScore', score);
     await hook(page, 'setTray', ['dot0', 'o20', 'o20']);
@@ -894,7 +907,10 @@ async function cardFeedback(browser) {
   await waitState(page, 's => s.runStats.cards === 1 && !s.busy');
 
   await hook(page, 'giveCard', 'cross');
+  // 입력은 새 카드가 처음 그려진 뒤 보내되 망치 연출이 끝나기를 기다리지는 않는다.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await clickCard(page, 0);
+  await waitState(page, 's => s.select');
   const next = await hook(page, 'cell', 4, 1);
   await page.mouse.move(next.x, next.y);
   await waitFn(page, '() => window.__mbScene.cardPreview?.anchor?.join(",") === "4,1"');

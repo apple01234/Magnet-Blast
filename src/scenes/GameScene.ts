@@ -50,7 +50,7 @@ interface CardDrag {
 interface CardView { c: Phaser.GameObjects.Container; shine: Phaser.GameObjects.Image; baseX: number; hover: boolean; i: number; type: CardType }
 interface CardCast { type: CardType; preview: CardPreview; began: number; applied: boolean; label?: string }
 
-export interface GameStartData { mode?: Mode; stage?: number }
+export interface GameStartData { mode?: Mode; stage?: number; fullTutorial?: boolean }
 
 export class GameScene extends Phaser.Scene implements Fx {
   g!: MagnetGame;
@@ -76,6 +76,9 @@ export class GameScene extends Phaser.Scene implements Fx {
   private axisBtns: Phaser.GameObjects.Container[] = [];
   private dragLayer!: Phaser.GameObjects.Container;
   private drag: Drag | null = null;
+  private tapPiece: { slot: number; piece: Piece } | null = null;
+  private fullTutorial = false;
+  private tapOutline!: Phaser.GameObjects.Graphics;
   private cardDrag: CardDrag | null = null;
   private cardPress: { id: number; card: CardView } | null = null;
   private cardPointer: { x: number; y: number } | null = null;
@@ -150,6 +153,7 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   init(data: GameStartData) {
     this.mode = data.mode ?? 'normal';
+    this.fullTutorial = data.fullTutorial ?? false;
     if (data.stage) this.stageId = data.stage;
   }
   stageId = 1; // 스테이지 모드에서 지금 스테이지
@@ -191,6 +195,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.mode = mode;
     this.drag?.view.destroy();
     this.drag = null;
+    this.tapPiece = null;
     this.clearCardDrag();
     this.cardPress = this.cardPointer = this.cardCast = this.currentCardPreview = null;
     this.cardAimId = null;
@@ -224,7 +229,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.trayC.setVisible(true);
     this.handTitle.setVisible(mode !== 'tutorial');
     this.tutorial?.destroy();
-    this.tutorial = mode === 'tutorial' ? new Tutorial(this) : null;
+    this.tutorial = mode === 'tutorial' ? new Tutorial(this, this.fullTutorial) : null;
     this.hint = null;
     this.layoutTools();
     this.statsChanged();
@@ -391,6 +396,8 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   private buildTray() {
     this.trayC = this.add.container(TX, TY);
+    this.tapOutline = this.add.graphics();
+    this.trayC.add(this.tapOutline);
     // 칸 배경(trayBg)은 layoutTools 에서 보관 칸과 나눠 그린다
     this.root.add(this.trayC);
   }
@@ -489,6 +496,16 @@ export class GameScene extends Phaser.Scene implements Fx {
     return cell && this.tutorial ? this.tutorial.cardTarget(cell.gx, cell.gy) : cell;
   }
 
+  private selectedPiece() {
+    const pick = this.tapPiece;
+    return pick && !this.g.selectMode && !this.g.over && this.g.tray[pick.slot] === pick.piece ? pick : null;
+  }
+
+  private tapDrop(piece: Piece, { gx, gy }: { gx: number; gy: number }) {
+    const first = piece.cells[0];
+    return { gx: gx - first.x, gy: gy - first.y };
+  }
+
   private canUseCard(i: number) {
     const g = this.g;
     return !!g.hand[i] && !this.paused && !this.overModal && !this.drag && !this.cardDrag
@@ -513,14 +530,32 @@ export class GameScene extends Phaser.Scene implements Fx {
       }
       // 턴 처리 중에도 블록은 집어 들 수 있다 (놓는 건 canPlaceNow 일 때만)
       if (g.over || this.drag) return;
-      if (this.tutorial && g.canPlaceNow()) {
-        const cell = this.boardCell(x, y);
-        const target = cell && this.tutorial.tapTarget(cell.gx, cell.gy);
+      const cell = this.boardCell(x, y);
+      if (cell && this.tutorial && g.canPlaceNow()) {
+        const target = this.tutorial.tapTarget(cell.gx, cell.gy);
         const piece = g.tray[0];
         if (target && piece && g.fits(piece, target.gx, target.gy)) {
           g.placePiece(0, target.gx, target.gy);
-          return;
+        } else {
+          const hammer = this.tutorial.cardTarget(cell.gx, cell.gy);
+          if (hammer && g.hand[0] === 'hammer') {
+            g.useCard(0);
+            g.selectAt(hammer.gx, hammer.gy);
+          } else {
+            this.tutorial.retry();
+            audio.play('back');
+          }
         }
+        return;
+      }
+      const pick = this.selectedPiece();
+      if (cell && pick) {
+        const { gx, gy } = this.tapDrop(pick.piece, cell);
+        if (g.canPlaceNow() && g.fits(pick.piece, gx, gy)) {
+          this.tapPiece = this.hint = null;
+          g.placePiece(pick.slot, gx, gy);
+        } else audio.play('back');
+        return;
       }
       const fromHold = this.inHold(x, y);
       if (!fromHold && !this.inTray(x, y)) return;
@@ -588,13 +623,24 @@ export class GameScene extends Phaser.Scene implements Fx {
       const d = this.drag;
       this.drag = null;
       d.view.destroy();
-      const { gx, gy } = this.dropCell(d);
+      if (this.paused || p.event?.type === 'touchcancel') return;
       const { x, y } = this.local(p);
+      d.x = x; d.y = y;
+      const { gx, gy } = this.dropCell(d);
       // 회전 카드로 돌릴 수 있게 된 블록은 집었다가 그 자리에서 놓으면(탭) 90° 돈다
-      if (d.piece.spin && d.slot !== HOLD && Math.hypot(x - d.x0, y - d.y0) < 16 && !this.paused) {
+      const tap = d.slot !== HOLD && Math.hypot(x - d.x0, y - d.y0) < 16;
+      if (tap && d.piece.spin) {
+        this.tapPiece = null;
         this.g.turnPiece(d.slot);
         return;
       }
+      if (tap && (this.mode === 'normal' || this.mode === 'zen') && this.inTray(x, y) && this.traySlotAt(x) === d.slot
+          && this.g.tray[d.slot] === d.piece && this.g.canPlaceSomehow(d.piece)) {
+        this.tapPiece = this.selectedPiece()?.slot === d.slot ? null : { slot: d.slot, piece: d.piece };
+        this.cardPointer = null;
+        return;
+      }
+      this.tapPiece = null;
       if (d.slot !== HOLD && this.inHold(x, y - d.lift * 0.5) && !this.paused) {
         if (!this.g.stash(d.slot)) audio.play('back');
         return;
@@ -602,7 +648,10 @@ export class GameScene extends Phaser.Scene implements Fx {
       if (!this.paused && this.g.canPlaceNow() && this.g.fits(d.piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(gx, gy))) {
         this.hint = null;
         this.g.placePiece(d.slot, gx, gy);
-      } else audio.play('back');
+      } else {
+        this.tutorial?.retry();
+        audio.play('back');
+      }
     };
     this.input.on('pointerup', up);
     this.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => {
@@ -623,7 +672,8 @@ export class GameScene extends Phaser.Scene implements Fx {
   // 드래그 중 블록 좌상단 → 보드 칸 좌표
   private dropCell(d: Drag) {
     const left = d.x - (d.piece.w * CS) / 2, top = d.y - (d.piece.h * CS) / 2 - d.lift;
-    return { gx: Math.round((left - BX - PAD) / CS), gy: Math.round((top - BY - PAD) / CS) };
+    const x = (left - BX - PAD) / CS, y = (top - BY - PAD) / CS;
+    return this.tutorial?.snapDrop(x, y) ?? { gx: Math.round(x), gy: Math.round(y) };
   }
 
   // Fx 구현 (logic.ts → 화면)
@@ -880,6 +930,7 @@ export class GameScene extends Phaser.Scene implements Fx {
         c.on('pointerdown', (p: Phaser.Input.Pointer) => {
           if (teaching && g.selectMode?.cardIndex === i) g.cancelSelect();
           if (!this.canUseCard(i)) return;
+          this.tapPiece = null;
           const { x, y } = this.local(p);
           this.cardDrag = { id: p.id, card: cv, type, x, y, x0: x, y0: y, ghost: null };
         });
@@ -888,7 +939,10 @@ export class GameScene extends Phaser.Scene implements Fx {
           if (!this.cardPress && this.canUseCard(i)) this.cardPress = { id: p.id, card: cv };
         });
         c.on('pointerup', (p: Phaser.Input.Pointer) => {
-          if (this.cardPress?.id === p.id && this.cardPress.card === cv && p.event?.type !== 'touchcancel' && this.canUseCard(i)) g.useCard(i);
+          if (this.cardPress?.id === p.id && this.cardPress.card === cv && p.event?.type !== 'touchcancel' && this.canUseCard(i)) {
+            this.tapPiece = null;
+            g.useCard(i);
+          }
         });
       }
       c.setAlpha(disabled ? 0.5 : 1);
@@ -1499,13 +1553,25 @@ export class GameScene extends Phaser.Scene implements Fx {
     const pv = this.preview;
     pv.clear();
     this.lit.clear();
-    if (this.drag) {
-      const { gx, gy } = this.dropCell(this.drag);
-      const ok = g.canPlaceNow() && g.fits(this.drag.piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(gx, gy));
+    const selection = this.selectedPiece();
+    const point = this.cardPointer;
+    const cell = point && this.boardCell(point.x, point.y);
+    const piece = this.drag?.piece ?? selection?.piece;
+    const target = this.drag ? this.dropCell(this.drag) : cell && piece && this.tapDrop(piece, cell);
+    if (!this.drag && selection && g.canPlaceNow()) {
+      const first = selection.piece.cells[0];
+      pv.fillStyle(C.yellow, 0.8);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        if (g.fits(selection.piece, x, y)) pv.fillCircle(this.cellX(x + first.x) + CS / 2, this.cellY(y + first.y) + CS / 2, 5);
+      }
+    }
+    if (target && piece) {
+      const { gx, gy } = target;
+      const ok = g.canPlaceNow() && g.fits(piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(gx, gy));
       if (ok) {
         // 지워질 줄: 바닥을 칠하고, 그 줄 블록이 박자에 맞춰 반짝인다
         const filled = g.board.map((r) => r.map(Boolean));
-        for (const c of this.drag.piece.cells) filled[gy + c.y][gx + c.x] = true;
+        for (const c of piece.cells) filled[gy + c.y][gx + c.x] = true;
         const beat = 0.22 + 0.12 * Math.sin(this.clock / 110);
         pv.fillStyle(C.yellow, beat);
         const stoneOnly = (cells: (Block | null)[]) => cells.every((b) => !b || b.stone) && cells.some(Boolean) && cells.filter(Boolean).length === N;
@@ -1518,7 +1584,7 @@ export class GameScene extends Phaser.Scene implements Fx {
           for (const r of g.board) if (r[x]) this.lit.add(r[x]!);
         }
       }
-      for (const c of this.drag.piece.cells) {
+      for (const c of piece.cells) {
         const x = gx + c.x, y = gy + c.y;
         if (x < 0 || y < 0 || x >= N || y >= N) continue;
         pv.fillStyle(ok ? C.green : C.red, ok ? 0.45 : 0.35);
@@ -1611,6 +1677,14 @@ export class GameScene extends Phaser.Scene implements Fx {
   private drawTray() {
     const g = this.g, calm = reduced() || lowSpec();
     const hinted = this.hint?.slot;
+    const chosen = this.selectedPiece();
+    this.tapOutline.clear();
+    if (chosen && !this.drag) {
+      const x = this.slotX0 + this.slotW * chosen.slot + 8;
+      const w = this.slotW - 16;
+      this.tapOutline.lineStyle(7, C.ink).strokeRoundedRect(x, 8, w, TH - 16, 10);
+      this.tapOutline.lineStyle(4, C.yellow).strokeRoundedRect(x, 8, w, TH - 16, 10);
+    }
     // 트레이의 블록 셋은 모두 같은 칸 크기(정수 픽셀)로 그린다. 블록마다 따로 맞추면 같은 칸이 블록마다 크기가 달라 보였다.
     // 새 블록이 들어올 때만 다시 정하고, 하나를 놓아 빠질 때는 그대로 둔다
     if (g.tray.some((p, i) => p && p !== this.trayRefs[i])) {

@@ -109,7 +109,7 @@ export class TitleScene extends Phaser.Scene {
     const settings = button(this, 666, 56, 72, 64, '', () => {
       visitMenuStop('settings');
       guide?.setVisible(false);
-      openSettings(this, { onTutorial: () => this.startGame('tutorial'), onLanguage: redraw, onClose: refreshGuide });
+      openSettings(this, { onTutorial: () => this.startGame('tutorial', true), onLanguage: redraw, onClose: refreshGuide });
     }, { color: C.blue, icon: 'k-gear', iconOnly: true }).setName('settings');
     targets.settings = { button: settings, label: t('set.title'), icon: 'k-gear' };
     root.add(settings);
@@ -210,9 +210,9 @@ export class TitleScene extends Phaser.Scene {
     m.box.add(button(this, 0, H / 2 - 64, 240, 72, t('common.close'), () => { m.close(); onClose(); }, { color: C.card, size: 24, sound: 'back' }).setName('modesClose'));
   }
 
-  private startGame(mode: 'normal' | 'daily' | 'tutorial' | 'time' | 'zen' | 'weekly') {
-    if (mode === 'tutorial' && openWebTutorial()) return;
-    this.scene.start('Game', { mode });
+  private startGame(mode: 'normal' | 'daily' | 'tutorial' | 'time' | 'zen' | 'weekly', fullTutorial = false) {
+    if (fullTutorial && openWebTutorial()) return;
+    this.scene.start('Game', { mode, fullTutorial });
   }
 
   update(_t: number, dt: number) {

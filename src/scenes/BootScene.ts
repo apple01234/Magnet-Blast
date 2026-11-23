@@ -41,7 +41,7 @@ export class BootScene extends Phaser.Scene {
     makeBaseTextures(this);
     ensureSkin(this, profile.skin);
     document.getElementById('boot')?.remove();
-    if (webTutorialRequested()) this.scene.start('Game', { mode: 'tutorial' });
+    if (webTutorialRequested()) this.scene.start('Game', { mode: 'tutorial', fullTutorial: true });
     else this.scene.start('Title');
   }
 }
