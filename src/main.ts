@@ -14,6 +14,7 @@ import { StageScene } from './scenes/StageScene';
 import { todayMissions } from './missions';
 import { audio, audioContext } from './audio';
 import { profile, save } from './save';
+import { flushPending } from './ranking';
 import { DW, DH, ZOOM, C, applyTheme } from './ui';
 import type { Mode } from './logic';
 import type { CardType } from './data';
@@ -40,6 +41,10 @@ async function start() {
   });
   audio.init(game);
   if (Capacitor.getPlatform() === 'android') handleBackButton(game);
+  window.addEventListener('online', () => { void flushPending(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void flushPending();
+  });
   // Vercel 웹 분석 (쿠키 없는 방문 통계). 웹 배포에서만: 앱과 로컬 테스트 서버에는 수집 스크립트가 없다
   if (!Capacitor.isNativePlatform() && !['localhost', '127.0.0.1'].includes(location.hostname)) inject();
   exposeTestHooks(game);
@@ -47,12 +52,20 @@ async function start() {
 
 // 안드로이드 뒤로 가기: 게임 중이면 일시정지, 다른 화면이면 타이틀로, 타이틀에서는 앱을 내린다
 function handleBackButton(game: Phaser.Game) {
-  import('@capacitor/app').then(({ App }) => App.addListener('backButton', () => {
-    const keys = game.scene.getScenes(true).map((s) => s.scene.key);
-    if (keys.includes('Game')) { (game.scene.getScene('Game') as GameScene).autoPause(); return; }
-    if (keys.includes('Title')) { App.minimizeApp(); return; }
-    for (const s of game.scene.getScenes(true)) s.scene.start('Title');
-  })).catch(() => {});
+  import('@capacitor/app').then(async ({ App }) => {
+    await App.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) {
+        void flushPending();
+        window.dispatchEvent(new Event('magnet-rank-resume'));
+      }
+    });
+    return App.addListener('backButton', () => {
+      const keys = game.scene.getScenes(true).map((s) => s.scene.key);
+      if (keys.includes('Game')) { (game.scene.getScene('Game') as GameScene).autoPause(); return; }
+      if (keys.includes('Title')) { App.minimizeApp(); return; }
+      for (const s of game.scene.getScenes(true)) s.scene.start('Title');
+    });
+  }).catch(() => {});
 }
 
 // 테스트·디버그 훅 (게임 진행에는 쓰이지 않음)

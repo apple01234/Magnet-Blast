@@ -2,7 +2,7 @@
 // 연출은 Fx 인터페이스로 요청만 하고, 화면 쪽(GameScene)이 그린다. 좌표는 모두 '칸' 단위.
 import {
   N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, SCORE, CHAIN_STEP, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
-  CARD_INFO, CARD_TYPES, CARD_PROGRESSION, NORMAL_HAND_MAX, CARD_BAG, SHAPES, SHAPE_LIST, RANKED_SHAPES, SHAPE_LIST_V1, DEAL, CLUTCH, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, keepChance, type CardType,
+  CARD_INFO, CARD_TYPES, CARD_PROGRESSION, CARD_RARITY, cardDropChance, cardRarityWeights, CARD_BAG, SHAPES, SHAPE_LIST, RANKED_SHAPES, SHAPE_LIST_V1, DEAL, CLUTCH, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, JOKER_CLEAR_CHANCE, perkTier, keepChance, type CardType, type JokerOutcome,
   FEVER, SPECIAL, TIME_ATTACK, STORM_MAKE, VORTEX_R, LASER_BLOCK, HAZARD, ZEN, SITUATIONAL, FREEZE, THAW_PTS,
 } from './data';
 import { mulberry32 } from './rng';
@@ -41,7 +41,7 @@ export interface CardPreview {
 export interface SelectMode { cardIndex: number; type: CardType; kind: 'lines' | 'cell' | 'piece'; axis: 'row' | 'col'; lines: { axis: 'row' | 'col'; idx: number }[] }
 interface TurnStats { clears: number; attracts: number; oob: number; chain: number; overloaded?: boolean }
 
-export type SoundName = 'pick' | 'drop' | 'back' | 'tick' | 'snap' | 'boom' | 'push' | 'shatter' | 'chime' | 'card' | 'pluck' | 'land' | 'whoosh' | 'over';
+export type SoundName = 'pick' | 'drop' | 'back' | 'tick' | 'snap' | 'boom' | 'push' | 'shatter' | 'chime' | 'card' | 'pluck' | 'land' | 'whoosh' | 'laugh' | 'over';
 export type BannerKind = '' | 'overload' | 'combo' | 'red' | 'info';
 
 export interface Fx {
@@ -65,6 +65,7 @@ export interface Fx {
   flyCard(i: number): void;
   showCard?(type: CardType, preview: CardPreview, applied: boolean): void;
   cardOutcome?(label: string): void;
+  jokerClear?(): void;
   turnEnded(): void;
   gameOver(): void;
   cardUsed(type: CardType): void; // 카드를 쓸 때마다 (경험치)
@@ -124,6 +125,7 @@ export class MagnetGame {
   hand: CardType[] = [];
   private cardBag: (CardType | null)[] = [];
   private reliefDrought = 0;
+  private rewardState = 0;
   score = 0; best = 0; combo = 0; mult = 1; multTurns = 0;
   busy = false; over = false; selectMode: SelectMode | null = null;
   mode: Mode = 'normal';
@@ -165,11 +167,19 @@ export class MagnetGame {
       ice: 0, stones: 0, defused: 0, paints: 0, bolts: 0, marks: 0, colorHits: 0, bestHit: 0 };
   }
 
-  seed(n: number) { this.rng = mulberry32(n); }
+  seed(n: number) {
+    this.rng = mulberry32(n);
+    this.rewardState = n ^ 0x6a09e667;
+  }
+  private rewardRoll() {
+    const draw = mulberry32(this.rewardState)();
+    this.rewardState = (this.rewardState + 0x6d2b79f5) >>> 0;
+    return draw;
+  }
   private rand() { return this.rng(); }
   private randInt(n: number) { return Math.floor(this.rand() * n); }
-  private pickWeighted<T extends { weight: number }>(list: T[]): T {
-    let r = this.rand() * list.reduce((s, it) => s + it.weight, 0);
+  private pickWeighted<T extends { weight: number }>(list: T[], roll = this.rand()): T {
+    let r = roll * list.reduce((s, it) => s + it.weight, 0);
     for (const it of list) { if ((r -= it.weight) < 0) return it; }
     return list[list.length - 1];
   }
@@ -191,7 +201,7 @@ export class MagnetGame {
     this.piecesLeft = mode === 'daily' ? DAILY_PIECES : Infinity;
     this.runStats = MagnetGame.emptyStats();
     this.evlog.length = 0;
-    this.rng = mulberry32(seed ?? Date.now());
+    this.seed(seed ?? Date.now());
     this.rule = mode === 'weekly' ? rule : null;
     if (this.rule?.pieces) this.piecesLeft = this.rule.pieces;
     this.hold = null;
@@ -486,7 +496,7 @@ export class MagnetGame {
   }
 
   // 카드
-  handLimit() { return this.mode === 'normal' ? NORMAL_HAND_MAX : HAND_MAX; }
+  handLimit() { return HAND_MAX; }
 
   addCard(type: CardType) {
     if (this.hand.length >= this.handLimit()) { this.fx.banner(t('g.handFull'), 'info'); return; }
@@ -494,32 +504,33 @@ export class MagnetGame {
     this.fx.play('card');
     this.fx.handChanged(this.hand.length - 1);
   }
-  private awardRandomCard() {
-    if (this.mode === 'normal' && this.hand.length >= this.handLimit()) {
-      this.fx.banner(t('g.handFull'), 'info');
-      return;
-    }
-    this.addCard(this.randomCard());
+  private awardRandomCard(chain = 0) {
+    if (this.hand.length >= this.handLimit()) return;
+    this.addCard(this.randomCard(chain));
   }
 
-  randomCard(): CardType {
-    if (this.mode !== 'normal') return this.weightedCard(CARD_TYPES);
+  randomCard(chain = 0): CardType {
+    if (this.mode !== 'normal') return this.weightedCard(CARD_TYPES, chain);
     if (!this.cardBag.length) this.cardBag = [...CARD_BAG];
-    // 일곱 장 묶음에 망치·십자를 보존하고, 두 보장 카드 사이에도 최대 여섯 장만 둔다.
+    // 보상 일곱 장마다 망치와 십자를 보존하고, 구조 카드의 공백도 여섯 장 이하로 유지한다.
     const reliefIndex = this.reliefDrought >= CARD_BAG.length - 1
       ? this.cardBag.findIndex((type) => type !== null) : -1;
-    const [guaranteed] = this.cardBag.splice(reliefIndex >= 0 ? reliefIndex : this.randInt(this.cardBag.length), 1);
+    const index = reliefIndex >= 0 ? reliefIndex : Math.floor(this.rewardRoll() * this.cardBag.length);
+    const [guaranteed] = this.cardBag.splice(index, 1);
     const eligible = CARD_PROGRESSION.filter(({ turns }) => this.runStats.turns >= turns).flatMap(({ types }) => types);
-    const card = guaranteed ?? this.weightedCard(eligible, this.stress());
+    const card = guaranteed ?? this.weightedCard(eligible, chain, this.stress());
     this.reliefDrought = card === 'hammer' || card === 'cross' ? 0 : this.reliefDrought + 1;
     return card;
   }
 
-  private weightedCard(eligible: readonly CardType[], stress = 0) {
-    return this.pickWeighted(eligible.map((type) => ({
+  private weightedCard(eligible: readonly CardType[], chain: number, stress = 0) {
+    const weights = cardRarityWeights(chain);
+    const pools = weights.map((weight, rarity) => ({ weight, cards: eligible.filter((type) => CARD_RARITY[type] === rarity) }));
+    const pool = this.pickWeighted(pools.filter(({ cards }) => cards.length), this.rewardRoll()).cards;
+    return this.pickWeighted(pool.map((type) => ({
       type, weight: CARD_INFO[type].weight * (this.cardUseful(type) ? 1 : SITUATIONAL)
         * (type === 'hammer' || type === 'cross' ? 1 + 2 * stress : 1),
-    }))).type;
+    })), this.rewardRoll()).type;
   }
 
   private cardUseful(type: CardType) {
@@ -876,10 +887,9 @@ export class MagnetGame {
     this.combo++;
     stats.clears++;
     this.evlog.push('clear');
-    const lines = await this.clearLines(rows, cols);
+    await this.clearLines(rows, cols);
     this.runStats.maxCombo = Math.max(this.runStats.maxCombo, this.combo);
     if (this.combo >= 2) { this.fx.banner(t('g.combo', { n: this.combo }), 'combo'); this.fx.buzz(); }
-    this.awardCards(lines);
     this.fx.statsChanged();
     await this.spin(this.allMagnets());
     return true;
@@ -904,13 +914,10 @@ export class MagnetGame {
     }
   }
 
-  private awardCards(lines: number) {
-    if (this.mode === 'tutorial' || this.rule?.noCards) return;
-    let n = 0;
-    if (lines >= 2 || (lines > 0 && this.mode === 'normal' && this.runStats.lines === lines)) n++;
-    if (this.combo === 2 || (this.combo >= 4 && this.combo % 4 === 0)) n++;
-    if (!n && this.rand() < 0.3 * Math.max(0, 1 - RAMP.card * this.level())) n++;
-    for (let i = 0; i < n; i++) this.awardRandomCard();
+  private awardCards(stats: TurnStats) {
+    if (this.mode === 'tutorial' || this.rule?.noCards || this.hand.length >= this.handLimit()) return;
+    const chance = cardDropChance(stats.clears > 0, stats.chain);
+    if (chance > 0 && this.rewardRoll() < chance) this.awardRandomCard(stats.chain);
   }
 
   // 턴 진행
@@ -966,6 +973,7 @@ export class MagnetGame {
       // 놓아서 줄이 완성되면 자석이 돌기 전에 줄부터 지운다 (지운 뒤에는 남은 자석이 모두 회전)
       if (!(await this.clearFullLines(stats))) await this.spin(placedMagnets);
       await this.cascade(stats);
+      this.awardCards(stats);
       if (had) this.checkAllClear();
       this.checkComeback(peak);
       this.dry = stats.clears ? 0 : this.dry + 1;
@@ -1170,7 +1178,7 @@ export class MagnetGame {
     });
   }
 
-  // 파워 카드 13종
+  // 파워 카드 15종
   useCard(i: number) {
     if (this.busy || this.over || this.timeUp || this.selectMode) return;
     const type = this.hand[i];
@@ -1278,16 +1286,35 @@ export class MagnetGame {
     }
   }
 
+  // 카드 체험용 지정 결과. 실제 게임에서는 난수와 카드 레벨로 고른다.
+  jokerDemo: JokerOutcome | null = null;
+
   private async joker() {
-    const buff = this.randInt(4);
-    await this.jokerBuff(buff);
-    // Lv10: 버프 하나 더 (다른 것으로)
-    if (perkTier(this.cardLevel('joker')) >= 3 && !this.over) await this.jokerBuff((buff + 1 + Math.floor(Math.random() * 3)) % 4);
+    if (this.jokerDemo !== null) return this.jokerBuff(this.jokerDemo);
+    const buff = this.randInt(4) as JokerOutcome;
+    const clear = !this.boardEmpty() && this.rewardRoll() < JOKER_CLEAR_CHANCE;
+    const double = perkTier(this.cardLevel('joker')) >= 3;
+    if (!clear || double) await this.jokerBuff(buff);
+    if (clear) await this.jokerBuff(4);
+    else if (double && !this.over) await this.jokerBuff(((buff + 1 + Math.floor(Math.random() * 3)) % 4) as JokerOutcome);
   }
 
-  private async jokerBuff(buff: number) {
+  private async jokerBuff(buff: JokerOutcome) {
     const fx = this.fx;
     const tier = perkTier(this.cardLevel('joker'));
+    if (buff === 4) {
+      const cells = this.boardCells(() => true);
+      fx.showCard?.('joker', { valid: true, cells }, true);
+      fx.cardOutcome?.(t('g.jokerClear'));
+      fx.jokerClear?.();
+      fx.play('laugh');
+      if (cells.length) {
+        await fx.tween(320, () => {});
+        await this.smash(cells, 0, t('g.jokerClear'), true);
+        await this.openSpecials();
+      }
+      return;
+    }
     if (buff === 0) {
       fx.banner(t('g.jokerMag'), 'combo');
       const cells = this.boardCells((b) => !b.mag && !b.gold && !b.fixed && !b.special && !b.stone);
@@ -1424,12 +1451,14 @@ export class MagnetGame {
   }
 
   // 블록 몇 개를 부수는 연출 (망치·컬러 폭탄)
-  private async smash(cells: [number, number][], pts: number, label: string) {
+  private async smash(cells: [number, number][], pts: number, label: string, removeIce = false) {
     const blocks: (readonly [number, number, Block])[] = [];
     for (const [x, y] of cells) {
       const b = this.board[y][x];
       if (!b || b.dying) continue;
-      if (b.ice) this.thaw(b, x, y); else blocks.push([x, y, b]);
+      const iced = b.ice > 0;
+      if (iced) this.thaw(b, x, y);
+      if (!iced || removeIce) blocks.push([x, y, b]);
     }
     for (const [x, y, b] of blocks) { b.dying = true; this.broke(b, x, y); }
     this.fx.play('shatter');
@@ -1438,7 +1467,7 @@ export class MagnetGame {
     await this.fx.tween(240, (p) => { for (const [, , b] of blocks) { b.flash = 1 - p; b.scale = 1 - easeOut(p); } });
     for (const [x, y, b] of blocks) if (this.board[y][x] === b) this.board[y][x] = null;
     const [x0, y0] = cells[0];
-    this.addScore(pts, { x: x0 + 0.5, y: y0, color: 0xffffff, label });
+    if (pts > 0) this.addScore(pts, { x: x0 + 0.5, y: y0, color: 0xffffff, label });
   }
 
   // 망치가 부수는 칸 (레벨에 따라 넓어진다). 고른 칸이 맨 앞
@@ -1631,6 +1660,9 @@ export class MagnetGame {
     this.hold = s.hold ? clonePiece(s.hold) : null;
     this.marks = s.marks.map((r) => [...r]);
     this.hand = [...s.hand];
+    this.cardBag = [...s.cardBag];
+    this.reliefDrought = s.reliefDrought;
+    this.rewardState = s.rewardState;
     this.runStats = { ...s.runStats };
     Object.assign(this, s.nums);
     this.fx.play('back');
@@ -1645,6 +1677,7 @@ export class MagnetGame {
       board: this.board.map((r) => r.map((b) => (b && !b.dying ? cloneBlock(b) : null))),
       tray: this.tray.map((p) => (p ? clonePiece(p) : null)), hold: this.hold ? clonePiece(this.hold) : null,
       marks: this.marks.map((r) => [...r]), hand: [...this.hand], runStats: { ...this.runStats },
+      cardBag: [...this.cardBag], reliefDrought: this.reliefDrought, rewardState: this.rewardState,
       nums: { score, best, combo, mult, multTurns, fever, feverMs, piecesLeft, bossIn, bossStep },
     };
   }
@@ -1701,6 +1734,7 @@ export class MagnetGame {
 }
 
 interface Snapshot {
+  cardBag: (CardType | null)[]; reliefDrought: number; rewardState: number;
   board: (Block | null)[][]; tray: (Piece | null)[]; hold: Piece | null; marks: boolean[][]; hand: CardType[]; runStats: RunStats;
   nums: Pick<MagnetGame, 'score' | 'best' | 'combo' | 'mult' | 'multTurns' | 'fever' | 'feverMs' | 'piecesLeft' | 'bossIn'> & { bossStep: number };
 }

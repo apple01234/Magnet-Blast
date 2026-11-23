@@ -396,13 +396,29 @@ function makeHazardTextures(scene: Phaser.Scene) {
   const s = CELL_IN_TEX, h = s / 2 - s * 0.05, ink = '#1f1d1a';
   canvasTex(scene, 'ov-ice', TEX, TEX, (ctx) => {
     ctx.translate(TEX / 2, TEX / 2);
-    ctx.fillStyle = 'rgba(214,240,255,0.62)'; rrect(ctx, -h - 2, -h - 2, h * 2 + 4, h * 2 + 4, s * 0.16); ctx.fill();
-    ctx.strokeStyle = '#eaf8ff'; ctx.lineWidth = s * 0.05; rrect(ctx, -h + 2, -h + 2, h * 2 - 4, h * 2 - 4, s * 0.13); ctx.stroke();
-    ctx.strokeStyle = 'rgba(40,110,170,0.75)'; ctx.lineWidth = s * 0.028; ctx.lineCap = 'round';
+    ctx.fillStyle = 'rgba(112,200,238,0.82)'; rrect(ctx, -h - 2, -h - 2, h * 2 + 4, h * 2 + 4, s * 0.16); ctx.fill();
+    ctx.strokeStyle = '#103650'; ctx.lineWidth = s * 0.105;
+    rrect(ctx, -h, -h, h * 2, h * 2, s * 0.15); ctx.stroke();
+    ctx.strokeStyle = '#eaf8ff'; ctx.lineWidth = s * 0.045; rrect(ctx, -h + 2, -h + 2, h * 2 - 4, h * 2 - 4, s * 0.13); ctx.stroke();
+    ctx.strokeStyle = '#154664'; ctx.lineWidth = s * 0.059; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-h * 0.7, -h * 0.15); ctx.lineTo(-h * 0.2, -h * 0.35); ctx.lineTo(h * 0.15, h * 0.05); ctx.lineTo(h * 0.65, -h * 0.2); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-h * 0.2, -h * 0.35); ctx.lineTo(-h * 0.35, h * 0.5); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.beginPath(); ctx.moveTo(-h * 0.75, -h * 0.55); ctx.lineTo(-h * 0.25, -h * 0.75); ctx.lineTo(-h * 0.45, -h * 0.5); ctx.closePath(); ctx.fill();
+  });
+  canvasTex(scene, 'joker-face', 128, 128, (ctx) => {
+    const pixels = [
+      '...YY.....YY....', '..YPPY...YPPY...', '..PPPPY.YPPPPY..', '.PPPPPPPBBBBBY..',
+      '.YPPPPBBBBBBBB..', '..KPPBBBBBBBK...', '...KKKKKKKKK....', '...KWWWWWWWK....',
+      '...KWKWWWKWK....', '...KWWWWWWWK....', '...KWKKKKKWK....', '....KWRRRWK.....',
+      '.....KWWWK......', '......KKK.......',
+    ];
+    const colors: Record<string, string> = { Y: '#ffd25b', P: '#a042ad', B: '#3d61cc', K: '#211a2d', W: '#fff3db', R: '#e64c65' };
+    pixels.forEach((row, y) => [...row].forEach((pixel, x) => {
+      if (pixel === '.') return;
+      ctx.fillStyle = colors[pixel];
+      ctx.fillRect(8 + x * 7, 15 + y * 7, 7, 7);
+    }));
   });
   canvasTex(scene, 'blk-stone', TEX, TEX, (ctx) => {
     ctx.translate(TEX / 2, TEX / 2);

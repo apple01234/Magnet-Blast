@@ -1,6 +1,6 @@
 // 카드 레벨: 쓴 횟수(경험치) 저장과 화면에 보여 줄 강화 설명. 수치는 data.ts
 import {
-  CARD_MAX_LV, CARD_PERK_LV, CARD_PTS_PER_LV, CARD_KEEP, CARD_XP, CARD_COST, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, type CardType,
+  CARD_TYPES, cardLevel, CARD_MAX_LV, CARD_PERK_LV, CARD_PTS_PER_LV, CARD_KEEP, CARD_XP, CARD_COST, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, type CardType,
 } from './data';
 import { profile, save } from './save';
 import { t, type Key } from './i18n';
@@ -52,4 +52,27 @@ export function perksAt(type: CardType, lv: number): string[] {
 export function nextPerk(type: CardType, lv: number): string | null {
   if (lv >= CARD_MAX_LV) return null;
   return CARD_PERK_LV.includes(lv + 1) ? perkText(type, perkTier(lv + 1)) : pts(lv + 1);
+}
+
+export function bulkUpgradePlan() {
+  const levels: Partial<Record<CardType, number>> = {};
+  let cost = 0;
+  for (const type of CARD_TYPES) {
+    const before = levelOf(type);
+    const after = cardLevel(cardXp(type));
+    if (after <= before) continue;
+    levels[type] = after;
+    for (let lv = before; lv < after; lv++) cost += levelCost(lv);
+  }
+  return { levels, cost, count: Object.keys(levels).length };
+}
+
+export function buyBulkLevels(expected: ReturnType<typeof bulkUpgradePlan>) {
+  const current = bulkUpgradePlan();
+  const same = current.cost === expected.cost && CARD_TYPES.every((type) => current.levels[type] === expected.levels[type]);
+  if (!same || !current.count || current.cost > profile.coins) return false;
+  profile.coins -= current.cost;
+  profile.cardLv = { ...profile.cardLv, ...current.levels };
+  save();
+  return true;
 }

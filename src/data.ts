@@ -22,8 +22,7 @@ export const SPECIAL = { chance: 0.08, chestShare: 0.55, chestCoins: [10, 25] as
 // 타임어택: 제한 시간, 막혔을 때 줄을 비워 주는 대신 깎는 시간
 // 점점 어려워지기: 놓은 블록 every 개마다 단계가 오른다 (max 까지).
 // 단계 L 에서 모양 가중치 ×(1 + size·L·(칸 수 − 3)), [minW, maxW] 로 자름 → 큰 블록이 자주, 작은 블록이 드물게.
-// 줄을 지웠을 때 운으로 받는 카드 확률은 ×(1 − card·L)
-export const RAMP = { every: 30, max: 5, size: 0.1, minW: 0.25, maxW: 2, card: 0.06 }; // 1.4.2 쉽게: 20턴마다·8단계·큰 블록 3배까지 에서 낮춤
+export const RAMP = { every: 30, max: 5, size: 0.1, minW: 0.25, maxW: 2 }; // 1.4.2 쉽게: 20턴마다·8단계·큰 블록 3배까지 에서 낮춤
 export const TIME_ATTACK = { ms: 60000, jamMs: 5000 };
 // 장애물이 일반 판에 섞이는 정도. 난이도 단계(RAMP) L 에 따라:
 // 얼음 칸 확률 = min(iceMax, ice·(L − 1)), 페인트·번개 블록은 특수 블록 몫 중 extraShare.
@@ -70,7 +69,24 @@ export const CARD_PROGRESSION: ReadonlyArray<{ turns: number; types: readonly Ca
   { turns: 8, types: ['bomb', 'rotate', 'color', 'gravity'] },
   { turns: 18, types: ['joker', 'magnet', 'storm', 'vortex', 'laser', 'thaw', 'copy', 'freeze'] },
 ];
-export const NORMAL_HAND_MAX = 3;
+export const CARD_RARITY: Record<CardType, number> = {
+  hammer: 0, cross: 0, reroll: 0, rotate: 0, bomb: 0,
+  color: 1, gravity: 1, magnet: 1, storm: 1, vortex: 1, laser: 1, thaw: 1, freeze: 1,
+  joker: 2, copy: 2,
+};
+
+export function cardDropChance(cleared: boolean, chain: number) {
+  return chain >= 2 ? 0.95 - 0.5 * 0.7 ** (chain - 2) : cleared ? 0.3 : 0;
+}
+
+export function cardRarityWeights(chain: number) {
+  const rare = chain >= 2 ? 0.16 + 0.33 * (1 - 0.7 ** (chain - 1)) : 0.16;
+  const rarest = chain >= 2 ? 0.02 + 0.16 * (1 - 0.75 ** (chain - 1)) : 0.02;
+  return [1 - rare - rarest, rare, rarest];
+}
+
+export const JOKER_CLEAR_CHANCE = 0.05;
+export type JokerOutcome = 0 | 1 | 2 | 3 | 4;
 export const CARD_BAG: readonly (CardType | null)[] = ['hammer', 'cross', null, null, null, null, null];
 
 // 카드 레벨: 그 카드를 쓴 횟수(경험치)를 채우면 카드 화면에서 코인을 내고 올린다. 오른 능력은 영구히 남는다

@@ -102,7 +102,7 @@ create or replace function public._rank(p_board text, p_period text, p_player bi
 language sql stable set search_path = '' as $$
   select jsonb_build_object(
     'rank', (select count(*) + 1 from public.scores o where o.board = s.board and o.period = s.period
-              and (o.score > s.score or (o.score = s.score and o.updated_at < s.updated_at))),
+              and (o.score > s.score or (o.score = s.score and (o.updated_at, o.player_id) < (s.updated_at, s.player_id)))),
     'total', (select count(*) from public.scores o where o.board = s.board and o.period = s.period),
     'best', s.score, 'period', s.period)
   from public.scores s where s.board = p_board and s.period = p_period and s.player_id = p_player
@@ -133,7 +133,7 @@ begin
   if p_mode is null or p_mode not in ('normal', 'daily', 'time') then raise exception 'bad_mode' using errcode = '22023'; end if;
   if p_score is null or p_turns is null or p_seconds is null
      or p_score < 1 or p_score > 50000000 or p_turns < 1 or p_turns > 100000
-     or p_score > p_turns * 30000 or p_seconds < p_turns / 4 then
+     or p_score > p_turns::bigint * 30000 or p_seconds < p_turns / 4 then
     raise exception 'implausible' using errcode = '22023';
   end if;
   if p_mode = 'daily' then
@@ -186,10 +186,10 @@ begin
     'total', (select count(*) from public.scores where board = p_board and period = per),
     'top', coalesce((
       select jsonb_agg(jsonb_build_object('rank', r.rk, 'nick', r.nickname, 'score', r.score, 'me', r.player_id = me.id) order by r.rk)
-      from (select s.player_id, s.score, p.nickname, row_number() over (order by s.score desc, s.updated_at) as rk
+      from (select s.player_id, s.score, p.nickname, row_number() over (order by s.score desc, s.updated_at, s.player_id) as rk
             from public.scores s join public.players p on p.id = s.player_id
             where s.board = p_board and s.period = per
-            order by s.score desc, s.updated_at limit lim) r), '[]'::jsonb),
+            order by s.score desc, s.updated_at, s.player_id limit lim) r), '[]'::jsonb),
     'me', case when me.id is null then null else public._rank(p_board, per, me.id) || jsonb_build_object('nick', me.nickname) end);
 end $$;
 

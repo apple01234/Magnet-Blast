@@ -5,7 +5,7 @@ import { MagnetGame, GOLD_HEX, HOLD, type Fx, type Block, type Piece, type Banne
 import { N, CARD_INFO, DAILY_PIECES, FEVER, HINT_COST } from '../data';
 import { skinById, hexToInt } from '../skins';
 import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
-import { profile, save, addCoins, dailyToday } from '../save';
+import { profile, save, addCoins, dailyToday, type PendingScore } from '../save';
 import { audio } from '../audio';
 import { ads } from '../monetization';
 import { ECONOMY } from '../config';
@@ -29,7 +29,7 @@ import { thisWeek, WEEKLY_REWARD } from '../weekly';
 const BX = 50, BY = 248, BS = 620, PAD = 11, CS = (BS - PAD * 2) / N;
 const TOUCH_DRAG_LIFT = CS * 0.65;
 const TX = 50, TY = BY + BS + 16, TW = 620, TH = 184, HOLD_W = 132;
-const HAND_Y = 1189, CARD_SC = 0.49, TOOLS_Y = 1229, TOOLS_EDGE = 60, TOOL_SIZE = 88;
+const HAND_Y = 1189, CARD_SC = 0.49, TOOLS_Y = 1229, TOOLS_EDGE = 60, TOOL_SIZE = 100, TOP_TOOL_Y = 58, TOP_TOOL_GAP = 112, TOP_TOOL_X = DW - 61;
 
 interface Particle { img: Phaser.GameObjects.Image; vx: number; vy: number; life: number; max: number; vr: number; spark: boolean; gravity: number; fade: boolean }
 interface Ring { img: Phaser.GameObjects.Image; t: number; max: number; r: number }
@@ -180,7 +180,9 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.root.add(this.dragLayer);
     setupView(this, (ox, oy, vw, vh) => {
       this.root.setPosition(ox, oy);
-      this.pauseBtn.setY(58 - oy);
+      this.pauseBtn.setY(TOP_TOOL_Y - oy);
+      this.hintBtn.setY(TOP_TOOL_Y - oy);
+      this.undoBtn.setY(TOP_TOOL_Y - oy);
       this.backdrop.resize(vw, vh);
     });
     this.bindInput();
@@ -281,8 +283,8 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.trayRefs = [null, null, null]; // 칸 너비가 바뀌었을 수 있으니 다시 그린다
     this.holdRef = null;
     const undo = this.g.undoLeft > 0, hint = m === 'normal' || m === 'stage' || m === 'zen' || m === 'weekly';
-    this.undoBtn.setVisible(undo).setPosition(lefty ? DW - TOOLS_EDGE : TOOLS_EDGE, TOOLS_Y);
-    this.hintBtn.setVisible(hint).setPosition(lefty ? TOOLS_EDGE : DW - TOOLS_EDGE, TOOLS_Y);
+    this.undoBtn.setVisible(undo).setX(TOOLS_EDGE);
+    this.hintBtn.setVisible(hint).setX(TOP_TOOL_X - TOP_TOOL_GAP);
     this.bossC.setVisible(!!this.g.stage?.boss);
     this.bossShown = '';
   }
@@ -332,7 +334,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   private buildHud() {
     const r = this.hud = this.add.container();
     this.root.add(r);
-    this.pauseBtn = button(this, BX + BS - TOOL_SIZE / 2 - 6, 58, TOOL_SIZE, TOOL_SIZE, '', () => this.openPause(), { color: C.blue, icon: 'k-pause', iconOnly: true }).setName('pause');
+    this.pauseBtn = button(this, TOP_TOOL_X, TOP_TOOL_Y, TOOL_SIZE, TOOL_SIZE, '', () => this.openPause(), { color: C.blue, icon: 'k-pause', iconOnly: true }).setName('pause');
     this.modeText = text(this, DW / 2, 96, '', 23, C.dim, { maxW: 420 });
     this.bestLabel = text(this, 670, 132, '', 19, C.dim, { origin: [1, 0.5], maxW: 180 });
     this.bestText = text(this, 670, 168, '', 33, C.text, { origin: [1, 0.5], maxW: 180 });
@@ -795,6 +797,15 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.backdrop.pulse(0xff7a1a, 0.9);
     this.feverPulse = 0;
   }
+  jokerClear() {
+    const face = this.add.image(DW / 2, BY + BS / 2, 'joker-face')
+      .setDisplaySize(184, 184).setName('jokerFace');
+    this.root.add(face);
+    this.root.bringToTop(this.dragLayer);
+    if (!reduced()) this.tweens.add({ targets: face, angle: { from: -12, to: 0 }, duration: 260, ease: 'Back.Out' });
+    this.time.delayedCall(620, () => face.destroy());
+  }
+
   // 올 클리어: 판 전체에 금빛 폭죽, 큰 섬광, 축하 징글
   allClear() {
     audio.sample('jingle_best', 0.9);
@@ -865,7 +876,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.handC.removeAll(true);
     this.cards = [];
     if (!g.hand.length) return;
-    const n = g.hand.length, gap = 100;
+    const n = g.hand.length, gap = 112;
     g.hand.forEach((type, i) => {
       const info = CARD_INFO[type];
       const x = DW / 2 + (i - (n - 1) / 2) * gap;
@@ -880,7 +891,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       // 카드 레벨 (Lv2 부터)
       const lv = g.cardLevel(type);
       if (lv > 1) c.add(text(this, 26, -45, String(lv), 18, C.yellowS, { stroke: '#1f1d1a', strokeW: 5 }).setName('cardLv'));
-      c.setSize(92, 130).setInteractive({ useHandCursor: true });
+      c.setSize(100, 130).setInteractive({ useHandCursor: true });
       c.setData('type', type);
       const cv: CardView = { c, shine, baseX: x, hover: false, i, type };
       c.on('pointerover', () => { cv.hover = true; });
@@ -1118,8 +1129,8 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (stageRes) { this.showStageResult(stageRes); return; } // 스테이지는 순위표에 보내지 않는다
     if (zen || weekly) { this.showGameOver(earned + bonus, bonus, newBest, null, records); return; }
     // 순위표에 보낸다 (결과는 게임 오버 창에 나중에 채운다)
-    const sent = submitScore({ mode: daily ? 'daily' : timed ? 'time' : 'normal', score: g.score, turns: Math.max(1, run.turns), seconds: Math.round(playMs / 1000), day: daily ? this.runDay : undefined });
-    this.showGameOver(earned + bonus, bonus, newBest, sent, records);
+    const pending: PendingScore = { mode: daily ? 'daily' : timed ? 'time' : 'normal', score: g.score, turns: Math.max(1, run.turns), seconds: Math.round(playMs / 1000), day: daily ? this.runDay : undefined };
+    this.showGameOver(earned + bonus, bonus, newBest, pending, records);
   }
 
   // 스테이지 결과: 별 기록과 보상(새로 딴 별마다 + 10·20·30 스테이지 첫 성공 보너스)을 저장
@@ -1203,7 +1214,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     profile.streak = { last: today, count: profile.streak.last === todayKey(y) ? profile.streak.count + 1 : profile.streak.last === today ? profile.streak.count : 1 };
   }
 
-  private showGameOver(coins: number, bonus: number, newBest: boolean, sent: Promise<ScoreSubmission> | null, records: { combo: boolean; chain: boolean; hit: boolean }) {
+  private showGameOver(coins: number, bonus: number, newBest: boolean, pending: PendingScore | null, records: { combo: boolean; chain: boolean; hit: boolean }) {
     const g = this.g, daily = this.mode === 'daily', timed = this.mode === 'time', zen = this.mode === 'zen', weekly = this.mode === 'weekly';
     // 광고·이어하기 버튼 수에 맞춰 창 높이를 정한다 (타임어택·무한·주간은 이어하기 없음)
     const showDouble = ads.rewardedAvailable() && coins > 0;
@@ -1248,27 +1259,47 @@ export class GameScene extends Phaser.Scene implements Fx {
     coinRow.add(coinText);
     if (bonus) coinRow.add(text(this, 0, 38, t(weekly ? 'over.weeklyBonus' : 'over.dailyBonus', { n: bonus }), 18, C.dim, { font: BODY, bold: true }));
     b.add(coinRow);
-    if (!sent) {
+    if (!pending) {
       const note = weekly ? t('over.weeklyNote', { n: profile.weekly.plays }) : t('over.zenNote', { n: g.runStats.turns });
       b.add(text(this, 0, T + 650, note, 20, C.dim, { font: BODY, bold: true, maxW: 500 }));
     }
     // 순위: 보내는 중 → 결과. 누르면 순위표로
-    if (sent) {
-      const rankBtn = button(this, 0, T + 650, 460, 64, t('over.rankSending'), () => { ads.afterGame(); this.scene.start('Rank', { tab: daily ? 'daily' : timed ? 'time' : 'weekly' }); }, { color: C.card, icon: 'k-trophy', size: 22 });
+    if (pending) {
+      let status: ScoreSubmission['status'] | 'sending' = 'sending';
+      const rankBtn = button(this, 0, T + 650, 460, 64, t('over.rankSending'), () => {
+        if (status === 'sending') return;
+        if (status === 'queued') { retry(); return; }
+        ads.afterGame();
+        this.scene.start('Rank', { tab: daily ? 'daily' : timed ? 'time' : 'weekly' });
+      }, { color: C.card, icon: 'k-trophy', size: 22 });
       rankBtn.setName('overRank');
       b.add(rankBtn);
-      sent.then((submission) => {
+      const update = (submission: ScoreSubmission) => {
         if (!rankBtn.scene) return;
+        status = submission.status;
         if (submission.status !== 'sent') {
-          rankBtn.setLabel(t(submission.status === 'rejected' ? 'over.rankRejected' : submission.status === 'queued' ? 'over.rankOffline' : 'title.rank'));
+          rankBtn.setLabel(t(submission.status === 'rejected' ? 'over.rankRejected' : submission.status === 'queued' ? 'over.rankSaved' : 'title.rank'));
           return;
         }
         const r = submission.result;
         const info = daily ? r.daily : timed ? r.time : r.weekly;
         rankBtn.setLabel(timed && info ? t('over.rankTime', { r: fmt(info.rank), n: fmt(info.total) })
           : daily && info ? t('over.rankDaily', { r: fmt(info.rank), n: fmt(info.total) })
-          : info && r.all ? t('over.rankNormal', { r: fmt(info.rank), a: fmt(r.all.rank) }) : t('over.rankOffline'));
+          : info && r.all ? t('over.rankNormal', { r: fmt(info.rank), a: fmt(r.all.rank) }) : t('title.rank'));
+      };
+      const retry = () => {
+        status = 'sending';
+        rankBtn.setLabel(t('over.rankSending'));
+        void submitScore(pending).then(update);
+      };
+      const reconnect = () => { if (status === 'queued' && !document.hidden) retry(); };
+      window.addEventListener('online', reconnect);
+      window.addEventListener('magnet-rank-resume', reconnect);
+      rankBtn.once('destroy', () => {
+        window.removeEventListener('online', reconnect);
+        window.removeEventListener('magnet-rank-resume', reconnect);
       });
+      retry();
     }
     let y = T + 720;
     if (showDouble || showRevive) ads.preload();

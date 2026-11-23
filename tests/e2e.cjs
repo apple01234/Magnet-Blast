@@ -117,8 +117,8 @@ async function desktop(browser) {
     g.seed(12);
     return { early: sample(0), middle: sample(8), late: sample(18), full, remaining };
   });
-  assert.strictEqual(cards.full, 3);
-  assert.strictEqual(cards.remaining, 4, '손패가 차 있으면 보장된 카드 순서를 소비하지 않음');
+  assert.strictEqual(cards.full, 5);
+  assert.strictEqual(cards.remaining, 2, '손패가 차 있으면 보장된 카드 순서를 소비하지 않음');
   assert.ok(cards.early.every((c) => ['hammer', 'cross', 'reroll'].includes(c)));
   assert.ok(cards.middle.some((c) => ['bomb', 'rotate', 'color', 'gravity'].includes(c)));
   assert.ok(cards.late.some((c) => ['joker', 'magnet', 'storm', 'vortex', 'laser'].includes(c)));
@@ -132,7 +132,7 @@ async function desktop(browser) {
   for (let i = 0; i + 7 <= draws.length; i++) {
     assert.ok(draws.slice(i, i + 7).some((card) => card === 'hammer' || card === 'cross'), '경계를 넘는 보상 7장에도 구조 카드가 나옴');
   }
-  console.log('  ✓ 일반 모드 카드 단계 해금, 손패 3장, 셔플백과 연속 7장 구간 검증');
+  console.log('  ✓ 일반 모드 카드 단계 해금, 손패 5장, 셔플백과 연속 7장 구간 검증');
 
   const diagonal = await page.evaluate(() => {
     const g = window.__mbScene.g, mode = g.mode;
@@ -167,6 +167,7 @@ async function desktop(browser) {
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, '#######.']);
   await hook(page, 'setTray', ['dot0', 'dot0', 'dot0']);
+  await page.evaluate(() => { window.__mbScene.g.rewardRoll = () => 0; });
   await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 7, 7));
   await idle(page);
   s = await state(page);
@@ -174,7 +175,8 @@ async function desktop(browser) {
   assert.ok(s.score >= 101, `라인 점수 ${s.score}`);
   assert.strictEqual(s.combo, 1);
   assert.strictEqual(s.runStats.lines, 1);
-  assert.deepStrictEqual(s.hand, ['hammer'], '일반 첫 줄은 망치 카드 보장');
+  assert.deepStrictEqual(s.hand, ['hammer'], '확률에 당첨되면 한 장만 지급');
+  await page.evaluate(() => { delete window.__mbScene.g.rewardRoll; });
   await waitState(page, 's => s.shownScore === s.score');
   assert.ok((await hook(page, 'profile')).achievements.first_line, '업적: 첫 줄');
   console.log(`  ✓ 라인 클리어 + 첫 카드·점수 카운터 + 업적 (score ${s.score})`);
@@ -255,6 +257,19 @@ async function desktop(browser) {
   assert.strictEqual(s.score, 340 + 340 * 1.5, `연쇄 점수 ${s.score}`);
   console.log(`  ✓ 자석 연쇄 배율 (score ${s.score})`);
 
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '....s.n.', EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ fixed: 'N' }]]);
+  await page.evaluate(() => { const g = window.__mbScene.g; g.rewardRoll = () => 0.40; });
+  await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 7, 3));
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.runStats.maxChain, 2);
+  assert.strictEqual(s.runStats.lines, 0);
+  assert.strictEqual(s.hand.length, 1, '두 번 연쇄하면 줄 없이도 보상 % 적용');
+  await page.evaluate(() => { delete window.__mbScene.g.rewardRoll; });
+  console.log('  ✓ 2연쇄 보상은 줄 클리어 없이도 판정');
+
   // 5) 대각선 척력
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, EMPTY, '..3.....', '...7....', EMPTY, EMPTY, EMPTY, EMPTY]);
@@ -327,7 +342,28 @@ async function desktop(browser) {
     else if (blocks < 4) seen.add('폭발');
   }
   assert.strictEqual(seen.size, 4, `조커 버프 ${[...seen]}`);
-  console.log(`  ✓ 조커 카드 4종 버프 (${[...seen].join(', ')})`);
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, '.#......', EMPTY, '...#....', '....#...', EMPTY, '......#.', EMPTY]);
+  await page.evaluate(() => {
+    const g = window.__mbScene.g;
+    g.board[1][1].ice = 1;
+    g.board[3][3].stone = true;
+    g.board[4][4].chain = true;
+    g.board[6][6].fuse = 2;
+    g.rewardRoll = () => 0;
+  });
+  await hook(page, 'giveCard', 'joker');
+  await page.waitForTimeout(520);
+  await clickCard(page, 0);
+  await idle(page);
+  s = await state(page);
+  assert.ok(s.board.every((row) => row === EMPTY));
+  assert.strictEqual(s.runStats.allClears, 1);
+  assert.strictEqual(s.runStats.ice, 1);
+  assert.strictEqual(s.runStats.stones, 1);
+  assert.strictEqual(s.runStats.defused, 1);
+  await page.evaluate(() => { delete window.__mbScene.g.rewardRoll; });
+  console.log(`  ✓ 조커 카드 5종 효과 (${[...seen].join(', ')}, 장애물 포함 올클리어)`);
 
   // 8-1) 나머지 카드 7종
   const useCard = async (type) => { await hook(page, 'giveCard', type); await page.waitForTimeout(520); await clickCard(page, 0); };
@@ -643,10 +679,22 @@ async function tutorial(browser) {
   await clickButton(page, 'cards');
   await waitFn(page, 'mb => mb.scenes().includes("Cards") && mb.button("cardsPractice")');
   await clickButton(page, 'cardsPractice');
-  for (let tier = 0; tier < 3; tier++) {
-    await clickButton(page, 'practiceHammer');
-    await clickButton(page, 'practiceUpgrade');
-  }
+  await clickButton(page, 'practiceLevel-10');
+  const demoCast = await hook(page, 'button', 'practiceCast');
+  const demoPrev = await hook(page, 'button', 'practicePrev');
+  const demoNext = await hook(page, 'button', 'practiceNext');
+  const demoScale = (demoNext.x - demoPrev.x) / 492;
+  const demoCell = (x, y) => ({ x: demoCast.x + (-216 + (x + 0.5) * 54) * demoScale, y: demoCast.y + (-313 + (y + 0.5) * 54 - 359) * demoScale });
+  await mouseDrag(page, demoCast, demoCell(3, 3));
+  await waitFn(page, "mb => mb.texts().includes('Try again')");
+  await clickButton(page, 'practiceNext'); // Paint
+  const colorTarget = demoCell(3, 3);
+  await page.mouse.click(colorTarget.x, colorTarget.y);
+  await waitFn(page, "mb => mb.texts().includes('Try again')");
+  await clickButton(page, 'practiceNext'); // Joker
+  await clickButton(page, 'practiceJoker-4');
+  await clickButton(page, 'practiceCast');
+  await waitFn(page, "mb => mb.texts().includes('Try again')");
   await clickButton(page, 'practiceDone');
   const afterPractice = await hook(page, 'profile');
   for (const k of ['coins', 'cardXp', 'cardLv']) assert.deepStrictEqual(afterPractice[k], after[k], '실습은 실제 자산의 변경 없음');
@@ -868,7 +916,7 @@ async function mobile(browser) {
   const pausePos = await hook(page, 'button', 'pause');
   const hintPos = await hook(page, 'button', 'hint');
   assert.ok(pausePos.x > 390 * 0.8 && pausePos.y > 75 && pausePos.y < 95, '정지는 안전 영역의 오른쪽 위');
-  assert.ok(hintPos.y > 844 * 0.8 && hintPos.x > 390 * 0.8, '힌트는 오른쪽 아래');
+  assert.ok(Math.abs(hintPos.y - pausePos.y) < 2 && hintPos.x < pausePos.x && pausePos.x - hintPos.x > 44, '힌트와 정지는 우상단에 나란히');
   await page.touchscreen.tap(pausePos.x, pausePos.y);
   await waitState(page, 's => s.paused');
   await clickButton(page, 'resume');
@@ -1017,7 +1065,7 @@ async function ranking(browser) {
   await clickButton(page, 'tab-weekly');
   await waitFn(page, "mb => mb.texts().includes(\"Couldn't connect. Check your internet.\")");
   await over('normal', 20000);
-  await waitFn(page, "mb => mb.texts().includes('Rankings unavailable right now')");
+  await waitFn(page, "mb => mb.texts().includes('Score saved · tap to retry')");
   prof = await hook(page, 'profile');
   assert.strictEqual(prof.rankPending.length, 1, '못 보낸 점수 보관');
   fake.offline = false;
@@ -1032,10 +1080,10 @@ async function ranking(browser) {
   fake.submitUnavailable = true;
   try {
     await over('normal', 22000);
-    await waitFn(page, "mb => mb.profile().rankPending.length === 1");
+    await waitFn(page, "mb => mb.texts().includes('Score saved · tap to retry')");
   } finally { fake.submitUnavailable = false; }
   fake.calls.length = 0;
-  await hook(page, 'go', 'Title');
+  await clickButton(page, 'overRank');
   await waitFn(page, "mb => mb.profile().rankPending.length === 0");
   assert.ok(fake.calls.some(({ fn, body }) => fn === 'submit_score' && body.p_score >= 22000));
   await over('normal', 3600, { turns: 80 });
@@ -1262,6 +1310,25 @@ async function cardLevels(browser) {
   pr = await prof();
   assert.deepStrictEqual(pr.cardLv, { hammer: 7, bomb: 1 });
   console.log('  ✓ 이전 저장의 카드 레벨 이어받기');
+
+  await hook(page, 'setProfile', { coins: 4000, cardXp: { hammer: 9, bomb: 5 }, cardLv: {} });
+  await hook(page, 'go', 'Cards');
+  await clickButton(page, 'bulkUpgrade');
+  await waitFn(page, "mb => mb.texts().includes('2 cards • 950 coins')");
+  await clickButton(page, 'bulkCancel');
+  assert.strictEqual((await hook(page, 'profile')).coins, 4000);
+  await clickButton(page, 'bulkUpgrade');
+  await clickButton(page, 'bulkConfirm');
+  await waitFn(page, "mb => mb.profile().cardLv.hammer === 4 && mb.profile().cardLv.bomb === 3");
+  assert.strictEqual((await hook(page, 'profile')).coins, 3050, '열린 모든 레벨을 한 번 결제');
+  await hook(page, 'setProfile', { coins: 0, cardLv: {}, cardXp: { hammer: 9 } });
+  await hook(page, 'go', 'Title');
+  await hook(page, 'go', 'Cards');
+  await clickButton(page, 'bulkUpgrade');
+  await clickButton(page, 'bulkConfirm');
+  assert.deepStrictEqual((await hook(page, 'profile')).cardLv, {});
+  await clickButton(page, 'bulkCancel');
+  console.log('  ✓ 일괄 강화 총비용 표시, 취소, 다중 레벨과 코인 부족');
   await ctx.close();
   return errors;
 }

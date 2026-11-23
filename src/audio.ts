@@ -8,7 +8,7 @@ import type { SoundName } from './logic';
 
 export const SAMPLE_KEYS = [
   'ui_click', 'ui_back', 'ui_toggle', 'ui_error', 'ui_buy', 'drop', 'crush', 'shatter', 'snap', 'card_use', 'card_get', 'coin',
-  'jingle_achieve', 'jingle_best', 'jingle_over', 'jingle_reward',
+  'jingle_achieve', 'jingle_best', 'jingle_over', 'jingle_reward', 'joker_laugh',
 ] as const;
 export type SampleKey = typeof SAMPLE_KEYS[number];
 // 배경음악은 스킨마다 타이틀용·게임용 두 곡. 파일 이름은 bgm_<스킨>_<title|game>.mp3
@@ -274,6 +274,7 @@ export const audio = {
       case 'pluck': return synth.pluck(a);
       case 'land': return synth.land();
       case 'whoosh': return this.sample('card_use', 0.6);
+      case 'laugh': return this.sample('joker_laugh', 0.78);
       case 'over': synth.over(); return this.sample('jingle_over', 0.8);
     }
   },

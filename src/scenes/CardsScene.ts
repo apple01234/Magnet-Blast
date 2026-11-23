@@ -2,11 +2,11 @@
 // 쓴 횟수를 다 채운 카드는 코인을 내고 레벨을 올린다
 import Phaser from 'phaser';
 import { CARD_INFO, CARD_TYPES, CARD_XP, CARD_MAX_LV, type CardType } from '../data';
-import { cardXp, levelOf, perksAt, nextPerk, canLevel, levelCost, buyLevel } from '../cards';
+import { cardXp, levelOf, perksAt, nextPerk, canLevel, levelCost, buyLevel, bulkUpgradePlan, buyBulkLevels } from '../cards';
 import { profile } from '../save';
 import { audio } from '../audio';
 import { Backdrop } from '../backdrop';
-import { DW, ZOOM, C, BODY, text, button, inkBox, roundRect, setupView, coinPill, toast, fmt } from '../ui';
+import { DW, ZOOM, C, BODY, text, button, inkBox, roundRect, setupView, coinPill, toast, fmt, modal } from '../ui';
 import { t, type Key } from '../i18n';
 import { checkAchievements, ctxFrom, achName } from '../achievements';
 import { MagnetGame } from '../logic';
@@ -20,7 +20,7 @@ export class CardsScene extends Phaser.Scene {
   private scrollPos = () => 0;
   constructor() { super('Cards'); }
 
-  create(data: { leveled?: CardType; ach?: string[][]; scroll?: number } = {}) {
+  create(data: { leveled?: CardType; bulk?: number; ach?: string[][]; scroll?: number } = {}) {
     // Phaser 는 다음에 데이터 없이 이 화면을 열 때 지난 데이터를 다시 넘긴다. 레벨 업 알림·스크롤 위치가 되살아나지 않게 비운다
     this.sys.settings.data = {};
     this.backdrop = new Backdrop(this);
@@ -51,15 +51,24 @@ export class CardsScene extends Phaser.Scene {
     head.add(text(this, DW / 2, 107, t('cards.sub'), 20, C.dim, { font: BODY, bold: true, maxW: 650 }));
     let practicing = false;
     const practiceCue = this.add.container();
-    const practice = button(this, DW / 2, 164, 348, 64, t('cards.practice'), () => {
+    const openPractice = (type: CardType) => {
       if (practicing) return;
       practicing = true;
       vel = 0;
       visitMenuStop('cards');
       practiceCue.setVisible(false);
-      openCardPractice(this, () => { practicing = false; });
-    }, { color: C.yellow, icon: 'gi-flat-hammer', size: 25 }).setName('cardsPractice');
-    head.add([practice, practiceCue]);
+      openCardPractice(this, type, () => { practicing = false; });
+    };
+    const practice = button(this, 207, 164, 306, 64, t('cards.practice'), () => openPractice('hammer'),
+      { color: C.yellow, icon: 'gi-flat-hammer', size: 25 }).setName('cardsPractice');
+    const bulk = button(this, 520, 164, 282, 64, t('cards.bulk'), () => {
+      if (practicing) return;
+      practicing = true;
+      vel = 0;
+      this.confirmBulk(() => { practicing = false; });
+    }, { color: C.blue, icon: 'gi-two-coins', size: 25 }).setName('bulkUpgrade');
+    bulk.setEnabled(bulkUpgradePlan().count > 0);
+    head.add([practice, bulk, practiceCue]);
     if (menuTourStop() === 'cards') tapCue(this, practiceCue, practice);
 
     // 끌어서 밀기. 10px 넘게 움직였으면 손을 뗄 때 버튼이 눌리지 않게 한다
@@ -86,8 +95,8 @@ export class CardsScene extends Phaser.Scene {
       const xp = cardXp(type), lv = levelOf(type), max = lv >= CARD_MAX_LV, ready = canLevel(type);
       const row = this.add.container(0, y).setName('cardRow-' + type);
       row.add(inkBox(this.add.graphics(), 36, -63, DW - 78, 126, C.card, { shadow: 5, line: 3 }));
-      row.add(this.add.image(100, 0, `card-${info.color}`).setScale(0.4));
-      row.add(this.add.image(99, -4, info.icon).setDisplaySize(38, 38).setTint(C.ink));
+      row.add(button(this, 98, 0, 88, 92, '', () => { if (!this.moved) openPractice(type); },
+        { color: C.paper2, icon: info.icon, iconOnly: true }).setName('try-' + type));
       const nameT = text(this, 166, -34, t(`card.${type}` as Key), 28, C.text, { origin: [0, 0.5], maxW: 280 });
       row.add(nameT);
       const lvText = max ? t('cards.max') : ready ? t('cards.lvUp', { a: lv, b: lv + 1 }) : t('cards.lv', { n: lv });
@@ -123,8 +132,39 @@ export class CardsScene extends Phaser.Scene {
       const type = data.leveled, lv = levelOf(type), perks = perksAt(type, lv);
       toast(this, t('toast.cardLevel', { card: t(`card.${type}` as Key), n: lv }), perks[perks.length - 1], CARD_INFO[type].icon);
     }
+    if (data.bulk) toast(this, t('cards.bulkApplied', { n: data.bulk }));
     // 레벨 업으로 달성한 업적 (카드 알림 다음에)
     (data.ach ?? []).forEach((n, k) => this.time.delayedCall(2600 * (k + 1), () => { toast(this, n[0], n[1]); audio.sample('jingle_achieve', 0.7); }));
+  }
+
+  private confirmBulk(onClose: () => void) {
+    const plan = bulkUpgradePlan();
+    const m = modal(this, 610, 375, 160);
+    const close = () => { m.close(); onClose(); };
+    const price = t('cards.bulkCost', { n: plan.count, coins: fmt(plan.cost) });
+    const missing = Math.max(0, plan.cost - profile.coins);
+    m.box.add([
+      text(this, 0, -110, t('cards.bulkConfirm'), 34, C.text, { wrap: 520, maxW: 540 }),
+      text(this, 0, -4, price, 28, C.text, { maxW: 530 }),
+      button(this, -136, 108, 230, 68, t('common.close'), close, { color: C.paper2, size: 24 }).setName('bulkCancel'),
+      button(this, 136, 108, 230, 68, t('cards.confirm'), () => {
+        if (!buyBulkLevels(plan)) {
+          m.close();
+          if (bulkUpgradePlan().count) this.confirmBulk(onClose);
+          else onClose();
+          return;
+        }
+        close();
+        audio.ui('buy');
+        audio.sample('jingle_achieve', 0.6);
+        this.scene.restart({ bulk: plan.count, ach: this.upgradeAchievements(), scroll: this.scrollPos() });
+      }, { color: C.yellow, size: 24 }).setName('bulkConfirm').setEnabled(!missing),
+    ]);
+    if (missing) m.box.add(text(this, 0, 40, t('toast.noCoinsSub', { n: fmt(missing) }), 22, C.redS, { maxW: 510 }));
+  }
+
+  private upgradeAchievements() {
+    return checkAchievements(ctxFrom(MagnetGame.emptyStats(), 0)).map((a) => [achName(a), t('toast.achievement', { n: a.reward })]);
   }
 
   private levelUp(type: CardType) {
@@ -136,8 +176,7 @@ export class CardsScene extends Phaser.Scene {
     }
     audio.ui('buy');
     audio.sample('jingle_achieve', 0.6);
-    const ach = checkAchievements(ctxFrom(MagnetGame.emptyStats(), 0)).map((a) => [achName(a), t('toast.achievement', { n: a.reward })]);
-    this.scene.restart({ leveled: type, ach, scroll: this.scrollPos() });
+    this.scene.restart({ leveled: type, ach: this.upgradeAchievements(), scroll: this.scrollPos() });
   }
 
   update(_t: number, dt: number) { this.backdrop.update(dt); this.inertia(dt); }

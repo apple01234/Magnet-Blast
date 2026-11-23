@@ -67,6 +67,17 @@ r = await call('get_leaderboard', { p_board: 'daily', p_day: today, p_secret: A 
 assert.deepStrictEqual(r.body.top.map((x) => [x.nick, x.score, x.me]), [['Magnet', 800, true]]);
 console.log('  ✓ 말이 안 되는 점수·날짜 거절, 일일 도전·타임어택');
 
+const normal = (secret, score) => call('submit_score', { p_secret: secret, p_nick: 'Test', p_mode: 'normal', p_score: score, p_turns: 20, p_seconds: 15 });
+assert.equal((await normal(A, 12000)).body.all.best, 12000);
+assert.equal((await normal(A, 1000)).body.all.best, 12000);
+assert.equal((await normal(A, 12000)).body.all.best, 12000);
+assert.equal((await normal(B, 12000)).body.all.best, 12000);
+await q("update public.scores set updated_at = '2026-11-23T12:00:00Z' where board = 'all' and score = 12000", []);
+const tie = (await call('get_leaderboard', { p_board: 'all', p_secret: B })).body;
+assert.deepEqual(tie.top.slice(0, 2).map(row => [row.nick, row.rank]), [['Magnet', 1], ['Polar', 2]]);
+assert.equal(tie.me.rank, 2);
+console.log('  ✓ 낮거나 같은 기록은 덮어쓰지 않고 동점에서도 내 순위와 목록 순서가 일치');
+
 r = await call('get_leaderboard', null, 'OPTIONS');
 assert.deepStrictEqual([r.status, r.cors], [204, '*']);
 assert.strictEqual((await call('drop_tables', {})).status, 404);

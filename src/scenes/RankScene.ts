@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { profile } from '../save';
 import { todayKey } from '../rng';
 import { Backdrop } from '../backdrop';
-import { getBoard, myNick, setNick, type Board, type BoardData } from '../ranking';
+import { flushPending, getBoard, myNick, setNick, type Board, type BoardData } from '../ranking';
 import { DW, C, BODY, text, button, inkBox, inkOn, fmt, hex, setupView } from '../ui';
 import { audio } from '../audio';
 import { t, lang } from '../i18n';
@@ -17,6 +17,8 @@ export class RankScene extends Phaser.Scene {
   private tab: Board = 'weekly';
   private list!: Phaser.GameObjects.Container;
   private req = 0;
+  private fetching = false;
+  private loaded = false;
 
   constructor() { super('Rank'); }
 
@@ -43,22 +45,44 @@ export class RankScene extends Phaser.Scene {
     const nameText = text(this, 48, 1200, t('rank.nick', { n: myNick() }) + (title ? `  [${title}]` : ''), 22, C.text, { origin: [0, 0.5], font: BODY, bold: true, maxW: 440 });
     r.add(nameText);
     r.add(button(this, DW - 130, 1200, 200, 66, t('rank.change'), () => this.changeNick(nameText), { color: C.yellow, size: 24 }).setName('nickChange'));
-    this.fetchBoard();
+    this.fetching = this.loaded = false;
+    const refresh = () => { if (!document.hidden && this.sys.isActive()) void this.fetchBoard(true); };
+    const reconnect = () => { if (!document.hidden) void flushPending().then(refresh); };
+    window.addEventListener('online', reconnect);
+    window.addEventListener('magnet-rank-resume', reconnect);
+    document.addEventListener('visibilitychange', reconnect);
+    this.time.addEvent({ delay: 30000, loop: true, callback: refresh });
+    this.events.once('shutdown', () => {
+      this.req++;
+      window.removeEventListener('online', reconnect);
+      window.removeEventListener('magnet-rank-resume', reconnect);
+      document.removeEventListener('visibilitychange', reconnect);
+    });
+    void this.fetchBoard().then(() => {
+      if (this.sys.isActive() && profile.rankPending.length) reconnect();
+    });
   }
 
-  private async fetchBoard() {
+  private async fetchBoard(background = false) {
+    if (this.fetching || !this.list.scene) return;
+    this.fetching = true;
     const id = ++this.req;
-    this.list.removeAll(true);
-    this.list.add(text(this, DW / 2, 600, t('rank.loading'), 28, C.dim));
+    if (!background || !this.loaded) {
+      this.list.removeAll(true);
+      this.list.add(text(this, DW / 2, 600, t('rank.loading'), 28, C.dim));
+    }
     let data: BoardData | null = null;
     try { data = await getBoard(this.tab, this.tab === 'daily' ? todayKey() : undefined, ROWS); } catch { /* 아래에서 연결 실패로 표시 */ }
-    if (id !== this.req || !this.list.scene) return; // 그 사이 탭을 바꿨거나 화면을 나감
+    if (id !== this.req || !this.list.scene) return;
+    this.fetching = false;
+    if (!data && background && this.loaded) return;
     this.list.removeAll(true);
     if (!data) {
       this.list.add(text(this, DW / 2, 560, t('rank.offline'), 26, C.dim, { font: BODY, bold: true, maxW: 600 }));
       this.list.add(button(this, DW / 2, 650, 240, 72, t('rank.retry'), () => this.fetchBoard(), { color: C.blue, size: 28 }).setName('rankRetry'));
       return;
     }
+    this.loaded = true;
     if (!data.top.length) this.list.add(text(this, DW / 2, 560, t('rank.empty'), 26, C.dim, { font: BODY, bold: true, maxW: 600 }).setName('rankEmpty'));
     const medal = [C.yellow, 0xc9c9d1, 0xd9905a];
     data.top.forEach((row, i) => {
