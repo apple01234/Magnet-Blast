@@ -3,7 +3,7 @@
 const HOST = 'https://magnet-blast-pi.vercel.app/api/rpc';
 
 function createFake() {
-  const fake = { calls: [], offline: false, players: new Map(), boards: new Map() };
+  const fake = { calls: [], offline: false, submitUnavailable: false, players: new Map(), boards: new Map() };
   const BOTS = [['MagnetQueen', 9000], ['Bob', 300]];
   const rows = (board, period) => {
     const key = board + '|' + period;
@@ -30,8 +30,8 @@ function createFake() {
   };
   const fns = {
     submit_score(b) {
+      if (b.p_score < 1 || b.p_score > b.p_turns * 30000 || b.p_seconds < Math.trunc(b.p_turns / 4)) throw 'implausible';
       if (!fake.players.has(b.p_secret)) { if (bad(b.p_nick)) throw 'bad_nick'; fake.players.set(b.p_secret, unique(b.p_nick.trim())); }
-      if (b.p_score < 1 || b.p_score > b.p_turns * 30000) throw 'implausible';
       const nick = fake.players.get(b.p_secret);
       if (b.p_mode === 'daily') { upsert('daily', b.p_day, b.p_secret, b.p_score); return { nick, daily: rankOf('daily', b.p_day, b.p_secret) }; }
       if (b.p_mode === 'time') { upsert('time', 'W', b.p_secret, b.p_score); return { nick, time: rankOf('time', 'W', b.p_secret) }; }
@@ -63,6 +63,9 @@ function createFake() {
     if (fake.offline || !fn || !fns[fn]) return route.abort('internetdisconnected');
     const body = JSON.parse(req.postData() || '{}');
     fake.calls.push({ fn, body });
+    if (fn === 'submit_score' && fake.submitUnavailable) {
+      return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'not_configured' }) });
+    }
     try {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fns[fn](body)) });
     } catch (msg) {

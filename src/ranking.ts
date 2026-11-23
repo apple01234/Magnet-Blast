@@ -6,6 +6,7 @@ import { profile, save, type PendingScore } from './save';
 export type Board = 'daily' | 'weekly' | 'all' | 'time';
 export interface RankInfo { rank: number; total: number; best: number; period: string }
 export interface SubmitResult { nick: string; daily?: RankInfo; weekly?: RankInfo; all?: RankInfo; time?: RankInfo }
+export type ScoreSubmission = { status: 'sent'; result: SubmitResult } | { status: 'empty' | 'queued' | 'rejected' };
 export interface BoardRow { rank: number; nick: string; score: number; me: boolean }
 export interface BoardData { board: Board; period: string; total: number; top: BoardRow[]; me: (RankInfo & { nick: string }) | null }
 
@@ -38,8 +39,12 @@ async function rpc<T>(fn: string, body: object): Promise<T> {
       body: JSON.stringify(body),
     });
     const data = await r.json().catch(() => null);
-    // 서버가 거절한 이유(bad_nick, implausible …)는 RankError, 연결 문제는 그냥 Error
-    if (!r.ok) throw new RankError(data?.message || String(r.status));
+    if (!r.ok) {
+      const message = data?.message || String(r.status);
+      if (r.status >= 500 || r.status === 429 || message === 'rate_limited') throw new Error(message);
+      throw new RankError(message);
+    }
+    if (!data) throw new Error('missing_rank_response');
     return data as T;
   } finally {
     clearTimeout(timer);
@@ -57,16 +62,15 @@ const send = async (p: PendingScore) => {
 };
 
 // 판이 끝나면 점수를 보낸다. 연결이 안 되면 저장해 두었다가 나중에 다시 보낸다 (서버는 최고 점수만 남김)
-export async function submitScore(p: PendingScore): Promise<SubmitResult | null> {
-  if (p.score <= 0) return null;
+export async function submitScore(p: PendingScore): Promise<ScoreSubmission> {
+  if (p.score <= 0) return { status: 'empty' };
   try {
-    return await send(p);
+    return { status: 'sent', result: await send(p) };
   } catch (e) {
-    if (!(e instanceof RankError)) {
-      profile.rankPending = [...profile.rankPending, p].sort((a, b) => b.score - a.score).slice(0, 10);
-      save();
-    }
-    return null;
+    if (e instanceof RankError) return { status: 'rejected' };
+    profile.rankPending = [...profile.rankPending, p].sort((a, b) => b.score - a.score).slice(0, 10);
+    save();
+    return { status: 'queued' };
   }
 }
 
@@ -79,7 +83,7 @@ export async function flushPending() {
     while (profile.rankPending.length) {
       const p = profile.rankPending[0];
       try { await send(p); } catch (e) { if (!(e instanceof RankError)) break; } // 연결 문제면 다음에, 거절이면 버린다
-      profile.rankPending = profile.rankPending.slice(1);
+      profile.rankPending = profile.rankPending.filter((score) => score !== p);
       save();
     }
   } finally {

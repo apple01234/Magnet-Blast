@@ -219,6 +219,7 @@ export const ko: Dict = {
   'nick.taken': '이미 다른 사람이 쓰는 이름이에요. 다른 이름을 써 주세요.',
   'over.rankSending': '점수 보내는 중...',
   'over.rankOffline': '지금은 순위표에 연결할 수 없어요',
+  'over.rankRejected': '순위표에 등록할 수 없는 점수예요',
   'over.rankDaily': '일일 도전 {r}위 / {n}명',
   'over.rankNormal': '이번 주 {r}위   역대 {a}위',
   'title.cards': '카드',

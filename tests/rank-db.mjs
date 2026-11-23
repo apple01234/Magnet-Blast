@@ -35,6 +35,8 @@ assert.strictEqual(r.status, 200);
 assert.deepStrictEqual(r.body.me && [r.body.me.nick, r.body.me.rank, r.body.me.best], ['OldTimer', 1, 4200], JSON.stringify(r.body));
 console.log('  ✓ 옮겨 온 플레이어가 같은 비밀값으로 이어짐');
 
+r = await call('submit_score', { p_secret: A, p_nick: 'Magnet', p_mode: 'normal', p_score: 3573, p_turns: 26, p_seconds: 0 });
+assert.deepStrictEqual([r.status, r.body.message], [400, 'implausible'], '플레이 시간이 0으로 잘못 전송된 점수는 거절');
 r = await call('submit_score', { p_secret: A, p_nick: 'Magnet', p_mode: 'normal', p_score: 5000, p_turns: 100, p_seconds: 200 });
 assert.strictEqual(r.status, 200, JSON.stringify(r.body));
 assert.strictEqual(r.body.nick, 'Magnet');

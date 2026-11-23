@@ -219,6 +219,7 @@ export const bn: Dict = {
   'nick.taken': 'এই নামটা আগেই অন্য কেউ নিয়েছে। অন্য নাম দাও।',
   'over.rankSending': 'স্কোর পাঠানো হচ্ছে...',
   'over.rankOffline': 'এখন র‍্যাঙ্কিং পাওয়া যাচ্ছে না',
+  'over.rankRejected': 'স্কোরটি গ্রহণ করা যায়নি',
   'over.rankDaily': 'আজকের: {n} জনের মধ্যে #{r}',
   'over.rankNormal': 'এই সপ্তাহ #{r}   সর্বকালের #{a}',
   'title.cards': 'কার্ড',

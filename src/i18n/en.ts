@@ -218,6 +218,7 @@ export const en = {
   'nick.taken': 'Someone already has that name. Try another one.',
   'over.rankSending': 'Sending your score...',
   'over.rankOffline': 'Rankings unavailable right now',
+  'over.rankRejected': 'Score could not be accepted',
   'over.rankDaily': 'Daily rank #{r} of {n}',
   'over.rankNormal': 'This week #{r}   All-time #{a}',
   'title.cards': 'Cards',

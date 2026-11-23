@@ -220,6 +220,7 @@ export const hi: Dict = {
   'nick.taken': 'यह नाम पहले से किसी और का है। कोई और नाम आज़माओ।',
   'over.rankSending': 'स्कोर भेजा जा रहा है...',
   'over.rankOffline': 'अभी रैंकिंग उपलब्ध नहीं है',
+  'over.rankRejected': 'स्कोर स्वीकार नहीं हुआ',
   'over.rankDaily': 'आज: {n} में से #{r}',
   'over.rankNormal': 'इस हफ़्ते #{r}   अब तक #{a}',
   'title.cards': 'कार्ड',

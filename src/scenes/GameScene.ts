@@ -16,7 +16,7 @@ import { openSettings } from '../settings';
 import { Tutorial } from '../tutorial';
 import { DW, C, FONT, BODY, text, button, modal, toast, inkBox, inkOn, hex, reduced, lowSpec, fmt, easeOut, setupView, type Button } from '../ui';
 import { t, lang, type Key } from '../i18n';
-import { submitScore, type SubmitResult } from '../ranking';
+import { submitScore, type ScoreSubmission } from '../ranking';
 import { levelOf, gainCardXp } from '../cards';
 import { cardCellCenter, drawCardScope, drawCardSlot, drawCardPixels } from '../cardVisuals';
 import { recordRun, missionText, MISSION_BONUS } from '../missions';
@@ -1077,8 +1077,11 @@ export class GameScene extends Phaser.Scene implements Fx {
     const missions = recordRun({ mode: this.mode, score: g.score, run, delta, first: !prev.counted, won: g.stageWon });
     const tot = profile.totals;
     const records = { combo: run.maxCombo > tot.maxCombo && run.maxCombo >= 3, chain: run.maxChain > tot.maxChain && run.maxChain >= 3, hit: run.bestHit > tot.bestHit && tot.games > 0 };
-    profile.totals = { ...addRun(tot, delta), games: tot.games + (prev.counted ? 0 : 1), playMs: tot.playMs + Math.round(performance.now() - this.runStart) };
-    this.runStart = performance.now();
+    const endedAt = performance.now();
+    const elapsedMs = Math.round(endedAt - this.runStart);
+    const playMs = prev.playMs + elapsedMs;
+    profile.totals = { ...addRun(tot, delta), games: tot.games + (prev.counted ? 0 : 1), playMs: tot.playMs + elapsedMs };
+    this.runStart = endedAt;
     const coinTarget = Math.floor(g.score * ECONOMY.coinsPerScore * (zen ? 0.5 : 1));
     const earned = stageRes ? 0 : coinTarget - prev.coins; // 스테이지는 점수 코인 대신 별 보상
     let bonus = 0;
@@ -1099,7 +1102,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     } else if (timed) {
       if (g.score > profile.timeBest) { profile.timeBest = g.score; newBest = true; }
     } else if (!stageRes && g.score > profile.best) { profile.best = g.score; newBest = true; }
-    this.committed = { ...run, coins: coinTarget, counted: true };
+    this.committed = { ...run, coins: coinTarget, counted: true, playMs };
     addCoins(earned + bonus);
     save();
     const got = checkAchievements(ctxFrom(MagnetGameStatsZero(), g.score, daily, this.mode));
@@ -1115,7 +1118,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (stageRes) { this.showStageResult(stageRes); return; } // 스테이지는 순위표에 보내지 않는다
     if (zen || weekly) { this.showGameOver(earned + bonus, bonus, newBest, null, records); return; }
     // 순위표에 보낸다 (결과는 게임 오버 창에 나중에 채운다)
-    const sent = submitScore({ mode: daily ? 'daily' : timed ? 'time' : 'normal', score: g.score, turns: Math.max(1, run.turns), seconds: Math.round((performance.now() - this.runStart) / 1000), day: daily ? this.runDay : undefined });
+    const sent = submitScore({ mode: daily ? 'daily' : timed ? 'time' : 'normal', score: g.score, turns: Math.max(1, run.turns), seconds: Math.round(playMs / 1000), day: daily ? this.runDay : undefined });
     this.showGameOver(earned + bonus, bonus, newBest, sent, records);
   }
 
@@ -1200,7 +1203,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     profile.streak = { last: today, count: profile.streak.last === todayKey(y) ? profile.streak.count + 1 : profile.streak.last === today ? profile.streak.count : 1 };
   }
 
-  private showGameOver(coins: number, bonus: number, newBest: boolean, sent: Promise<SubmitResult | null> | null, records: { combo: boolean; chain: boolean; hit: boolean }) {
+  private showGameOver(coins: number, bonus: number, newBest: boolean, sent: Promise<ScoreSubmission> | null, records: { combo: boolean; chain: boolean; hit: boolean }) {
     const g = this.g, daily = this.mode === 'daily', timed = this.mode === 'time', zen = this.mode === 'zen', weekly = this.mode === 'weekly';
     // 광고·이어하기 버튼 수에 맞춰 창 높이를 정한다 (타임어택·무한·주간은 이어하기 없음)
     const showDouble = ads.rewardedAvailable() && coins > 0;
@@ -1254,9 +1257,13 @@ export class GameScene extends Phaser.Scene implements Fx {
       const rankBtn = button(this, 0, T + 650, 460, 64, t('over.rankSending'), () => { ads.afterGame(); this.scene.start('Rank', { tab: daily ? 'daily' : timed ? 'time' : 'weekly' }); }, { color: C.card, icon: 'k-trophy', size: 22 });
       rankBtn.setName('overRank');
       b.add(rankBtn);
-      sent.then((r) => {
+      sent.then((submission) => {
         if (!rankBtn.scene) return;
-        if (!r) { rankBtn.setLabel(t(g.score > 0 ? 'over.rankOffline' : 'title.rank')); return; }
+        if (submission.status !== 'sent') {
+          rankBtn.setLabel(t(submission.status === 'rejected' ? 'over.rankRejected' : submission.status === 'queued' ? 'over.rankOffline' : 'title.rank'));
+          return;
+        }
+        const r = submission.result;
         const info = daily ? r.daily : timed ? r.time : r.weekly;
         rankBtn.setLabel(timed && info ? t('over.rankTime', { r: fmt(info.rank), n: fmt(info.total) })
           : daily && info ? t('over.rankDaily', { r: fmt(info.rank), n: fmt(info.total) })
@@ -1286,6 +1293,7 @@ export class GameScene extends Phaser.Scene implements Fx {
         if (!(await ads.showRewarded(t('ad.revive')))) { rv.setEnabled(true); this.adFailToast(); return; }
         m.close();
         this.overModal = null;
+        this.runStart = performance.now();
         this.g.revive();
       }, { color: C.green, icon: 'k-video', size: 26 });
       rv.setName('revive');
@@ -1719,7 +1727,7 @@ function sinceCommit(r: RunStats, c: RunStats): RunStats {
 }
 
 function MagnetGameStatsZero() {
-  return { ...MagnetGame.emptyStats(), coins: 0, counted: false };
+  return { ...MagnetGame.emptyStats(), coins: 0, counted: false, playMs: 0 };
 }
 
 const hexInt = (css: string) => parseInt(css.slice(1), 16);

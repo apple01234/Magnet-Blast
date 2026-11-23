@@ -220,6 +220,7 @@ export const ar: Dict = {
   'nick.taken': 'هذا الاسم مستخدم بالفعل. جرّب اسمًا آخر.',
   'over.rankSending': 'جارٍ إرسال نتيجتك...',
   'over.rankOffline': 'الترتيب غير متاح الآن',
+  'over.rankRejected': 'تعذّر قبول النتيجة',
   'over.rankDaily': 'اليومي: #{r} من {n}',
   'over.rankNormal': 'هذا الأسبوع #{r}   كل الأوقات #{a}',
   'title.cards': 'البطاقات',

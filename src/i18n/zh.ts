@@ -219,6 +219,7 @@ export const zh: Dict = {
   'nick.taken': '这个名字已经有人用了，换一个吧。',
   'over.rankSending': '正在提交分数...',
   'over.rankOffline': '暂时无法连接排行榜',
+  'over.rankRejected': '成绩未获接受',
   'over.rankDaily': '每日挑战 第{r}名 / 共{n}人',
   'over.rankNormal': '本周 第{r}名   历史 第{a}名',
   'title.cards': '卡牌',

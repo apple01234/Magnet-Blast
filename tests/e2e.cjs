@@ -725,17 +725,35 @@ async function fakeAds(browser) {
   await hook(page, 'setBoard', checker);
   await hook(page, 'setScore', 1000);
   await hook(page, 'setTray', ['dot0', 'o20', 'o20']);
+  fake.calls.length = 0;
+  await page.evaluate(() => {
+    const s = window.__mbScene;
+    s.g.runStats.turns = 11;
+    s.runStart = performance.now() - 42000;
+  });
   await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 1, 0));
   await waitState(page, 's => s.over');
   const coins = (await hook(page, 'profile')).coins;
   await clickButton(page, 'revive');
   await page.waitForSelector('#fake-ad');
+  await page.evaluate(() => { window.__mbScene.runStart = performance.now() - 60000; });
   await waitFn(page, "mb => mb.audioStates().every((s) => s === 'suspended')");
   console.log('  ✓ 광고가 떠 있는 동안 게임 소리 멈춤');
   await waitState(page, 's => !s.over && s.revived && !s.busy', 15000);
   await waitFn(page, "mb => mb.audioStates().every((s) => s === 'running')");
   assert.strictEqual((await hook(page, 'profile')).coins, coins, '광고 이어하기는 코인을 쓰지 않음');
-  console.log('  ✓ 보상형 광고(테스트 모드)로 이어하기');
+  await page.evaluate(() => {
+    const s = window.__mbScene;
+    if (performance.now() - s.runStart >= 60000) throw new Error('이어하기 시 플레이 시계가 다시 시작돼야 함');
+    s.runStart = performance.now() - 19000;
+    s.g.endGame();
+  });
+  await waitFn(page, "mb => mb.texts().some((t) => t.startsWith('This week #'))");
+  const submits = fake.calls.filter(({ fn }) => fn === 'submit_score');
+  assert.strictEqual(submits.length, 2);
+  const firstSeconds = submits[0].body.p_seconds, secondSeconds = submits[1].body.p_seconds;
+  assert.ok(firstSeconds >= 42 && secondSeconds >= firstSeconds + 19 && secondSeconds < firstSeconds + 23);
+  console.log('  ✓ 이어하기 전후 실제 플레이 시간을 순위표에 합산');
   await ctx.close();
   return errors;
 }
@@ -903,18 +921,23 @@ async function ranking(browser) {
   const texts = () => hook(page, 'texts');
   // 1) 판이 끝나면 점수를 보내고, 게임 오버 창에 순위가 뜬다. 이름은 처음에 무작위로 정해진다
   const checker = Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => ((x + y) % 2 ? '.' : '#')).join(''));
-  const over = async (mode, score) => {
+  const over = async (mode, score, { turns = 0, durationMs = 0 } = {}) => {
     await hook(page, 'start', mode);
     await waitState(page, `s => s.mode === ${JSON.stringify(mode)} && !s.over && s.tray.length === 3`);
     await hook(page, 'setBoard', checker);
     await hook(page, 'setScore', score);
     await hook(page, 'setTray', ['dot0', 'o20', 'o20']);
+    await page.evaluate(({ turns, durationMs }) => {
+      const s = window.__mbScene;
+      s.g.runStats.turns = turns;
+      s.runStart = performance.now() - durationMs;
+    }, { turns, durationMs });
     await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 1, 0));
     await waitState(page, 's => s.over');
   };
   await hook(page, 'setProfile', { nick: 'bob' }); // 이미 있는 이름(봇 Bob)으로 처음 내면 서버가 번호를 붙인다
   fake.calls.length = 0;
-  await over('normal', 4000);
+  await over('normal', 4000, { turns: 12, durationMs: 65000 });
   await waitFn(page, "mb => mb.texts().some((t) => /This week #\\d+ +All-time #\\d+/.test(t))");
   let call = fake.calls.find((c) => c.fn === 'submit_score');
   let prof = await hook(page, 'profile');
@@ -922,7 +945,8 @@ async function ranking(browser) {
   assert.strictEqual(prof.nick, 'bob2', '겹치는 이름은 번호가 붙고 기기에도 반영');
   assert.strictEqual(call.body.p_mode, 'normal');
   assert.strictEqual(call.body.p_score, (await state(page)).score);
-  assert.ok(call.body.p_turns >= 1 && call.body.p_seconds >= 0 && call.body.p_secret === prof.rankId);
+  assert.strictEqual(call.body.p_turns, 13);
+  assert.ok(call.body.p_seconds >= 65 && call.body.p_secret === prof.rankId);
   assert.ok((await texts()).includes('This week #2   All-time #2'), '봇 9000점 아래 2위');
   console.log('  ✓ 게임 오버 → 점수 제출 → 이번 주·역대 순위 표시');
 
@@ -1004,6 +1028,20 @@ async function ranking(browser) {
   await clickButton(page, 'rank');
   await waitFn(page, "mb => mb.scenes().includes('Rank') && mb.texts().includes('You: #1 of 3')");
   console.log('  ✓ 연결 끊김: 다시 시도 안내, 못 보낸 점수는 나중에 전송');
+
+  fake.submitUnavailable = true;
+  try {
+    await over('normal', 22000);
+    await waitFn(page, "mb => mb.profile().rankPending.length === 1");
+  } finally { fake.submitUnavailable = false; }
+  fake.calls.length = 0;
+  await hook(page, 'go', 'Title');
+  await waitFn(page, "mb => mb.profile().rankPending.length === 0");
+  assert.ok(fake.calls.some(({ fn, body }) => fn === 'submit_score' && body.p_score >= 22000));
+  await over('normal', 3600, { turns: 80 });
+  await waitFn(page, "mb => mb.texts().includes('Score could not be accepted')");
+  assert.deepStrictEqual((await hook(page, 'profile')).rankPending, []);
+  console.log('  ✓ 서버 일시 장애는 점수를 재전송하고, 영구 거절은 결과에 따로 표시');
   await ctx.close();
   return errors;
 }

@@ -219,6 +219,7 @@ export const ja: Dict = {
   'nick.taken': 'その名前はもう使われています。別の名前にしてね。',
   'over.rankSending': 'スコアを送信中...',
   'over.rankOffline': '今はランキングに接続できません',
+  'over.rankRejected': 'スコアを登録できませんでした',
   'over.rankDaily': 'デイリー {n}人中 {r}位',
   'over.rankNormal': '今週 {r}位   歴代 {a}位',
   'title.cards': 'カード',

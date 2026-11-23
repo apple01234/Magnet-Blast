@@ -219,6 +219,7 @@ export const ur: Dict = {
   'nick.taken': 'یہ نام پہلے ہی کوئی اور استعمال کر رہا ہے۔ کوئی اور نام آزماؤ۔',
   'over.rankSending': 'اسکور بھیجا جا رہا ہے...',
   'over.rankOffline': 'ابھی رینکنگ دستیاب نہیں',
+  'over.rankRejected': 'اسکور قبول نہیں ہو سکا',
   'over.rankDaily': 'آج کا: {n} میں سے #{r}',
   'over.rankNormal': 'اس ہفتے #{r}   اب تک #{a}',
   'title.cards': 'کارڈ',

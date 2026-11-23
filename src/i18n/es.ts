@@ -219,6 +219,7 @@ export const es: Dict = {
   'nick.taken': 'Ese nombre ya lo tiene otra persona. Prueba otro.',
   'over.rankSending': 'Enviando tu puntuación...',
   'over.rankOffline': 'Clasificación no disponible ahora',
+  'over.rankRejected': 'No se pudo aceptar la puntuación',
   'over.rankDaily': 'Diario: #{r} de {n}',
   'over.rankNormal': 'Semana #{r}   Histórico #{a}',
   'title.cards': 'Cartas',

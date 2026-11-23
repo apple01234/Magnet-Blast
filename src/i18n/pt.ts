@@ -220,6 +220,7 @@ export const pt: Dict = {
   'nick.taken': 'Esse nome já está em uso. Tente outro.',
   'over.rankSending': 'Enviando sua pontuação...',
   'over.rankOffline': 'Ranking indisponível no momento',
+  'over.rankRejected': 'Pontuação recusada',
   'over.rankDaily': 'Diário: #{r} de {n}',
   'over.rankNormal': 'Semana #{r}   Geral #{a}',
   'title.cards': 'Cartas',

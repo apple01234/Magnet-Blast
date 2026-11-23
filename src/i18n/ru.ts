@@ -219,6 +219,7 @@ export const ru: Dict = {
   'nick.taken': 'Это имя уже занято. Попробуй другое.',
   'over.rankSending': 'Отправляем результат...',
   'over.rankOffline': 'Рейтинг сейчас недоступен',
+  'over.rankRejected': 'Результат отклонён',
   'over.rankDaily': 'День: {r}-е место из {n}',
   'over.rankNormal': 'Неделя: #{r}   Всё время: #{a}',
   'title.cards': 'Карты',
