@@ -12,11 +12,13 @@ import { bn } from './bn';
 import { pt } from './pt';
 import { id } from './id';
 import { ur } from './ur';
+import { it } from './it';
 
 export type { Key };
 export interface Lang {
   code: string; name: string; dict: Dict;
   rtl?: boolean;
+  musicCode?: string; // 언어별 노래가 아직 없을 때 쓸 녹음
   display: string; // 제목·숫자용 굵은 글꼴
   weight: string; // display 글꼴 굵기 ('' = 글꼴 기본)
   splitLetters: boolean; // 배너를 글자 단위로 튀게 해도 되는 문자인지 (아랍·인도 문자는 글자가 이어져서 안 됨)
@@ -42,6 +44,7 @@ export const LANGS: Lang[] = [
   { code: 'ru', name: 'Русский', dict: ru, display: `"Arial Black", "Segoe UI Black", Roboto, ${SYS}`, weight: '900', splitLetters: true },
   { code: 'ja', name: '日本語', dict: ja, display: `"Hiragino Sans", "Yu Gothic", "Noto Sans JP", "Noto Sans CJK JP", "IPAGothic", ${SYS}`, weight: '900', splitLetters: true },
   { code: 'ko', name: '한국어', dict: ko, display: `${BHS}, ${SYS}`, weight: '', splitLetters: true },
+  { code: 'it', name: 'Italiano', dict: it, musicCode: 'en', display: HEAVY_LATIN, weight: '900', splitLetters: true },
 ];
 
 let cur: Lang = LANGS[0];

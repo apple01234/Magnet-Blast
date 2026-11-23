@@ -41,7 +41,7 @@ export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => voi
     if (name) btn.setName(name);
     b.add(btn);
   });
-  b.add(button(scene, 0, H / 2 - 64, 240, 72, t('common.close'), () => { m.close(); opts.onClose?.(); }, { color: C.strong, sound: 'back' }));
+  b.add(button(scene, 0, H / 2 - 64, 240, 72, t('common.close'), () => { m.close(); opts.onClose?.(); }, { color: C.strong, sound: 'back' }).setName('settingsClose'));
   return m;
 }
 

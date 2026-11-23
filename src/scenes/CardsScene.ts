@@ -10,6 +10,8 @@ import { DW, ZOOM, C, BODY, text, button, inkBox, roundRect, setupView, coinPill
 import { t, type Key } from '../i18n';
 import { checkAchievements, ctxFrom, achName } from '../achievements';
 import { MagnetGame } from '../logic';
+import { openCardPractice } from '../cardPractice';
+import { menuTourStop, tapCue, visitMenuStop } from '../menuTour';
 
 export class CardsScene extends Phaser.Scene {
   private backdrop!: Backdrop;
@@ -29,7 +31,7 @@ export class CardsScene extends Phaser.Scene {
     const headBg = this.add.graphics();
     head.add(headBg);
     r.add([list, head]);
-    const TOP = 168, ROW = 150; // 칸 높이 126 + 사이 여백 // 목록이 시작하는 높이, 줄 간격
+    const TOP = 216, ROW = 150; // 칸 높이 126 + 사이 여백 // 목록이 시작하는 높이, 줄 간격
     let viewH = 1280, scroll = 0, vel = 0, maxScroll = 0;
     const clamp = () => { scroll = Phaser.Math.Clamp(scroll, 0, maxScroll); list.y = -scroll; };
     setupView(this, (ox, oy, vw, vh) => {
@@ -46,21 +48,33 @@ export class CardsScene extends Phaser.Scene {
     head.add(button(this, 56, 56, 76, 68, '', () => this.scene.start('Title'), { color: C.card, icon: 'k-return', iconOnly: true, sound: 'back' }).setName('back'));
     head.add(text(this, DW / 2, 56, t('cards.title'), 48, C.text, { maxW: 320 }));
     head.add(coinPill(this, 600, 56, profile.coins));
-    head.add(text(this, DW / 2, 124, t('cards.sub'), 20, C.dim, { font: BODY, bold: true, maxW: 650 }));
+    head.add(text(this, DW / 2, 107, t('cards.sub'), 20, C.dim, { font: BODY, bold: true, maxW: 650 }));
+    let practicing = false;
+    const practiceCue = this.add.container();
+    const practice = button(this, DW / 2, 164, 348, 64, t('cards.practice'), () => {
+      if (practicing) return;
+      practicing = true;
+      vel = 0;
+      visitMenuStop('cards');
+      practiceCue.setVisible(false);
+      openCardPractice(this, () => { practicing = false; });
+    }, { color: C.yellow, icon: 'gi-flat-hammer', size: 25 }).setName('cardsPractice');
+    head.add([practice, practiceCue]);
+    if (menuTourStop() === 'cards') tapCue(this, practiceCue, practice);
 
     // 끌어서 밀기. 10px 넘게 움직였으면 손을 뗄 때 버튼이 눌리지 않게 한다
     let downY = 0, lastY = 0, lastT = 0, dragging = false;
     this.moved = false;
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { downY = lastY = p.y; lastT = this.time.now; dragging = true; this.moved = false; vel = 0; });
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!practicing) { downY = lastY = p.y; lastT = this.time.now; dragging = true; this.moved = false; vel = 0; } });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!dragging || !p.isDown) return;
+      if (practicing || !dragging || !p.isDown) return;
       if (Math.abs(p.y - downY) > 10) this.moved = true;
       const dy = (p.y - lastY) / ZOOM, dt = Math.max(1, this.time.now - lastT);
       scroll -= dy; vel = -dy / dt; lastY = p.y; lastT = this.time.now;
       clamp();
     });
     this.input.on('pointerup', () => { dragging = false; });
-    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => { scroll += dy; vel = 0; clamp(); });
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => { if (!practicing) { scroll += dy; vel = 0; clamp(); } });
     this.inertia = (dt: number) => {
       if (dragging || Math.abs(vel) < 0.01) return;
       scroll += vel * dt; vel *= Math.pow(0.995, dt);

@@ -1,6 +1,6 @@
 # Google Play 등록 정보 모음 · 등록 방법
 
-패키지 `com.magnetblast.game` · 버전 1.6.0 (versionCode 27) · 무료 + 광고 + 인앱 구매
+패키지 `com.magnetblast.game` · 버전 1.6.1 (versionCode 28) · 무료 + 광고 + 인앱 구매
 
 ## 0. 준비물 (파일 위치)
 
@@ -108,7 +108,7 @@ FEATURES
 • Rankings for every mode: daily, weekly, all-time and Time Attack
 • 7 skins that change the blocks, colors, sound effects and music
 • Phonk skin: equip it and the song changes with the language you choose
-• Play in 13 languages
+• Play in 14 languages
 • No sign-up. Your progress stays on your phone
 
 Short sessions, big chain reactions. How far can your magnets take you?
@@ -148,7 +148,7 @@ Magnet Blast
 • 모드별 랭킹: 일일·이번 주·역대·타임어택
 • 블록·화면 색·효과음·음악까지 바뀌는 스킨 7종
 • 퐁크 스킨: 장착하면 선택한 언어별로 노래가 바뀌어요
-• 13개 언어 지원
+• 14개 언어 지원
 • 가입 없이 바로 시작, 기록은 내 폰에 저장
 
 짧게 즐기고 크게 터뜨리는 퍼즐. 내 자석으로 어디까지 갈 수 있을까요?
@@ -162,7 +162,7 @@ Magnet Blast
 - 태블릿 스크린샷: 선택 (없어도 출시 가능)
 - 동영상: 게임플레이 영상을 YouTube 에 올리고 주소 입력 (선택)
 
-다른 11개 언어 등록정보는 "번역 추가"에서 Google 번역으로 채우거나, 필요하면 따로 써 드립니다.
+다른 12개 언어 등록정보는 "번역 추가"에서 Google 번역으로 채우거나, 필요하면 따로 써 드립니다.
 
 ## 4. 인앱 상품 (수익 창출 → 제품 → 인앱 상품)
 
@@ -179,7 +179,7 @@ Magnet Blast
 
 1. **내부 테스트**: 테스트 → 내부 테스트 → 새 버전 만들기
    - "Play 앱 서명" 사용 (Google 이 앱 서명 키 관리, 지금 AAB 는 업로드 키로 서명됨)
-   - AAB 업로드, 출시 이름 `1.6.0 (27)`, 출시 노트 붙여넣기
+   - AAB 업로드, 출시 이름 `1.6.1 (28)`, 출시 노트 붙여넣기
    - 테스터 이메일을 넣고 링크로 설치해 광고·결제를 확인
 2. **비공개 테스트 (개인 개발자 계정이면 필수)**: 2023년 11월 13일 이후 만든 개인 계정은 **테스터 12명 이상이 14일 연속** 참여한 비공개 테스트를 거쳐야 프로덕션 액세스를 신청할 수 있습니다. 조직 계정은 해당 없음.
 3. **프로덕션**: 국가/지역 선택 → 새 버전 만들기 (같은 AAB 또는 테스트 버전 승격) → 검토 전송. 첫 검토는 보통 며칠 걸립니다.

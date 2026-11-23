@@ -118,6 +118,7 @@ const BASE_SHAPES: Record<string, [Cell[], number, number]> = {
   z4: [[[0, 0], [1, 0], [1, 1], [2, 1]], 2, 2],
   l5: [[[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], 3, 1.5],
   r6: [[[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]], 2.5, 0],
+  diag3: [[[0, 0], [1, 1], [2, 2]], 2, 0],
 };
 type Cell = [number, number];
 export interface ShapeDef { key: string; cells: Cell[]; weight: number; w: number; h: number }
@@ -147,6 +148,8 @@ for (const [name, [cells, weight, old]] of Object.entries(BASE_SHAPES)) {
   });
 }
 export const SHAPE_LIST = Object.values(SHAPES);
+// 순위 도전의 기존 모양 순서를 유지한다.
+export const RANKED_SHAPES = SHAPE_LIST.filter((shape) => !shape.key.startsWith('diag3'));
 export const SHAPE_LIST_V1 = legacy; // 스테이지·튜토리얼용 (1.4 까지의 모양·가중치 그대로)
 // 판 상태를 보는 블록 고르기 (일반·타임어택·무한 모드). fill = 찬 칸 비율
 // - fill 이 fillFrom 을 넘으면 3칸 이하 블록 가중치가 최대 ×small 까지 오르고, 6칸 이상은 최대 ×big 까지 내려간다

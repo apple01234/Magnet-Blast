@@ -1,8 +1,8 @@
 // 타이틀
 import Phaser from 'phaser';
-import { profile, dailyToday } from '../save';
+import { profile, dailyToday, isMenuTourActive } from '../save';
 import { audio } from '../audio';
-import { ads, iap, openWebTutorial } from '../monetization';
+import { ads, iap, closeWebTutorial, openWebTutorial } from '../monetization';
 import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
 import { Backdrop } from '../backdrop';
 import { openSettings, openLanguage } from '../settings';
@@ -15,6 +15,7 @@ import { flushPending } from '../ranking';
 import { missionsDone } from '../missions';
 import { thisWeek, WEEKLY_REWARD } from '../weekly';
 import { loginPending, openLogin } from '../login';
+import { drawMenuGuide, finishMenuTour, menuTourStop, startMenuTour, tapCue, visitMenuStop, type MenuTourStop, type MenuTourTarget } from '../menuTour';
 
 // 말굽자석 로고: 잉크 외곽선, 어긋난 그림자, 빨강(N)/파랑(S) 끝
 function drawMagnet(scene: Phaser.Scene, s: number) {
@@ -47,13 +48,33 @@ export class TitleScene extends Phaser.Scene {
 
   constructor() { super('Title'); }
 
-  create() {
+  create(data: { menuTour?: boolean } = {}) {
+    this.sys.settings.data = {};
+    if (data.menuTour) startMenuTour();
+    closeWebTutorial();
     ensureSkin(this, profile.skin);
     this.backdrop = new Backdrop(this);
     this.deco = [];
     const decoLayer = this.add.container(0, 0);
     const root = this.add.container(0, 0);
     setupView(this, (ox, oy, vw, vh) => { root.setPosition(ox, oy); this.backdrop.resize(vw, vh); this.vh = vh; decoLayer.setPosition(ox, 0); });
+    const targets: Partial<Record<MenuTourStop, MenuTourTarget>> = {};
+    let guide: Phaser.GameObjects.Container | undefined;
+    const refreshGuide = () => {
+      guide?.destroy();
+      guide = undefined;
+      const stop = menuTourStop();
+      const target = stop && targets[stop];
+      if (target) guide = drawMenuGuide(this, root, target, () => {
+        finishMenuTour();
+        refreshGuide();
+        ads.init();
+      });
+    };
+    const showLanguage = () => {
+      guide?.setVisible(false);
+      openLanguage(this, redraw);
+    };
 
     // 천천히 떨어지는 블록들
     for (let i = 0; i < 9; i++) {
@@ -84,46 +105,73 @@ export class TitleScene extends Phaser.Scene {
     // 윗줄: 코인 · 언어 · 설정 (1.5.3: 타이틀을 단순하게. 메뉴 14개 → 큰 버튼 3개 + 아래 아이콘 5개)
     const redraw = () => this.scene.restart();
     root.add(coinPill(this, 110, 56, profile.coins));
-    root.add(button(this, 584, 56, 72, 64, '', () => openLanguage(this, redraw), { color: C.card, icon: 'globe', iconOnly: true }).setName('langOpen'));
-    root.add(button(this, 666, 56, 72, 64, '', () => openSettings(this, { onTutorial: () => this.startGame('tutorial'), onLanguage: redraw }), { color: C.card, icon: 'k-gear', iconOnly: true }).setName('settings'));
+    root.add(button(this, 584, 56, 72, 64, '', showLanguage, { color: C.blue, icon: 'globe', iconOnly: true }).setName('langOpen'));
+    const settings = button(this, 666, 56, 72, 64, '', () => {
+      visitMenuStop('settings');
+      guide?.setVisible(false);
+      openSettings(this, { onTutorial: () => this.startGame('tutorial'), onLanguage: redraw, onClose: refreshGuide });
+    }, { color: C.blue, icon: 'k-gear', iconOnly: true }).setName('settings');
+    targets.settings = { button: settings, label: t('set.title'), icon: 'k-gear' };
+    root.add(settings);
     if (profile.best) root.add(text(this, DW / 2, 604, `${t('common.best')}  ${fmt(profile.best)}`, 24, C.dim));
 
-    const play = button(this, DW / 2, 700, 560, 116, profile.tutorialDone ? t('title.start') : t('title.startFirst'), () => this.startGame(profile.tutorialDone ? 'normal' : 'tutorial'), { color: C.red, size: 52 });
+    const play = button(this, DW / 2, 700, 560, 116, profile.tutorialDone ? t('title.start') : t('title.startFirst'), () => {
+      if (isMenuTourActive()) { finishMenuTour(); ads.init(); }
+      this.startGame(profile.tutorialDone ? 'normal' : 'tutorial');
+    }, { color: C.red, size: 52 });
     play.setName('play');
+    targets.play = { button: play, label: t('title.start'), icon: 'gi-stairs-goal' };
     root.add(play);
     // 스테이지: 모은 별 딱지를 모서리에 붙인다
-    const stage = button(this, DW / 2 - 143, 836, 270, 92, t('title.stage'), () => this.scene.start('Stage'), { color: C.yellow, icon: 'gi-stairs-goal', size: 28 });
+    const stage = button(this, DW / 2 - 143, 836, 270, 92, t('title.stage'), () => {
+      visitMenuStop('stage');
+      this.scene.start('Stage');
+    }, { color: C.yellow, icon: 'gi-stairs-goal', size: 28 });
     stage.setName('stage');
+    targets.stage = { button: stage, label: t('title.stage'), icon: 'gi-stairs-goal' };
     const sb = this.add.container(104, -46).setAngle(8);
     sb.add(inkBox(this.add.graphics(), -46, -18, 92, 36, C.card, { r: 18, shadow: 3, line: 3 }));
     sb.add(this.add.image(-24, 0, 'k-star').setDisplaySize(24, 24).setTint(GOLD_HEX));
     sb.add(text(this, 12, 0, String(totalStars()), 20, inkOn(C.card), { maxW: 50 }));
     stage.add(sb);
     // 모드: 일일·타임어택·주간·무한은 창 하나에 모았다
-    const modes = button(this, DW / 2 + 143, 836, 270, 92, t('title.modes'), () => this.openModes(), { color: C.blue, icon: 'gi-target-arrows', size: 28 });
+    const modes = button(this, DW / 2 + 143, 836, 270, 92, t('title.modes'), () => {
+      const guided = menuTourStop() === 'modes';
+      visitMenuStop('modes');
+      guide?.setVisible(false);
+      this.openModes(refreshGuide, guided);
+    }, { color: C.blue, icon: 'gi-target-arrows', size: 28 });
     modes.setName('modes');
+    targets.modes = { button: modes, label: t('title.modes'), icon: 'gi-target-arrows' };
     const wk = thisWeek();
     if (profile.weekly.week !== wk.key || !profile.weekly.rewarded) modes.add(this.tag(`+${WEEKLY_REWARD}`, 108, -46));
     root.add([stage, modes]);
 
     // 아랫줄 아이콘: 상점 · 카드 · 미션 · 순위표 · 업적 (기록은 업적 화면 오른쪽 위에 있다)
     const done = Object.keys(profile.achievements).length;
-    const dock: [string, string, number, string, () => void][] = [
-      ['shop', t('title.shop'), C.yellow, 'k-shoppingCart', () => this.scene.start('Shop')],
-      ['cards', t('title.cards'), C.blue, 'gi-card-joker', () => this.scene.start('Cards')],
-      ['missions', t('title.missions', { a: missionsDone(), b: 3 }), C.yellow, 'gi-checklist', () => this.scene.start('Missions')],
-      ['rank', t('title.rank'), C.green, 'k-trophy', () => this.scene.start('Rank')],
-      ['achievements', t('title.achievements', { a: done, b: ACHIEVEMENTS.length }), C.card, 'gi-crown', () => this.scene.start('Achievements')],
+    const dock: [MenuTourStop, string, number, string, string][] = [
+      ['shop', t('title.shop'), C.yellow, 'k-shoppingCart', 'Shop'],
+      ['cards', t('title.cards'), C.blue, 'gi-card-joker', 'Cards'],
+      ['missions', t('title.missions', { a: missionsDone(), b: 3 }), C.yellow, 'gi-checklist', 'Missions'],
+      ['rank', t('title.rank'), C.green, 'k-trophy', 'Rank'],
+      ['achievements', t('title.achievements', { a: done, b: ACHIEVEMENTS.length }), C.red, 'gi-crown', 'Achievements'],
     ];
-    dock.forEach(([name, label, color, icon, go], i) => {
+    dock.forEach(([name, label, color, icon, scene], i) => {
       const x = DW / 2 + (i - 2) * 132;
-      root.add(button(this, x, 1110, 104, 96, '', go, { color, icon, iconOnly: true }).setName(name));
+      const target = button(this, x, 1110, 104, 96, '', () => {
+        // 카드 메뉴는 연습을 직접 열면 다음 안내로 넘어간다.
+        if (name !== 'cards') visitMenuStop(name);
+        this.scene.start(scene);
+      }, { color, icon, iconOnly: true }).setName(name);
+      targets[name] = { button: target, label, icon };
+      root.add(target);
       root.add(text(this, x, 1186, label, 18, C.text, { font: BODY, bold: true, maxW: 128 }));
     });
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
-    if (!profile.langChosen) openLanguage(this, redraw);
+    root.add(text(this, 40, 1256, 'v1.6.1', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    if (!profile.langChosen) showLanguage();
+    else if (isMenuTourActive()) refreshGuide();
     else if (profile.tutorialDone && loginPending()) this.time.delayedCall(reduced() ? 0 : 350, () => openLogin(this, redraw));
-    root.add(text(this, 40, 1256, 'v1.6.0', 16, C.dim, { origin: [0, 0.5], font: BODY }));
 
     audio.music('title');
     flushPending();
@@ -140,7 +188,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   // 모드 창: 일일 도전 · 타임어택 · 주간 도전 · 무한 모드. 버튼 밑에 한 줄 설명(최고 기록)
-  private openModes() {
+  private openModes(onClose: () => void, guided: boolean) {
     const d = dailyToday(), wk = thisWeek();
     const rows: [string, string, number, string, string, 'daily' | 'time' | 'weekly' | 'zen'][] = [
       ['daily', t('title.daily'), C.blue, 'gi-calendar', d.plays ? t('title.dailyBest', { n: fmt(d.best) }) : t('title.dailySub'), 'daily'],
@@ -157,8 +205,9 @@ export class TitleScene extends Phaser.Scene {
       const b = button(this, 0, y, 500, 88, label, () => { m.close(); this.startGame(mode); }, { color, icon, size: 30 }).setName(name);
       if (mode === 'weekly' && (profile.weekly.week !== wk.key || !profile.weekly.rewarded)) b.add(this.tag(`+${WEEKLY_REWARD}`, 226, -42));
       m.box.add([b, text(this, 0, y + 64, sub, 18, C.dim, { font: BODY, bold: true, maxW: 500 })]);
+      if (guided && mode === 'zen') tapCue(this, m.box, b);
     });
-    m.box.add(button(this, 0, H / 2 - 64, 240, 72, t('common.close'), () => m.close(), { color: C.card, size: 24, sound: 'back' }).setName('modesClose'));
+    m.box.add(button(this, 0, H / 2 - 64, 240, 72, t('common.close'), () => { m.close(); onClose(); }, { color: C.card, size: 24, sound: 'back' }).setName('modesClose'));
   }
 
   private startGame(mode: 'normal' | 'daily' | 'tutorial' | 'time' | 'zen' | 'weekly') {

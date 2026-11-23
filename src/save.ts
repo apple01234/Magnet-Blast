@@ -20,6 +20,7 @@ export interface Profile {
   daily: { date: string; best: number; plays: number; rewarded: boolean };
   streak: { last: string; count: number };
   tutorialDone: boolean;
+  menuTourStep: number | null; // null: 아직 안 봄, -1: 완료 또는 건너뜀
   langChosen: boolean; // 처음 켰을 때 언어 선택창을 한 번 보여 줬는지
   removeAds: boolean;
   gamesSinceAd: number;
@@ -53,7 +54,7 @@ function fresh(): Profile {
       ice: 0, stones: 0, defused: 0, bosses: 0, maxCombo: 0, maxChain: 0, bestHit: 0, playMs: 0 },
     daily: { date: '', best: 0, plays: 0, rewarded: false },
     streak: { last: '', count: 0 },
-    tutorialDone: false, langChosen: false, removeAds: false, gamesSinceAd: 0, stageGamesSinceAd: 0,
+    tutorialDone: false, menuTourStep: null, langChosen: false, removeAds: false, gamesSinceAd: 0, stageGamesSinceAd: 0,
     rankId: '', nick: '', rankPending: [], cardXp: {}, cardLv: {},
     timeBest: 0, missions: { date: '', progress: [0, 0, 0], claimed: [false, false, false], bonus: false },
     stages: {}, chapters: [], login: { last: '', day: 0, total: 0 },
@@ -80,6 +81,10 @@ function load(): Profile {
 }
 
 export const profile: Profile = load();
+
+export function isMenuTourActive() {
+  return profile.menuTourStep !== null && profile.menuTourStep >= 0;
+}
 
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch { /* 저장소 사용 불가 */ }

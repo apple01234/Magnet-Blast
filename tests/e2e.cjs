@@ -128,6 +128,20 @@ async function desktop(browser) {
   }
   console.log('  ✓ 일반 모드 카드 단계 해금, 손패 3장, 보상 7장 묶음마다 망치·십자 폭탄');
 
+  const diagonal = await page.evaluate(() => {
+    const g = window.__mbScene.g, mode = g.mode;
+    const cells = ['diag30', 'diag31'].map((key) => g.makePiece(key, { magnets: false }).cells.map(({ x, y }) => [x, y]));
+    const modes = ['normal', 'zen', 'daily', 'weekly', 'stage', 'time'].filter((m) => {
+      g.mode = m;
+      return g.shapePool().some((shape) => shape.key === 'diag30');
+    });
+    g.mode = mode;
+    return { cells, modes };
+  });
+  assert.deepStrictEqual(diagonal.cells, [[[0, 0], [1, 1], [2, 2]], [[2, 0], [1, 1], [0, 2]]]);
+  assert.deepStrictEqual(diagonal.modes, ['normal', 'zen']);
+  console.log('  ✓ 대각선 3칸 두 방향, 순위 도전과 스테이지 모양 순서 유지');
+
   // 1) 드래그 앤 드롭 배치 + 겹침 거부
   await hook(page, 'restart');
   await hook(page, 'setTray', ['o20', 'i30', 'dot0']);
@@ -540,8 +554,8 @@ async function desktop(browser) {
   await page.reload();
   await waitFn(page, "mb => mb.scenes().includes('Title')", 20000);
   assert.strictEqual(await hook(page, 'lang'), 'ja', '언어 저장');
-  // 13개 언어를 차례로 고르며 게임 화면을 띄워 런타임 오류가 없는지
-  const codes = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'id', 'ur', 'ru', 'ja', 'ko'];
+  // 14개 언어를 차례로 고르며 게임 화면을 띄워 런타임 오류가 없는지
+  const codes = ['en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'id', 'ur', 'ja', 'ru', 'it', 'ko'];
   for (const code of codes) {
     await hook(page, 'go', 'Title');
     await clickButton(page, 'langOpen');
@@ -589,16 +603,18 @@ async function tutorial(browser) {
   await place(7, 7);
   await waitState(page, 's => s.tray[0] === "i21" && s.runStats.lines === 1');
   assert.deepStrictEqual((await state(page)).traySize[0], [1, 2]);
-  await place(2, 6);
-  await waitState(page, 's => s.board[4][3] === "n" && s.runStats.lines === 3');
+  await tapCell(page, 2, 7); // 둘째 칸을 눌러도 세로 블록 전체가 놓인다
+  await waitState(page, 's => s.tray[0] === "diag30" && s.runStats.lines === 3');
+  await place(2, 5);
+  await waitState(page, 's => s.board[4][3] === "n" && s.runStats.lines === 6');
   await place(4, 4);
   await waitState(page, 's => s.board[3][2] === "n" && s.runStats.bombs === 1');
   await place(2, 4);
-  await waitState(page, 's => s.board[3][7] === "n" && s.runStats.bombs === 2');
-  await place(6, 3);
-  await waitState(page, 's => s.board[0][2] === "n" && s.runStats.shatter === 1');
-  await place(2, 1);
-  await waitState(page, 's => s.tray[0] === "dot0" && s.runStats.shatter === 2');
+  await waitState(page, 's => s.board[3][3] === "n" && s.runStats.bombs === 2');
+  await place(2, 3);
+  await waitState(page, 's => s.board[3] === "....s.n." && s.runStats.shatter === 0');
+  await tapCell(page, 7, 3);
+  await waitState(page, 's => s.tray[0] === "dot0" && s.runStats.shatter === 1 && s.runStats.bombs === 3 && s.runStats.maxChain === 2');
   await place(3, 5);
   await waitState(page, 's => s.hand[0] === "hammer" && s.log.includes("spin")');
   assert.deepStrictEqual((await state(page)).tray, [null, null, null]);
@@ -611,14 +627,40 @@ async function tutorial(browser) {
   await dragHammer(0, 0);
   assert.ok(!(await state(page)).select, '탭한 다음이라도 카드를 다시 잡아 끌 수 있음');
   assert.deepStrictEqual((await state(page)).hand, ['hammer'], '목표 밖에서 놓은 망치는 손으로 돌아옴');
-  const adAfter = page.waitForRequest((r) => isAdScript(r.url()));
   await dragHammer(4, 4); // 표시된 2x2 안 어디든 놓을 수 있다
   await waitState(page, 's => s.tutorial && s.runStats.cards === 1 && s.board.every((r) => r === "........")');
-  await waitState(page, 's => s.mode === "normal" && s.tray.every(Boolean) && s.score === 0');
-  await adAfter;
+  await waitFn(page, 'mb => mb.scenes().includes("Title") && mb.button("menuGuideSkip")');
   const after = await hook(page, 'profile');
   assert.ok(after.tutorialDone);
   for (const k of ['gamesSinceAd', 'stageGamesSinceAd', 'cardXp', 'totals']) assert.deepStrictEqual(after[k], profileBefore[k]);
+
+  // 안내가 실제 메뉴를 여는지, 강화 실습이 별도 기록에서 동작하는지 확인한다.
+  await clickButton(page, 'cards');
+  await waitFn(page, 'mb => mb.scenes().includes("Cards") && mb.button("cardsPractice")');
+  await clickButton(page, 'cardsPractice');
+  for (let tier = 0; tier < 3; tier++) {
+    await clickButton(page, 'practiceHammer');
+    await clickButton(page, 'practiceUpgrade');
+  }
+  await clickButton(page, 'practiceDone');
+  const afterPractice = await hook(page, 'profile');
+  for (const k of ['coins', 'cardXp', 'cardLv']) assert.deepStrictEqual(afterPractice[k], after[k], '실습은 실제 자산의 변경 없음');
+  await clickButton(page, 'back');
+  await waitFn(page, 'mb => mb.scenes().includes("Title") && mb.button("menuGuideSkip")');
+  await clickButton(page, 'stage');
+  await waitFn(page, 'mb => mb.scenes().includes("Stage")');
+  await clickButton(page, 'back');
+  await waitFn(page, 'mb => mb.scenes().includes("Title")');
+  await clickButton(page, 'modes');
+  await waitFn(page, 'mb => mb.button("zen")');
+  await clickButton(page, 'modesClose');
+  assert.strictEqual((await hook(page, 'profile')).menuTourStep, 3);
+  assert.strictEqual(adRequests, 0, '메뉴 안내 중에도 AdSense 요청 없음');
+  const adAfter = page.waitForRequest((r) => isAdScript(r.url()));
+  await clickButton(page, 'menuGuideSkip');
+  await adAfter;
+  assert.strictEqual(adRequests, 1);
+  assert.strictEqual((await hook(page, 'profile')).menuTourStep, -1);
 
   await hook(page, 'setProfile', { login: { last: new Date().toLocaleDateString('en-CA'), day: 1, total: 1 } });
   await hook(page, 'go', 'Title');
@@ -629,10 +671,10 @@ async function tutorial(browser) {
   assert.strictEqual(adRequests, 1, '설정에서 다시 연 튜토리얼도 광고를 불러오지 않음');
   const adOnSkip = page.waitForRequest((r) => isAdScript(r.url()));
   await clickButton(page, 'tutSkip');
-  await waitState(page, 's => s.mode === "normal"');
+  await waitFn(page, 'mb => mb.scenes().includes("Title")');
   await adOnSkip;
   assert.ok(!new globalThis.URL(page.url()).searchParams.has('tutorial'));
-  console.log('  ✓ 첫 플레이 8판, 목표 외 드롭 취소, 망치로 2x2 제거, 광고 없는 첫 플레이·다시 보기');
+  console.log('  ✓ 9판 연습과 두 단계 자석 연쇄, 타이틀 복귀·메뉴 직접 열기·카드 강화 실습, 광고 없는 튜토리얼');
   await ctx.close();
   return errors;
 }
@@ -690,6 +732,8 @@ async function mobile(browser) {
   await page.evaluate(() => { window.__mbScene.time.timeScale = 1; });
   const skip = await hook(page, 'button', 'tutSkip');
   await page.touchscreen.tap(skip.x, skip.y);
+  await waitFn(page, 'mb => mb.scenes().includes("Title")');
+  await clickButton(page, 'play');
   await waitState(page, 's => s.mode === "normal"');
   await hook(page, 'setTray', ['o20', 'dot0', 'dot0']);
   // 일반 판의 블록은 손가락보다 위로 든다.
@@ -822,6 +866,89 @@ async function ranking(browser) {
   await clickButton(page, 'rank');
   await waitFn(page, "mb => mb.scenes().includes('Rank') && mb.texts().includes('You: #1 of 3')");
   console.log('  ✓ 연결 끊김: 다시 시도 안내, 못 보낸 점수는 나중에 전송');
+  await ctx.close();
+  return errors;
+}
+
+async function cardFeedback(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await openGame(page);
+  await hook(page, 'setProfile', { cardLv: { hammer: 10 } });
+  await hook(page, 'start', 'normal');
+  await waitState(page, 's => s.tray.every(Boolean)');
+  const fixture = [EMPTY, EMPTY, '..#.....', '...n....', EMPTY, '.....2..', EMPTY, '.......#'];
+  await hook(page, 'setBoard', fixture);
+  await hook(page, 'giveCard', 'hammer');
+  await clickCard(page, 0);
+  await waitState(page, 's => s.select');
+  const corner = await hook(page, 'cell', 7, 7);
+  await page.mouse.move(corner.x, corner.y);
+  await waitFn(page, '() => window.__mbScene.cardPreview?.anchor?.join(",") === "7,7"');
+  const footprint = await page.evaluate(() => window.__mbScene.cardPreview.cells);
+  assert.strictEqual(footprint.length, 16, 'Lv10 망치로 빈칸까지 4x4 표시');
+  assert.ok(footprint.every(([x, y]) => x >= 4 && y >= 4), '범위가 가장자리에서 보드 안으로 당겨짐');
+  await tapCell(page, 7, 7);
+  await waitState(page, 's => s.runStats.cards === 1 && !s.busy');
+
+  await hook(page, 'giveCard', 'cross');
+  await clickCard(page, 0);
+  const next = await hook(page, 'cell', 4, 1);
+  await page.mouse.move(next.x, next.y);
+  await waitFn(page, '() => window.__mbScene.cardPreview?.anchor?.join(",") === "4,1"');
+  const cross = await page.evaluate(() => window.__mbScene.cardPreview.cells);
+  assert.strictEqual(new Set(cross.map((p) => p.join(','))).size, 15, '바로 다음 카드로 바꿔도 십자 범위 표시');
+
+  await page.evaluate(() => {
+    const scene = window.__mbScene;
+    const show = scene.showCard.bind(scene);
+    window.cardCues = [];
+    scene.showCard = (type, preview, applied) => {
+      window.cardCues.push({ type, applied });
+      show(type, preview, applied);
+    };
+  });
+  const types = ['bomb', 'cross', 'hammer', 'color', 'joker', 'gravity', 'reroll', 'rotate', 'magnet', 'storm', 'vortex', 'laser', 'thaw', 'copy', 'freeze'];
+  for (const type of types) {
+    await page.evaluate(([type, rows]) => {
+      const scene = window.__mbScene;
+      scene.startRun(type === 'freeze' ? 'time' : 'normal');
+      scene.setBoardRows(rows);
+      const g = scene.g;
+      g.board[2][2].ice = 1;
+      g.board[7][7].fuse = 4;
+      g.keepRoll = () => 1;
+      if (type === 'freeze') g.timeLeft = 60;
+      g.addCard(type);
+      g.useCard(0);
+      if (g.selectMode?.kind === 'piece') g.selectPiece(0);
+      else if (g.selectMode?.kind === 'lines') {
+        g.selectAt(0, 2);
+        g.selectAt(0, 7);
+      } else if (g.selectMode?.kind === 'cell') g.selectAt(3, 3);
+    }, [type, fixture]);
+    await waitState(page, 's => s.runStats.cards === 1 && !s.busy');
+    if (type === 'freeze') assert.ok(!(await state(page)).timeUp, '시간 정지는 마지막 순간에 사용해도 적용');
+  }
+  const cues = await page.evaluate(() => window.cardCues);
+  assert.deepStrictEqual(cues.filter((cue) => !cue.applied).map((cue) => cue.type), types);
+  assert.deepStrictEqual([...new Set(cues.filter((cue) => cue.applied).map((cue) => cue.type))], types);
+
+  await page.evaluate(() => {
+    const scene = window.__mbScene;
+    scene.startRun('normal');
+    scene.setBoardRows(['#.......', '........', '........', '........', '........', '........', '........', '........']);
+    const g = scene.g;
+    g.board[0][0].ice = 1;
+    g.feverMs = 100;
+    g.addCard('thaw');
+    g.useCard(0);
+  });
+  await waitState(page, 's => s.runStats.cards === 1 && !s.busy');
+  assert.strictEqual((await state(page)).score, 130, '피버 종료 직전에 사용한 카드에도 피버 점수 적용');
+  console.log('  ✓ 망치 Lv10 4x4 영역, 카드 15종 전후 효과, 시간·피버 종료 직전 카드 적용');
   await ctx.close();
   return errors;
 }
@@ -1218,11 +1345,13 @@ async function funFeatures(browser) {
     const e3 = await mobile(browser);
     console.log('순위표');
     const e5 = await ranking(browser);
+    console.log('카드 범위와 픽셀 효과');
+    const cardFx = await cardFeedback(browser);
     console.log('카드 레벨');
     const e6 = await cardLevels(browser);
     console.log('피버·특수 블록·타임어택·미션');
     const e7 = await funFeatures(browser);
-    assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3, ...e5, ...e6, ...e7], [], '런타임 예외·콘솔 에러 0건');
+    assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3, ...e5, ...cardFx, ...e6, ...e7], [], '런타임 예외·콘솔 에러 0건');
     console.log('  ✓ 런타임 예외·콘솔 에러 0건\n\nE2E 통과');
   } catch (err) {
     failed = true;

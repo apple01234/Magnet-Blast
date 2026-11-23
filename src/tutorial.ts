@@ -3,26 +3,30 @@ import type Phaser from 'phaser';
 import type { GameScene } from './scenes/GameScene';
 import { profile, save } from './save';
 import { audio } from './audio';
-import { ads } from './monetization';
-import { button, C, DW, reduced } from './ui';
+import { button, C, DW, reduced, text } from './ui';
 import type { PieceCell } from './logic';
-import { t, lang } from './i18n';
+import { t, lang, type Key } from './i18n';
 
 interface Step {
   board: string[];
   target: [number, number];
   piece?: string;
   cell?: Partial<PieceCell>;
+  caption?: Key;
+  push?: ReadonlyArray<readonly [number, number, number, number]>;
 }
 
 const E = '........';
 const STEPS: Step[] = [
-  { board: [E, E, E, E, E, E, E, '#######.'], target: [7, 7], piece: 'dot0' },
+  { board: [E, E, E, E, E, E, E, '#######.'], target: [7, 7], piece: 'dot0', caption: 'tut.tap' },
   { board: [E, E, E, E, E, E, '##.#####', '##.#####'], target: [2, 6], piece: 'i21' },
+  { board: [E, E, E, E, E, '##.#####', '###.####', '####.###'], target: [2, 5], piece: 'diag30' },
   { board: [E, E, E, '..#.#...', '...n....', '..##....', E, E], target: [4, 4], piece: 'dot0', cell: { fixed: 'S' } },
   { board: [E, E, E, '.#n.....', '.#......', '..##....', E, E], target: [2, 4], piece: 'dot0', cell: { fixed: 'S' } },
-  { board: [E, E, E, '.......n', E, E, E, E], target: [6, 3], piece: 'dot0', cell: { fixed: 'N' } },
-  { board: ['..n.....', E, E, E, E, E, E, E], target: [2, 1], piece: 'dot0', cell: { fixed: 'N' } },
+  { board: [E, E, E, '...n....', E, E, E, E], target: [2, 3], piece: 'dot0', cell: { fixed: 'N' },
+    caption: 'tut.onlyPush', push: [[2, 3, 1, 3], [3, 3, 4, 3]] },
+  { board: [E, E, E, '....s.n.', E, E, E, E], target: [7, 3], piece: 'dot0', cell: { fixed: 'N' },
+    caption: 'tut.pushChain', push: [[6, 3, 5, 3], [7, 3, 8, 3]] },
   { board: [E, E, E, E, E, E, E, E], target: [3, 5], piece: 'dot0', cell: { d: 0 } },
   { board: [E, E, E, '...##...', '...##...', E, E, E], target: [3, 3] },
 ];
@@ -33,18 +37,24 @@ export class Tutorial {
   private guide: Phaser.GameObjects.Graphics;
   private progress: Phaser.GameObjects.Graphics;
   private check: Phaser.GameObjects.Image;
+  private caption: Phaser.GameObjects.Text;
   private next: number | null = null;
   private finishing = false;
+  private skipped = false;
 
   constructor(private s: GameScene) {
     this.panel = s.add.container();
     this.guide = s.add.graphics();
     this.progress = s.add.graphics();
     this.check = s.add.image(DW / 2, 222, 'k-checkmark').setDisplaySize(72, 72).setVisible(false);
-    const skip = button(s, lang().rtl ? 112 : DW - 112, 58, 142, 60, t('tut.skip'), () => this.finish(), {
+    this.caption = text(s, DW / 2, 222, '', 37, C.text, { maxW: 620 });
+    const skip = button(s, lang().rtl ? 112 : DW - 112, 58, 142, 60, t('tut.skip'), () => {
+      this.skipped = true;
+      this.finish();
+    }, {
       color: C.paper2, size: 23, sound: 'back',
     }).setName('tutSkip');
-    this.panel.add([this.progress, this.check, this.guide, skip]);
+    this.panel.add([this.progress, this.check, this.caption, this.guide, skip]);
     s.root.add(this.panel);
     this.loadStep();
   }
@@ -62,6 +72,7 @@ export class Tutorial {
 
   private showProgress(cleared: boolean) {
     this.check.setVisible(cleared);
+    this.caption.setText(this.step.caption ? t(this.step.caption) : '').setVisible(!cleared);
     this.progress.clear();
     STEPS.forEach((_, i) => {
       const x = DW / 2 + (i - (STEPS.length - 1) / 2) * 32;
@@ -87,6 +98,11 @@ export class Tutorial {
   allowDrop(gx: number, gy: number) {
     return this.ready && this.step.target[0] === gx && this.step.target[1] === gy;
   }
+  tapTarget(gx: number, gy: number) {
+    if (!this.allowSlot(0)) return null;
+    const [x, y] = this.step.target;
+    return this.s.g.tray[0]?.cells.some((cell) => gx === x + cell.x && gy === y + cell.y) ? { gx: x, gy: y } : null;
+  }
   allowCard() { return this.ready && !this.step.piece; }
   cardTarget(gx: number, gy: number) {
     const [x, y] = this.step.target;
@@ -106,9 +122,18 @@ export class Tutorial {
     const motion = !reduced();
     const pulse = motion ? 0.5 + 0.5 * Math.sin(clock / 180) : 0.8;
     const stronger = card && selecting;
-    g.fillStyle(C.yellow, stronger ? 0.32 : 0.16 + 0.12 * pulse).fillRoundedRect(left + 3, top + 3, w * cs - 6, h * cs - 6, 10);
-    g.lineStyle(5, C.ink, 0.85).strokeRoundedRect(left + 3, top + 3, w * cs - 6, h * cs - 6, 10);
-    g.lineStyle(3, C.yellow).strokeRoundedRect(left + 5, top + 5, w * cs - 10, h * cs - 10, 8);
+    const outline = (x: number, y: number, width: number, height: number) => {
+      g.fillStyle(C.yellow, stronger ? 0.32 : 0.16 + 0.12 * pulse).fillRoundedRect(x + 3, y + 3, width - 6, height - 6, 10);
+      g.lineStyle(6, C.ink, 0.95).strokeRoundedRect(x + 3, y + 3, width - 6, height - 6, 10);
+      g.lineStyle(4, C.yellow).strokeRoundedRect(x + 5, y + 5, width - 10, height - 10, 8);
+    };
+    if (card) outline(left, top, 2 * cs, 2 * cs);
+    else for (const tile of piece?.cells ?? []) outline(left + tile.x * cs, top + tile.y * cs, cs, cs);
+    for (const [fromX, fromY, toX, toY] of this.step.push ?? []) {
+      const cx = x + pad + (fromX + 0.5) * cs, cy = y + pad + (fromY + 0.5) * cs;
+      const dx = (toX - fromX) * cs, dy = (toY - fromY) * cs;
+      this.drawArrow(g, cx + dx * 0.45, cy + dy * 0.45, Math.atan2(dy, dx));
+    }
     if (dragging || selecting) return;
 
     const from = card ? this.s.cardPosition() : this.s.slotPosition(0);
@@ -123,15 +148,20 @@ export class Tutorial {
       g.fillStyle(C.yellow, 0.85).fillCircle(from.x + d * dx, from.y + d * dy, 3);
     }
     const arrowX = to.x - dx * 53, arrowY = to.y - dy * 53;
-    const tipX = arrowX + dx * 20, tipY = arrowY + dy * 20;
-    const a = [tipX, tipY, arrowX - dx * 13 - dy * 14, arrowY - dy * 13 + dx * 14, arrowX - dx * 13 + dy * 14, arrowY - dy * 13 - dx * 14] as const;
-    g.lineStyle(6, C.ink).strokeTriangle(...a).fillStyle(C.yellow).fillTriangle(...a);
+    this.drawArrow(g, arrowX, arrowY, heading);
     g.lineStyle(5, C.ink).strokeRoundedRect(from.x - 56, from.y - 69, 112, 138, 17);
     g.lineStyle(3, C.yellow, 0.7 + 0.3 * pulse).strokeRoundedRect(from.x - 55, from.y - 68, 110, 136, 16);
 
     const fraction = motion ? Math.max(0, Math.min(1, (phase - 0.15) / 0.65)) : 0;
     const k = fraction * fraction * (3 - 2 * fraction);
     this.drawHand(g, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k);
+  }
+
+  private drawArrow(g: Phaser.GameObjects.Graphics, x: number, y: number, heading: number) {
+    const dx = Math.cos(heading), dy = Math.sin(heading);
+    const a = [x + dx * 20, y + dy * 20, x - dx * 13 - dy * 14, y - dy * 13 + dx * 14,
+      x - dx * 13 + dy * 14, y - dy * 13 - dx * 14] as const;
+    g.lineStyle(6, C.ink).strokeTriangle(...a).fillStyle(C.yellow).fillTriangle(...a);
   }
 
   private drawHand(g: Phaser.GameObjects.Graphics, x: number, y: number) {
@@ -145,8 +175,7 @@ export class Tutorial {
     if (this.s.g.busy) return;
     profile.tutorialDone = true;
     save();
-    this.s.startRun('normal');
-    ads.init();
+    this.s.scene.start('Title', { menuTour: !this.skipped });
   }
 
   destroy() {

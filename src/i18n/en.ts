@@ -521,6 +521,25 @@ export const en = {
   'stats.login': 'Check-in days',
   'stats.zen': 'Zen best',
   'stats.fav': 'Go-to card: {card} ({n} uses)',
+
+  'tut.tap': "Tap the glowing square",
+  'tut.onlyPush': "Same poles just push apart",
+  'tut.pushChain': "Push to start a chain!",
+  'tut.menu': "Try the menu",
+  'cards.practice': "Try an upgrade",
+  'cards.practiceHit': "Tap the glowing tiles",
+  'cards.practiceUses': "Use cards to fill the bar",
+  'cards.practiceUp': "Try level {n}",
+  'cards.practiceSpecial': "Special upgrades at Lv {levels}",
+  'cards.practiceSafe': "Practice • Your coins stay the same",
+  'cardHint.joker': "Random power",
+  'cardHint.gravity': "Blocks fall down",
+  'cardHint.reroll': "Replace the tray blocks",
+  'cardHint.magnet': "Flip every magnet",
+  'cardHint.storm': "Spin the needle magnets",
+  'cardHint.thaw': "Melt ice",
+  'cardHint.freeze': "Pause or extend timers",
+  'cardHint.none': "Nothing changed",
 };
 
 export type Key = keyof typeof en;

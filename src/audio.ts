@@ -17,7 +17,8 @@ export type BgmKind = 'title' | 'game';
 export const bgmKey = (skinId: string, kind: BgmKind) => {
   const skin = skinById(skinId);
   const src = skin.music ? skinById(skin.music) : skin; // 전용 곡이 없는 스킨은 빌려 온 스킨의 곡
-  return `bgm_${src.id}_${src.langMusic ? lang().code : kind}`;
+  const locale = lang();
+  return `bgm_${src.id}_${src.langMusic ? (locale.musicCode ?? locale.code) : kind}`;
 };
 const bgmUrl = (key: string) => `assets/audio/${key}.mp3`;
 // 스킨마다 음색이 다르다. 합성음은 파형·음 높이·음계를, 샘플은 재생 속도를 바꾼다

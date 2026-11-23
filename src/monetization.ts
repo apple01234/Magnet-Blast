@@ -2,7 +2,7 @@
 // 웹에서 시험할 때는 주소에 ?fakeads=1 (2초짜리 가짜 광고)
 import { Capacitor } from '@capacitor/core';
 import { ADMOB, IAP_PRODUCTS, ECONOMY } from './config';
-import { profile, save, addCoins } from './save';
+import { profile, save, addCoins, isMenuTourActive } from './save';
 import { t } from './i18n';
 import { audio } from './audio';
 
@@ -26,16 +26,19 @@ export function openWebTutorial() {
   return true;
 }
 
+export function closeWebTutorial() {
+  if (!webTutorialRequested()) return;
+  const url = new URL(location.href);
+  url.searchParams.delete(TUTORIAL_PARAM);
+  history.replaceState(history.state, '', url);
+}
+
 function loadWebAds() {
   if (native || webAdsStarted || !profile.tutorialDone) return;
   const template = document.querySelector<HTMLTemplateElement>('#web-ads');
   const source = template?.content.querySelector('script');
   if (!source) return;
-  if (webTutorialRequested()) {
-    const url = new URL(location.href);
-    url.searchParams.delete(TUTORIAL_PARAM);
-    history.replaceState(history.state, '', url);
-  }
+  closeWebTutorial();
   const script = document.createElement('script');
   script.src = source.src;
   script.async = source.async;
@@ -114,6 +117,7 @@ function fakeAd(label: string): Promise<boolean> {
 
 export const ads = {
   init() {
+    if (isMenuTourActive()) return;
     if (native) return initAds();
     loadWebAds();
   },
@@ -123,7 +127,7 @@ export const ads = {
   rewardedAvailable: () => native || fakeAds,
   // 게임 오버 화면이 뜰 때 보상형 광고를 미리 받아 둔다
   preload() {
-    if (native) initAds().then((ok) => (ok ? loadRewarded() : undefined)).catch(() => {});
+    if (native && !isMenuTourActive()) initAds().then((ok) => (ok ? loadRewarded() : undefined)).catch(() => {});
   },
   async showRewarded(label = ''): Promise<boolean> {
     ads.lastFailed = '';
@@ -146,7 +150,7 @@ export const ads = {
   // 판이 끝날 때 호출: 광고 제거를 사지 않았다면 N판마다 전면 광고.
   // 스테이지 모드는 따로 세어 훨씬 드물게(ECONOMY.stageInterstitialEvery 판마다)
   async afterGame(stage = false) {
-    if (!native || profile.removeAds) return;
+    if (!native || profile.removeAds || isMenuTourActive()) return;
     const key = stage ? 'stageGamesSinceAd' : 'gamesSinceAd';
     profile[key]++;
     save();
