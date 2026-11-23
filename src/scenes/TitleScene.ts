@@ -132,7 +132,7 @@ export class TitleScene extends Phaser.Scene {
     if (!profile.langChosen) openLanguage(this, redraw);
     else if (profile.tutorialDone && loginPending()) this.time.delayedCall(reduced() ? 0 : 350, () => openLogin(this, redraw));
     root.add(button(this, 200, 1200, 300, 70, t('title.missions', { a: missionsDone(), b: 3 }), () => this.scene.start('Missions'), { color: C.yellow, icon: 'gi-checklist', size: 24 }).setName('missions'));
-    root.add(text(this, 40, 1256, 'v1.4', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    root.add(text(this, 40, 1256, 'v1.5', 16, C.dim, { origin: [0, 0.5], font: BODY }));
 
     audio.music('title');
     flushPending();

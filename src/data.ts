@@ -32,22 +32,23 @@ export const HAZARD = { ice: 0.02, iceMax: 0.1, extraShare: 0.25, dropFrom: 90, 
 export const ZEN = { clearLines: 3 }; // 무한 모드에서 막히면 가장 꽉 찬 줄 몇 개를 비워 준다
 export const HINT_COST = 20;
 
-export type CardType = 'bomb' | 'cross' | 'hammer' | 'color' | 'joker' | 'gravity' | 'reroll' | 'rotate' | 'magnet' | 'demag' | 'storm' | 'vortex' | 'laser' | 'thaw' | 'copy' | 'freeze';
+export type CardType = 'bomb' | 'cross' | 'hammer' | 'color' | 'joker' | 'gravity' | 'reroll' | 'rotate' | 'magnet' | 'storm' | 'vortex' | 'laser' | 'thaw' | 'copy' | 'freeze';
 export type CardColor = 'red' | 'yellow' | 'green' | 'blue' | 'black';
-export interface CardDef { icon: string; corner: string; color: CardColor; weight: number; pick?: 'lines' | 'cell' } // 이름은 i18n 의 card.<종류>
+export interface CardDef { icon: string; corner: string; color: CardColor; weight: number; pick?: 'lines' | 'cell' | 'piece' } // 이름은 i18n 의 card.<종류>
 
-// 파워 카드 16종. pick: 'lines' = 줄 2개 선택, 'cell' = 칸 1개 선택, 없으면 즉시 발동. icon = 텍스처 키
+// 파워 카드 15종. pick: 'lines' = 줄 2개 선택, 'cell' = 칸 1개 선택, 'piece' = 아래 블록 1개 선택, 없으면 즉시 발동. icon = 텍스처 키
+// 1.5.0: 자력 해제 카드를 뺐다 (판의 자석을 모두 지워서 손해만 났다)
 export const CARD_INFO: Record<CardType, CardDef> = {
   bomb: { icon: 'gi-unlit-bomb', corner: '2', color: 'red', weight: 1, pick: 'lines' },
   cross: { icon: 'gi-cross-mark', corner: '+', color: 'red', weight: 1, pick: 'cell' },
-  hammer: { icon: 'gi-flat-hammer', corner: '1', color: 'yellow', weight: 1.2, pick: 'cell' },
+  hammer: { icon: 'gi-flat-hammer', corner: '4', color: 'yellow', weight: 1.2, pick: 'cell' },
   color: { icon: 'gi-paint-bucket', corner: 'C', color: 'black', weight: 0.8, pick: 'cell' },
   joker: { icon: 'gi-card-joker', corner: '?', color: 'black', weight: 1 },
   gravity: { icon: 'gi-falling-boulder', corner: 'G', color: 'green', weight: 0.9 },
   reroll: { icon: 'gi-cycle', corner: 'R', color: 'green', weight: 1.1 },
-  rotate: { icon: 'gi-clockwise-rotation', corner: '90', color: 'green', weight: 1.1 },
+  // 고른 블록 하나가 '돌릴 수 있는 블록'이 된다. 놓기 전까지 그 블록을 탭할 때마다 90°씩 돈다
+  rotate: { icon: 'gi-clockwise-rotation', corner: '90', color: 'green', weight: 1.1, pick: 'piece' },
   magnet: { icon: 'gi-magnet', corner: 'NS', color: 'blue', weight: 0.8 },
-  demag: { icon: 'gi-lightning-dissipation', corner: '0', color: 'blue', weight: 0.8 },
   storm: { icon: 'gi-tornado', corner: 'S', color: 'blue', weight: 0.9 },
   vortex: { icon: 'gi-vortex', corner: '@', color: 'green', weight: 0.9, pick: 'cell' },
   laser: { icon: 'gi-laser-blast', corner: 'X', color: 'red', weight: 0.9, pick: 'cell' },
@@ -74,8 +75,9 @@ export const CARD_PERK_LV = [4, 7, 10]; // 특수 강화가 붙는 레벨
 // 특수 강화. 줄 폭탄: 고르는 줄 수 / 망치: 부수는 범위 / 조커: 2배 턴 연장 → 3배 → 버프 두 개 / 나머지: 쓰고도 카드가 남을 확률
 export const CARD_KEEP = [0, 0.2, 0.35, 0.5];
 export const BOMB_LINES = [2, 3, 4, 5];
-export type HammerShape = 'one' | 'plus' | 'square' | 'diamond';
-export const HAMMER_SHAPE: HammerShape[] = ['one', 'plus', 'square', 'diamond'];
+// 망치 범위: 1.5.0 부터 처음이 2x2 (고른 칸이 왼쪽 위) → Lv4 3x3 → Lv7 큰 마름모(13칸) → Lv10 4x4
+export type HammerShape = 'sq2' | 'square' | 'diamond' | 'sq4';
+export const HAMMER_SHAPE: HammerShape[] = ['sq2', 'square', 'diamond', 'sq4'];
 export const JOKER_TURNS = [5, 8, 8, 8];
 export function cardLevel(xp: number) {
   let lv = 1;
@@ -87,24 +89,29 @@ export const perkTier = (lv: number) => CARD_PERK_LV.filter((l) => lv >= l).leng
 export const keepChance = (type: CardType, lv: number) => (type === 'bomb' || type === 'hammer' || type === 'joker' ? 0 : CARD_KEEP[perkTier(lv)]);
 export const CARD_COLORS: Record<CardColor, number> = { red: 0xe8323c, yellow: 0xe9b10c, green: 0x26a345, blue: 0x2a6fe8, black: 0x16161c };
 
-// 블록 모양 (회전 변형 자동 생성)
-type Cell = [number, number];
-const BASE_SHAPES: Record<string, [Cell[], number]> = {
-  dot: [[[0, 0]], 3],
-  i2: [[[0, 0], [1, 0]], 4],
-  i3: [[[0, 0], [1, 0], [2, 0]], 4],
-  i4: [[[0, 0], [1, 0], [2, 0], [3, 0]], 3],
-  i5: [[[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]], 2],
-  o2: [[[0, 0], [1, 0], [0, 1], [1, 1]], 4],
-  o3: [[[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]], 1.5],
-  l3: [[[0, 0], [0, 1], [1, 1]], 4],
-  l4: [[[0, 0], [0, 1], [0, 2], [1, 2]], 2.5],
-  j4: [[[1, 0], [1, 1], [1, 2], [0, 2]], 2.5],
-  t4: [[[0, 0], [1, 0], [2, 0], [1, 1]], 2.5],
-  s4: [[[1, 0], [2, 0], [0, 1], [1, 1]], 2],
-  z4: [[[0, 0], [1, 0], [1, 1], [2, 1]], 2],
-  l5: [[[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], 1.5],
+// 블록 모양 (회전 변형 자동 생성). [칸, 가중치, 1.4 이전 가중치]
+// 1.5.0: 블록 블라스트 계열(8x8, 회전 없음) 블록 구성에 맞췄다. 2x3 직사각형을 넣고, 1칸 블록은 드물게,
+// 3x3·2x3·5칸 막대·큰 ㄱ자처럼 판을 크게 채우는 블록은 더 자주. 판 상태를 보고 고르는 규칙은 logic.ts 의 refillTray.
+// 공식 확률표는 공개된 적이 없어서 가중치는 공개된 블록 구성과 출현 규칙을 보고 정한 값이다.
+// 스테이지·튜토리얼은 봇으로 풀리는지 확인한 블록 순서를 지키려고 예전 가중치(세 번째 값, 0 = 안 나옴)를 쓴다.
+const BASE_SHAPES: Record<string, [Cell[], number, number]> = {
+  dot: [[[0, 0]], 1, 3],
+  i2: [[[0, 0], [1, 0]], 3, 4],
+  i3: [[[0, 0], [1, 0], [2, 0]], 3.5, 4],
+  i4: [[[0, 0], [1, 0], [2, 0], [3, 0]], 3, 3],
+  i5: [[[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]], 2.5, 2],
+  o2: [[[0, 0], [1, 0], [0, 1], [1, 1]], 3.5, 4],
+  o3: [[[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]], 2, 1.5],
+  l3: [[[0, 0], [0, 1], [1, 1]], 4, 4],
+  l4: [[[0, 0], [0, 1], [0, 2], [1, 2]], 3, 2.5],
+  j4: [[[1, 0], [1, 1], [1, 2], [0, 2]], 3, 2.5],
+  t4: [[[0, 0], [1, 0], [2, 0], [1, 1]], 3, 2.5],
+  s4: [[[1, 0], [2, 0], [0, 1], [1, 1]], 2, 2],
+  z4: [[[0, 0], [1, 0], [1, 1], [2, 1]], 2, 2],
+  l5: [[[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], 3, 1.5],
+  r6: [[[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]], 2.5, 0],
 };
+type Cell = [number, number];
 export interface ShapeDef { key: string; cells: Cell[]; weight: number; w: number; h: number }
 
 function normalize(cells: Cell[]): Cell[] {
@@ -112,7 +119,8 @@ function normalize(cells: Cell[]): Cell[] {
   return cells.map(([x, y]) => [x - mx, y - my] as Cell).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 }
 export const SHAPES: Record<string, ShapeDef> = {};
-for (const [name, [cells, weight]] of Object.entries(BASE_SHAPES)) {
+const legacy: ShapeDef[] = [];
+for (const [name, [cells, weight, old]] of Object.entries(BASE_SHAPES)) {
   const seen = new Set<string>();
   let cur = normalize(cells);
   const variants: Cell[][] = [];
@@ -122,10 +130,19 @@ for (const [name, [cells, weight]] of Object.entries(BASE_SHAPES)) {
     cur = normalize(cur.map(([x, y]) => [-y, x] as Cell));
   }
   variants.forEach((v, i) => {
-    SHAPES[`${name}${i}`] = {
+    const s: ShapeDef = {
       key: `${name}${i}`, cells: v, weight: weight / variants.length,
       w: Math.max(...v.map((c) => c[0])) + 1, h: Math.max(...v.map((c) => c[1])) + 1,
     };
+    SHAPES[s.key] = s;
+    if (old) legacy.push({ ...s, weight: old / variants.length });
   });
 }
 export const SHAPE_LIST = Object.values(SHAPES);
+export const SHAPE_LIST_V1 = legacy; // 스테이지·튜토리얼용 (1.4 까지의 모양·가중치 그대로)
+// 판 상태를 보는 블록 고르기 (일반·타임어택·무한 모드). fill = 찬 칸 비율
+// - fill 이 fillFrom 을 넘으면 3칸 이하 블록 가중치가 최대 ×small 까지 오르고, 6칸 이상은 최대 ×big 까지 내려간다
+// - fill ≥ gapFrom 이면 gapChance 확률로, 막대 하나만 넣으면 지워지는 줄을 찾아 그 길이의 막대를 한 자리에 넣는다
+// - 세 블록을 어떤 순서로든 모두 놓을 수 있는 셋이 나올 때까지 tries 번 다시 뽑는다 (줄 지우기까지 계산, 자석은 빼고).
+//   찾는 칸 수가 nodes 를 넘으면 그 셋은 포기한다. 끝내 없으면 하나는 꼭 놓을 수 있게만 한다
+export const DEAL = { fillFrom: 0.4, small: 3, big: 0.2, gapFrom: 0.3, gapChance: 0.6, tries: 8, nodes: 4000 };

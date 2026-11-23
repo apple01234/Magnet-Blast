@@ -8,7 +8,7 @@ import { setLang } from '../i18n';
 
 const FX = ['spark_04', 'star_06', 'circle_05', 'light_02', 'flare_01', 'smoke_04', 'magic_02', 'trace_01'];
 const K_ICONS = ['gear', 'pause', 'home', 'musicOn', 'musicOff', 'audioOn', 'audioOff', 'star', 'locked', 'checkmark', 'trophy', 'shoppingCart', 'question', 'video', 'return', 'information', 'cross', 'medal1', 'right', 'left'];
-const GI_ICONS = ['unlit-bomb', 'cross-mark', 'flat-hammer', 'paint-bucket', 'card-joker', 'falling-boulder', 'cycle', 'clockwise-rotation', 'magnet', 'lightning-dissipation', 'trophy', 'two-coins', 'calendar', 'stopwatch', 'locked-chest', 'crystal-growth', 'fire', 'checklist', 'tornado', 'vortex', 'laser-blast',
+const GI_ICONS = ['unlit-bomb', 'cross-mark', 'flat-hammer', 'paint-bucket', 'card-joker', 'falling-boulder', 'cycle', 'clockwise-rotation', 'magnet', 'trophy', 'two-coins', 'calendar', 'stopwatch', 'locked-chest', 'crystal-growth', 'fire', 'checklist', 'tornado', 'vortex', 'laser-blast',
   'backpack', 'backward-time', 'calendar-half-year', 'crossed-chains', 'crown', 'evil-minion', 'frozen-orb', 'histogram', 'ice-cube', 'light-bulb', 'lotus', 'sands-of-time', 'splash', 'stairs-goal', 'stone-pile', 'target-arrows', 'thunder-struck', 'time-bomb', 'two-shadows'];
 
 export class BootScene extends Phaser.Scene {

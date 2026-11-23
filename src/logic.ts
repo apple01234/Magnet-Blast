@@ -2,7 +2,7 @@
 // 연출은 Fx 인터페이스로 요청만 하고, 화면 쪽(GameScene)이 그린다. 좌표는 모두 '칸' 단위.
 import {
   N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, SCORE, CHAIN_STEP, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
-  CARD_INFO, SHAPES, SHAPE_LIST, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, keepChance, type CardType,
+  CARD_INFO, SHAPES, SHAPE_LIST, SHAPE_LIST_V1, DEAL, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, keepChance, type CardType,
   FEVER, SPECIAL, TIME_ATTACK, STORM_MAKE, VORTEX_R, LASER_BLOCK, HAZARD, ZEN, SITUATIONAL, FREEZE, THAW_PTS,
 } from './data';
 import { mulberry32 } from './rng';
@@ -19,7 +19,7 @@ export interface Block {
   ox: number; oy: number; scale: number; flash: number; sx: number; sy: number; rot: number; dying?: boolean;
 }
 export interface PieceCell { x: number; y: number; d: number | null; fixed: Pole | null; special: Special | null; ice?: boolean }
-export interface Piece { key: string; w: number; h: number; gold: boolean; color: number; cells: PieceCell[] }
+export interface Piece { key: string; w: number; h: number; gold: boolean; color: number; cells: PieceCell[]; spin?: boolean } // spin: 회전 카드로 돌릴 수 있게 된 블록
 export type Mode = 'normal' | 'daily' | 'tutorial' | 'time' | 'stage' | 'zen' | 'weekly';
 export interface RunStats {
   lines: number; bombs: number; shatter: number; maxCombo: number; maxChain: number; cards: number; overloads: number; turns: number;
@@ -28,7 +28,7 @@ export interface RunStats {
 }
 export const HOLD = 3; // placePiece 의 slot 으로 넘기면 보관 칸의 블록
 export interface Move { slot: number; gx: number; gy: number }
-export interface SelectMode { cardIndex: number; type: CardType; kind: 'lines' | 'cell'; axis: 'row' | 'col'; lines: { axis: 'row' | 'col'; idx: number }[] }
+export interface SelectMode { cardIndex: number; type: CardType; kind: 'lines' | 'cell' | 'piece'; axis: 'row' | 'col'; lines: { axis: 'row' | 'col'; idx: number }[] }
 interface TurnStats { clears: number; attracts: number; oob: number; chain: number; overloaded?: boolean }
 
 export type SoundName = 'pick' | 'drop' | 'back' | 'tick' | 'snap' | 'boom' | 'push' | 'shatter' | 'chime' | 'card' | 'pluck' | 'land' | 'whoosh' | 'over';
@@ -187,12 +187,19 @@ export class MagnetGame {
 
   // 난이도 단계 (0부터). 튜토리얼·스테이지·무한 모드는 늘 0
   level() { return this.mode === 'tutorial' || this.mode === 'stage' || this.mode === 'zen' ? 0 : Math.min(RAMP.max, Math.floor(this.runStats.turns / RAMP.every)); }
+  // 판 상태를 보고 블록을 고르는 모드 (일일·주간 도전은 모두 같은 블록 순서여야 해서, 스테이지·튜토리얼은 정해 둔 순서라서 뺀다)
+  private dealsByBoard() { return this.mode === 'normal' || this.mode === 'time' || this.mode === 'zen'; }
+  private fillRatio() { let n = 0; for (const r of this.board) for (const b of r) if (b) n++; return n / (N * N); }
   private shapePool() {
+    if (this.mode === 'stage' || this.mode === 'tutorial') return SHAPE_LIST_V1;
     const L = this.level();
     const pool = this.rule?.minCells ? SHAPE_LIST.filter((s) => s.cells.length >= this.rule!.minCells!) : SHAPE_LIST;
-    if (!L) return pool;
-    const k = (n: number) => Math.min(RAMP.maxW, Math.max(RAMP.minW, 1 + RAMP.size * L * (n - 3)));
-    return pool.map((s) => ({ ...s, weight: s.weight * k(s.cells.length) }));
+    const k = (n: number) => (L ? Math.min(RAMP.maxW, Math.max(RAMP.minW, 1 + RAMP.size * L * (n - 3))) : 1);
+    // 판이 많이 찰수록 작은 블록이 잦고 큰 블록이 드물다
+    const f = this.dealsByBoard() ? Math.max(0, (this.fillRatio() - DEAL.fillFrom) / (1 - DEAL.fillFrom)) : 0;
+    const crowd = (n: number) => (n <= 3 ? 1 + (DEAL.small - 1) * f : n >= 6 ? 1 - (1 - DEAL.big) * f : 1);
+    if (!L && !f) return pool;
+    return pool.map((s) => ({ ...s, weight: s.weight * k(s.cells.length) * crowd(s.cells.length) }));
   }
 
   magnetChance() {
@@ -255,12 +262,70 @@ export class MagnetGame {
 
   refillTray() {
     this.tray = [this.makePiece(), this.makePiece(), this.makePiece()];
-    // 일반·타임어택: 새 블록 셋 중 하나는 꼭 놓을 수 있게 한다 (셋 다 못 놓아 바로 끝나는 일을 없앤다).
-    // 일일 도전·스테이지는 모두 같은 블록 순서여야 해서 건드리지 않는다
-    if ((this.mode === 'normal' || this.mode === 'time') && !this.tray.some((p) => p && this.canPlaceAnywhere(p))) {
+    // 일일 도전·주간 도전·스테이지는 모두 같은 블록 순서여야 해서 판을 보지 않는다
+    if (!this.dealsByBoard()) return;
+    // 일반·타임어택·무한: 세 블록을 모두 놓을 수 있는 셋이 나올 때까지 다시 뽑는다 (수치는 data.ts 의 DEAL)
+    for (let i = 0; i < DEAL.tries; i++) {
+      if (i) this.tray = [this.makePiece(), this.makePiece(), this.makePiece()];
+      this.gapAssist();
+      if (this.trayFitsAll() !== false) return;
+    }
+    // 끝내 없으면 하나는 꼭 놓을 수 있게 한다 (셋 다 못 놓아 바로 끝나는 일을 없앤다)
+    if (!this.tray.some((p) => p && this.canPlaceAnywhere(p))) {
       for (let i = 0; i < 12; i++) { const p = this.makePiece(); if (this.canPlaceAnywhere(p)) { this.tray[2] = p; return; } }
       this.tray[2] = this.makePiece('dot0');
     }
+  }
+
+  // 막대 하나만 넣으면 지워지는 가로·세로 줄이 있으면 가끔 그 길이의 막대를 한 자리에 넣어 준다
+  private gapAssist() {
+    if (this.fillRatio() < DEAL.gapFrom || this.rand() >= DEAL.gapChance) return;
+    const keys: string[] = [];
+    for (let i = 0; i < N; i++) for (const row of [true, false]) {
+      const empty: number[] = [];
+      for (let j = 0; j < N; j++) if (!(row ? this.board[i][j] : this.board[j][i])) empty.push(j);
+      const k = empty.length;
+      if (k < 1 || k > 5 || empty[k - 1] - empty[0] !== k - 1) continue; // 빈칸이 한 덩어리로 이어진 줄만
+      keys.push(k === 1 ? 'dot0' : `i${k}${row ? 0 : 1}`);
+    }
+    if (!keys.length) return;
+    this.tray[this.randInt(3)] = this.makePiece(keys[this.randInt(keys.length)]);
+  }
+
+  // 지금 세 블록을 어떤 순서로든 모두 놓을 수 있나 (줄 지우기까지, 자석은 빼고 계산). 계산이 너무 길어지면 undefined
+  private trayFitsAll(): boolean | undefined {
+    const grid = this.board.map((r) => r.map((b) => (b ? (b.stone || b.ice ? 2 : 1) : 0))); // 2 = 줄로 안 지워짐
+    const pieces = this.tray.filter((p): p is Piece => !!p);
+    let budget = DEAL.nodes;
+    const go = (left: Piece[]): boolean | undefined => {
+      if (!left.length) return true;
+      for (let i = 0; i < left.length; i++) {
+        const p = left[i], rest = left.filter((_, j) => j !== i);
+        for (let y = 0; y <= N - p.h; y++) for (let x = 0; x <= N - p.w; x++) {
+          if (!p.cells.every((c) => !grid[y + c.y][x + c.x])) continue;
+          if (--budget < 0) return undefined;
+          const before = grid.map((r) => r.slice());
+          for (const c of p.cells) grid[y + c.y][x + c.x] = 1;
+          const rows = grid.map((r, yy) => (r.every(Boolean) ? yy : -1)).filter((v) => v >= 0);
+          const cols = [...Array(N).keys()].filter((xx) => grid.every((r) => r[xx]));
+          for (const yy of rows) for (let xx = 0; xx < N; xx++) if (grid[yy][xx] === 1) grid[yy][xx] = 0;
+          for (const xx of cols) for (let yy = 0; yy < N; yy++) if (grid[yy][xx] === 1) grid[yy][xx] = 0;
+          const r = go(rest);
+          before.forEach((row, yy) => { grid[yy] = row; });
+          if (r !== false) return r;
+        }
+      }
+      return false;
+    };
+    return go(pieces);
+  }
+
+  // 회전 카드로 돌릴 수 있게 된 블록은 다른 방향으로라도 놓을 수 있으면 된다
+  canPlaceSomehow(p: Piece) {
+    if (this.canPlaceAnywhere(p)) return true;
+    let q = p;
+    for (let r = 0; r < 3 && p.spin; r++) { q = this.rotatePiece(q); if (this.canPlaceAnywhere(q)) return true; }
+    return false;
   }
 
   fits(piece: Piece, gx: number, gy: number) {
@@ -885,7 +950,7 @@ export class MagnetGame {
     }
     if (this.mode === 'weekly' && this.piecesLeft <= 0) { this.endGame(); return; }
     const left = [...this.tray, this.hold].filter(Boolean) as Piece[];
-    if (!left.length || left.some((p) => this.canPlaceAnywhere(p))) return;
+    if (!left.length || left.some((p) => this.canPlaceSomehow(p))) return;
     if (this.mode === 'zen') { this.unjam(); return; }
     if (this.hand.length) { this.fx.banner(t('g.stuck'), 'info'); return; }
     if (this.mode === 'time') { this.unjam(); return; }
@@ -986,6 +1051,24 @@ export class MagnetGame {
 
   cancelSelect() { this.selectMode = null; this.fx.handChanged(); }
 
+  // 회전 카드: 고른 아래 블록이 한 번 돌고, 놓기 전까지는 탭할 때마다 다시 90°씩 돈다
+  selectPiece(slot: number) {
+    const s = this.selectMode, p = this.tray[slot];
+    if (!s || s.kind !== 'piece' || this.busy || !p) return;
+    this.selectMode = null;
+    this.cardTurn(s.cardIndex, async () => {
+      this.fx.banner(t('g.rotate'), 'combo');
+      this.tray[slot] = { ...this.rotatePiece(p), spin: true };
+    });
+  }
+  turnPiece(slot: number) {
+    const p = this.tray[slot];
+    if (!p?.spin || this.over) return false;
+    this.tray[slot] = this.rotatePiece(p);
+    this.fx.play('tick');
+    return true;
+  }
+
   private consumeCard(i: number) {
     this.runStats.cards++;
     this.fx.cardUsed(this.hand[i]);
@@ -1024,10 +1107,6 @@ export class MagnetGame {
         fx.banner(t('g.reroll'), 'combo');
         this.refillTray();
         return;
-      case 'rotate':
-        fx.banner(t('g.rotate'), 'combo');
-        this.tray = this.tray.map((p) => (p ? this.rotatePiece(p) : null));
-        return;
       case 'thaw': {
         fx.banner(t('g.thaw'), 'combo');
         fx.pulse(0x7cc7f2, 0.5);
@@ -1046,12 +1125,6 @@ export class MagnetGame {
         await fx.tween(220, (p) => { for (const row of this.board) for (const b of row) if (b) b.flash = Math.min(b.flash, 1 - p); });
         return;
       }
-      case 'demag':
-        fx.banner(t('g.demag'), 'combo');
-        fx.play('snap');
-        for (const row of this.board) for (const b of row) if (b) { b.mag = null; b.fixed = null; b.flash = 1; }
-        await fx.tween(250, (p) => { for (const row of this.board) for (const b of row) if (b) b.flash = 1 - p; });
-        return;
       default:
         return;
     }
@@ -1223,15 +1296,16 @@ export class MagnetGame {
   hammerCells(x: number, y: number): [number, number][] {
     const shape = HAMMER_SHAPE[perkTier(this.cardLevel('hammer'))];
     const out: [number, number][] = [[x, y]];
-    const r = shape === 'diamond' ? 2 : shape === 'one' ? 0 : 1;
-    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      if (!dx && !dy) continue;
-      const d = Math.abs(dx) + Math.abs(dy);
-      if (shape === 'plus' && d > 1) continue;
-      if (shape === 'diamond' && d > 2) continue;
-      const xx = x + dx, yy = y + dy;
-      if (inb(xx, yy) && this.board[yy][xx]) out.push([xx, yy]);
-    }
+    const add = (xx: number, yy: number) => { if ((xx !== x || yy !== y) && inb(xx, yy) && this.board[yy][xx]) out.push([xx, yy]); };
+    // 정사각형 (2x2 는 고른 칸이 왼쪽 위, 4x4 는 왼쪽 위에서 둘째 칸). 판 끝에서는 안쪽으로 밀어 넣어 늘 n×n 을 친다
+    const square = (n: number, back: number) => {
+      const x0 = Math.min(Math.max(0, x - back), N - n), y0 = Math.min(Math.max(0, y - back), N - n);
+      for (let yy = y0; yy < y0 + n; yy++) for (let xx = x0; xx < x0 + n; xx++) add(xx, yy);
+    };
+    if (shape === 'sq2') square(2, 0);
+    else if (shape === 'square') for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) add(x + dx, y + dy);
+    else if (shape === 'diamond') for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { if (Math.abs(dx) + Math.abs(dy) <= 2) add(x + dx, y + dy); }
+    else square(4, 1);
     return out;
   }
 
@@ -1240,7 +1314,7 @@ export class MagnetGame {
 
   selectAt(x: number, y: number) {
     const s = this.selectMode;
-    if (!s || this.busy || !inb(x, y)) return;
+    if (!s || this.busy || !inb(x, y) || s.kind === 'piece') return;
     if (s.kind === 'lines') this.selectLineAt(s, x, y); else this.selectCellAt(s, x, y);
   }
 

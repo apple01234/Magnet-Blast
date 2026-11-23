@@ -33,7 +33,7 @@ interface Particle { img: Phaser.GameObjects.Image; vx: number; vy: number; life
 interface Ring { img: Phaser.GameObjects.Image; t: number; max: number; r: number }
 interface Float { obj: Phaser.GameObjects.Text; t: number; rot: number; x: number; y: number }
 interface Tw { t: number; ms: number; fn: (p: number) => void; resolve: () => void }
-interface Drag { id: number; slot: number; piece: Piece; x: number; y: number; lift: number; vx: number; tilt: number; grow: number; view: Phaser.GameObjects.Container }
+interface Drag { id: number; slot: number; piece: Piece; x: number; y: number; x0: number; y0: number; lift: number; vx: number; tilt: number; grow: number; view: Phaser.GameObjects.Container }
 interface BlockView {
   c: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; needle: Phaser.GameObjects.Image; pole: Phaser.GameObjects.Image; special: Phaser.GameObjects.Image;
   flash: Phaser.GameObjects.Image; key: string; seen: boolean;
@@ -437,6 +437,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       if (this.paused || this.overModal) return;
       const { x, y } = this.local(p);
       const g = this.g;
+      if (g.selectMode?.kind === 'piece') { if (this.inTray(x, y)) g.selectPiece(this.traySlotAt(x)); return; }
       if (g.selectMode) {
         const cx = Math.floor((x - BX - PAD) / CS), cy = Math.floor((y - BY - PAD) / CS);
         if (cx >= 0 && cy >= 0 && cx < N && cy < N) g.selectAt(cx, cy);
@@ -449,7 +450,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       const slot = fromHold ? HOLD : this.traySlotAt(x);
       const piece = fromHold ? g.hold : g.tray[slot];
       if (!piece || (this.tutorial && !this.tutorial.allowSlot(slot))) return;
-      this.drag = { id: p.id, slot, piece, x, y, lift: p.wasTouch ? CS * 1.6 : 0, vx: 0, tilt: 0, grow: 0, view: this.pieceView(piece, CS, true) };
+      this.drag = { id: p.id, slot, piece, x, y, x0: x, y0: y, lift: p.wasTouch ? CS * 1.6 : 0, vx: 0, tilt: 0, grow: 0, view: this.pieceView(piece, CS, true) };
       this.dragLayer.add(this.drag.view);
       audio.play('pick');
     });
@@ -469,6 +470,11 @@ export class GameScene extends Phaser.Scene implements Fx {
       d.view.destroy();
       const { gx, gy } = this.dropCell(d);
       const { x, y } = this.local(p);
+      // 회전 카드로 돌릴 수 있게 된 블록은 집었다가 그 자리에서 놓으면(탭) 90° 돈다
+      if (d.piece.spin && d.slot !== HOLD && Math.hypot(x - d.x0, y - d.y0) < 16 && !this.paused) {
+        this.g.turnPiece(d.slot);
+        return;
+      }
       if (d.slot !== HOLD && this.inHold(x, y - d.lift * 0.5) && !this.paused) {
         if (!this.g.stash(d.slot)) audio.play('back');
         return;
@@ -694,6 +700,8 @@ export class GameScene extends Phaser.Scene implements Fx {
     const s = g.selectMode;
     this.selectPanel.setVisible(!!s);
     if (s) {
+      // 블록을 고르는 회전 카드는 아래 블록이 보여야 하므로 안내를 판 위에 띄운다
+      this.selectPanel.setPosition(TX + TW / 2, s.kind === 'piece' ? BY + BS / 2 : TY + TH / 2);
       const msgs: Record<string, string> = {
         bomb: t('sel.bomb', { n: s.lines.length, m: g.bombLines() }),
         cross: t('sel.cross'),
@@ -702,6 +710,7 @@ export class GameScene extends Phaser.Scene implements Fx {
         vortex: t('sel.vortex'),
         laser: t('sel.laser'),
         copy: t('sel.copy'),
+        rotate: t('sel.rotate'),
       };
       this.selectMsg.setText(msgs[s.type] ?? '');
       const lines = s.kind === 'lines';
@@ -1125,6 +1134,12 @@ export class GameScene extends Phaser.Scene implements Fx {
       v.c.setPosition((cell.x - p.w / 2 + 0.5) * s, (cell.y - p.h / 2 + 0.5) * s).setScale(k);
       c.add(v.c);
     }
+    // 회전 카드로 돌릴 수 있게 된 블록: 오른쪽 위에 회전 표시 (탭하면 돈다)
+    if (p.spin) {
+      const bx = (p.w / 2) * s, by = (-p.h / 2) * s, r = 20;
+      const badge = this.add.graphics().fillStyle(C.ink).fillCircle(bx + 2, by + 3, r).fillStyle(C.yellow).fillCircle(bx, by, r).lineStyle(3, C.ink).strokeCircle(bx, by, r);
+      c.add([badge, this.add.image(bx, by, 'gi-clockwise-rotation').setDisplaySize(r * 1.4, r * 1.4).setTint(C.ink)]);
+    }
     return c;
   }
 
@@ -1373,7 +1388,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       v.setPosition(Math.round(this.slotX0 + this.slotW * (i + 0.5)), Math.round(TH / 2 + bob));
       const target = this.trayHover === i ? 1.12 : hinted === i ? 1.08 + 0.06 * Math.sin(this.clock / 140) : 1;
       v.setScale(v.scale + (target - v.scale) * 0.3);
-      v.setAlpha(g.canPlaceAnywhere(p) ? 1 : 0.32);
+      v.setAlpha(g.canPlaceSomehow(p) ? 1 : 0.32);
     }
     if (g.hold !== this.holdRef) {
       this.holdView?.destroy();

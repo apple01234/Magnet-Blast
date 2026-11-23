@@ -289,7 +289,7 @@ async function desktop(browser) {
   await idle(page);
   s = await state(page);
   assert.ok(s.board[3] === EMPTY && s.board.every((r) => r[3] === '.') && s.board[6][6] === '#', '십자 폭탄');
-  await hook(page, 'setBoard', ['#.......', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, '.......#']);
+  await hook(page, 'setBoard', ['#.......', '.#......', '..#.....', EMPTY, EMPTY, EMPTY, EMPTY, '......##']);
   await useCard('hammer');
   await waitState(page, 's => s.select');
   await tapCell(page, 4, 4);
@@ -297,7 +297,12 @@ async function desktop(browser) {
   await tapCell(page, 0, 0);
   await idle(page);
   s = await state(page);
-  assert.ok(s.board[0] === EMPTY && s.board[7] === '.......#', '망치');
+  assert.ok(s.board[0] === EMPTY && s.board[1] === EMPTY && s.board[2] === '..#.....', '망치 Lv1: 고른 칸부터 2x2');
+  await useCard('hammer');
+  await waitState(page, 's => s.select');
+  await tapCell(page, 7, 7);
+  await idle(page);
+  assert.strictEqual((await state(page)).board[7], EMPTY, '판 끝에서는 안쪽으로 2x2');
   await hook(page, 'setBoard', ['#B......', '.B......', '..#.....', EMPTY, '....B...', EMPTY, EMPTY, '.......#']);
   await useCard('color');
   await waitState(page, 's => s.select');
@@ -310,20 +315,32 @@ async function desktop(browser) {
   await idle(page);
   s = await state(page);
   assert.deepStrictEqual([s.board[6], s.board[7]], ['#.......', '#.#....#'], '중력');
-  await hook(page, 'setTray', ['i30', null, 'dot0']);
+  // 회전 카드: 고른 블록 하나만 돌고, 놓기 전까지 탭할 때마다 다시 돈다
+  await hook(page, 'setBoard', Array(8).fill(EMPTY));
+  await hook(page, 'setTray', ['i30', 'l30', 'dot0']);
   await useCard('rotate');
+  await waitState(page, 's => s.select');
+  const slot0 = await hook(page, 'slot', 0);
+  await page.mouse.click(slot0.x, slot0.y);
   await idle(page);
   s = await state(page);
-  assert.deepStrictEqual([s.tray[0], s.traySize[0], s.tray[1]], ['i31', [1, 3], null], '블록 회전');
+  assert.deepStrictEqual([s.tray[0], s.traySize[0], s.tray[1], s.hand.length], ['i31', [1, 3], 'l30', 0], '고른 블록만 회전, 카드는 씀');
+  await page.mouse.click(slot0.x, slot0.y);
+  await waitState(page, 's => s.tray[0] === "i30"');
+  await page.mouse.click(slot0.x, slot0.y);
+  await waitState(page, 's => s.tray[0] === "i31"');
+  const slot1 = await hook(page, 'slot', 1);
+  await page.mouse.click(slot1.x, slot1.y);
+  await page.waitForTimeout(150);
+  assert.strictEqual((await state(page)).tray[1], 'l30', '다른 블록은 안 돎');
+  await mouseDrag(page, slot0, await hook(page, 'dropPoint', 0, 0, 0));
+  await idle(page);
+  s = await state(page);
+  assert.ok(s.tray[0] === null && s.board.slice(0, 3).every((r) => r[0] !== '.') && s.board[3][0] === '.', '돌린 블록 그대로 놓기');
   await useCard('reroll');
   await idle(page);
   assert.ok((await state(page)).tray.every(Boolean), '블록 교체');
-  await hook(page, 'setBoard', ['3.......', EMPTY, '..n.....', EMPTY, EMPTY, '.....s..', EMPTY, '.......5']);
-  await useCard('demag');
-  await idle(page);
-  s = await state(page);
-  assert.ok(!/[0-7ns]/.test(s.board.join('')) && s.board.join('').replace(/\./g, '').length === 4, '자력 해제');
-  console.log('  ✓ 카드 7종 (십자 폭탄·망치·컬러 폭탄·중력·블록 회전·블록 교체·자력 해제)');
+  console.log('  ✓ 카드 6종 (십자 폭탄·망치 2x2·컬러 폭탄·중력·블록 회전·블록 교체)');
 
   // 9) 일시정지 → 계속하기
   await clickButton(page, 'pause');
@@ -752,8 +769,8 @@ async function cardLevels(browser) {
   assert.strictEqual((await hook(page, 'profile')).cardLv.reroll, undefined, '쓰기만 해서는 레벨이 오르지 않음');
   console.log('  ✓ 카드를 쓰면 경험치가 쌓이고, 다 채우면 레벨 업 가능 알림');
 
-  // 2) 망치 Lv7: 3x3 을 부수고 점수 +60%
-  await hook(page, 'setProfile', { cardXp: { hammer: 28 }, cardLv: { hammer: 7 } });
+  // 2) 망치 Lv4: 3x3 을 부수고 점수 +30%
+  await hook(page, 'setProfile', { cardXp: { hammer: 9 }, cardLv: { hammer: 4 } });
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, '.###....', '.###....', '.###....', EMPTY, EMPTY, EMPTY, '......#.']);
   await use('hammer');
@@ -763,8 +780,8 @@ async function cardLevels(browser) {
   let s = await state(page);
   assert.deepStrictEqual(s.board.slice(0, 4).map(plain), Array(4).fill(EMPTY), '3x3 이 모두 부서짐');
   assert.strictEqual(s.board[7], '......#.', '범위 밖은 그대로');
-  assert.strictEqual(s.score, Math.round(50 * 9 * 1.6), `망치 9칸 × 50 × 1.6 = ${s.score}`);
-  console.log('  ✓ 망치 Lv7: 3x3 범위, 카드 점수 +60%');
+  assert.strictEqual(s.score, Math.round(50 * 9 * 1.3), `망치 9칸 × 50 × 1.3 = ${s.score}`);
+  console.log('  ✓ 망치 Lv4: 3x3 범위, 카드 점수 +30%');
 
   // 3) 줄 폭탄 Lv4: 줄 3개를 고른다
   await hook(page, 'setProfile', { cardXp: { bomb: 9 }, cardLv: { bomb: 4 } });
@@ -807,6 +824,9 @@ async function cardLevels(browser) {
   await page.waitForTimeout(520);
   await page.evaluate(() => { window.__mbScene.g.keepRoll = () => 0; }); // 남는 쪽으로
   await clickCard(page, 0);
+  await waitState(page, 's => s.select');
+  const sl = await hook(page, 'slot', 0);
+  await page.mouse.click(sl.x, sl.y);
   await idle(page);
   await waitState(page, 's => s.hand.length === 1 && s.hand[0] === "rotate"');
   assert.strictEqual((await xp()).rotate, 66, '남아도 경험치는 쌓임');
@@ -817,7 +837,7 @@ async function cardLevels(browser) {
   await hook(page, 'go', 'Cards');
   await waitFn(page, "mb => mb.scenes().includes('Cards')");
   const tx = await hook(page, 'texts');
-  assert.ok(tx.includes('Lv 7') && tx.includes('MAX') && tx.includes('Card points +60%  ·  Smashes a 3x3 area'), tx.join('|'));
+  assert.ok(tx.includes('Lv 7') && tx.includes('MAX') && tx.includes('Card points +60%  ·  Smashes a big diamond'), tx.join('|'));
   assert.ok(tx.includes('Lv 1 → 2') && tx.includes('150'), '레벨 업 가능 표시와 코인 잔액');
   console.log('  ✓ 카드 레벨 화면');
 
@@ -980,6 +1000,33 @@ async function funFeatures(browser) {
   });
   assert.strictEqual(fitOk, 40, `놓을 수 있는 블록 ${fitOk}/40`);
   console.log('  ✓ 일반 모드: 새 블록 셋 중 하나는 늘 놓을 수 있음');
+
+  // 3-4) 판을 보고 고르기: 셋을 모두 놓을 수 있게 다시 뽑고, 막대 하나로 지워지는 줄이 있으면 그 막대를 자주 준다
+  const deal = await page.evaluate(() => {
+    const g = window.__mbScene.g, saved = g.board.map((r) => r.slice());
+    let all = 0, bar = 0;
+    const T = 200;
+    for (let k = 0; k < T; k++) {
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        const hole = y === 0 ? x >= 2 && x <= 4 : y <= 4 ? x === 0 || x === 7 : true;
+        g.board[y][x] = hole ? null : g.newBlock(0, false, null);
+      }
+      g.refillTray();
+      if (g.trayFitsAll()) all++;
+      if (g.tray.some((p) => p && (p.key === 'i30' || p.key === 'i31'))) bar++; // 0번 가로줄(가로 3칸)·1·5·6번 세로줄(세로 3칸)
+    }
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) g.board[y][x] = y < 7 && x < 7 ? g.newBlock(0, false, null) : null;
+    const big = (n) => { let c = 0; for (let i = 0; i < n; i++) c += g.makePiece().cells.length; return c / n; };
+    const full = big(2000);
+    g.board = saved.map(() => Array(8).fill(null));
+    const empty = big(2000);
+    g.board = saved; g.refillTray();
+    return { all, bar, T, full, empty };
+  });
+  assert.ok(deal.all >= deal.T * 0.95, `셋 모두 놓을 수 있음 ${deal.all}/${deal.T}`);
+  assert.ok(deal.bar >= deal.T * 0.35, `줄을 채우는 막대 ${deal.bar}/${deal.T}`);
+  assert.ok(deal.full < deal.empty - 0.35, `꽉 찬 판에서는 작은 블록 ${deal.full.toFixed(2)} < 빈 판 ${deal.empty.toFixed(2)}`);
+  console.log(`  ✓ 판을 보고 블록 고르기 (셋 다 놓임 ${deal.all}/${deal.T}, 막대 ${deal.bar}/${deal.T}, 평균 크기 빈 판 ${deal.empty.toFixed(2)} → 꽉 찬 판 ${deal.full.toFixed(2)})`);
 
   // 4) 타임어택: 타이틀 → 60초, 막히면 -5초 대신 줄 정리, 시간이 다 되면 끝 → 타임어택 순위
   await hook(page, 'go', 'Title');
