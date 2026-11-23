@@ -2,7 +2,7 @@
 // 연출은 Fx 인터페이스로 요청만 하고, 화면 쪽(GameScene)이 그린다. 좌표는 모두 '칸' 단위.
 import {
   N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, SCORE, CHAIN_STEP, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
-  CARD_INFO, SHAPES, SHAPE_LIST, SHAPE_LIST_V1, DEAL, CLUTCH, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, keepChance, type CardType,
+  CARD_INFO, CARD_TYPES, CARD_PROGRESSION, NORMAL_HAND_MAX, CARD_BAG, SHAPES, SHAPE_LIST, SHAPE_LIST_V1, DEAL, CLUTCH, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, perkTier, keepChance, type CardType,
   FEVER, SPECIAL, TIME_ATTACK, STORM_MAKE, VORTEX_R, LASER_BLOCK, HAZARD, ZEN, SITUATIONAL, FREEZE, THAW_PTS,
 } from './data';
 import { mulberry32 } from './rng';
@@ -72,6 +72,7 @@ export class MagnetGame {
   board: (Block | null)[][] = [];
   tray: (Piece | null)[] = [];
   hand: CardType[] = [];
+  private cardBag: (CardType | null)[] = [];
   score = 0; best = 0; combo = 0; mult = 1; multTurns = 0;
   busy = false; over = false; selectMode: SelectMode | null = null;
   mode: Mode = 'normal';
@@ -128,6 +129,7 @@ export class MagnetGame {
     this.stageWon = false;
     this.board = Array.from({ length: N }, () => Array(N).fill(null));
     this.hand = [];
+    this.cardBag = [];
     this.score = 0; this.combo = 0; this.mult = 1; this.multTurns = 0;
     this.busy = false; this.over = false; this.selectMode = null; this.uid = 0; this.revived = false;
     this.spinning = 0; this.queue = []; this.specialQ = [];
@@ -266,6 +268,7 @@ export class MagnetGame {
   }
 
   refillTray() {
+    if (this.mode === 'tutorial') { this.tray = [null, null, null]; return; }
     this.tray = [this.makePiece(), this.makePiece(), this.makePiece()];
     // 일일 도전·주간 도전·스테이지는 모두 같은 블록 순서여야 해서 판을 보지 않는다
     if (!this.dealsByBoard()) return;
@@ -428,14 +431,33 @@ export class MagnetGame {
   }
 
   // 카드
+  handLimit() { return this.mode === 'normal' ? NORMAL_HAND_MAX : HAND_MAX; }
+
   addCard(type: CardType) {
-    if (this.hand.length >= HAND_MAX) { this.fx.banner(t('g.handFull'), 'info'); return; }
+    if (this.hand.length >= this.handLimit()) { this.fx.banner(t('g.handFull'), 'info'); return; }
     this.hand.push(type);
     this.fx.play('card');
     this.fx.handChanged(this.hand.length - 1);
   }
+  private awardRandomCard() {
+    if (this.mode === 'normal' && this.hand.length >= this.handLimit()) {
+      this.fx.banner(t('g.handFull'), 'info');
+      return;
+    }
+    this.addCard(this.randomCard());
+  }
+
   randomCard(): CardType {
-    return this.pickWeighted(Object.entries(CARD_INFO).map(([type, c]) => ({ type: type as CardType, weight: c.weight * (this.cardUseful(type as CardType) ? 1 : SITUATIONAL) }))).type;
+    let eligible = CARD_TYPES;
+    if (this.mode === 'normal') {
+      if (!this.cardBag.length) this.cardBag = [...CARD_BAG];
+      const [guaranteed] = this.cardBag.splice(this.randInt(this.cardBag.length), 1);
+      if (guaranteed) return guaranteed;
+      eligible = CARD_PROGRESSION.filter(({ turns }) => this.runStats.turns >= turns).flatMap(({ types }) => types);
+    }
+    return this.pickWeighted(eligible.map((type) => ({
+      type, weight: CARD_INFO[type].weight * (this.cardUseful(type) ? 1 : SITUATIONAL),
+    }))).type;
   }
   private cardUseful(type: CardType) {
     if (type === 'thaw') return this.someBlock((b) => b.ice > 0);
@@ -737,7 +759,7 @@ export class MagnetGame {
         this.fx.ring(px, py, 1.6, GOLD_HEX);
         this.fx.chestOpened(coins);
         this.fx.floatText(px, py, '+' + coins, GOLD_HEX, 40);
-        if (this.mode !== 'tutorial' && !this.rule?.noCards) this.addCard(this.randomCard());
+        if (this.mode !== 'tutorial' && !this.rule?.noCards) this.awardRandomCard();
         continue;
       }
       const counts = new Map<number, number>();
@@ -825,7 +847,7 @@ export class MagnetGame {
     if (lines >= 2) n++;
     if (this.combo === 2 || (this.combo >= 4 && this.combo % 4 === 0)) n++;
     if (!n && this.rand() < 0.3 * Math.max(0, 1 - RAMP.card * this.level())) n++;
-    for (let i = 0; i < n; i++) this.addCard(this.randomCard());
+    for (let i = 0; i < n; i++) this.awardRandomCard();
   }
 
   // 턴 진행

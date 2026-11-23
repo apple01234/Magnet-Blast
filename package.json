@@ -33,6 +33,7 @@
     "@electric-sql/pglite": "^0.5.17",
     "@elevenlabs/elevenlabs-js": "^2.79.0",
     "@types/pg": "^8.23.1",
+    "playwright": "^1.65.1",
     "typescript": "5.9",
     "vite": "^8.3.8"
   }

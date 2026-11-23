@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { profile, dailyToday } from '../save';
 import { audio } from '../audio';
-import { ads, iap } from '../monetization';
+import { ads, iap, openWebTutorial } from '../monetization';
 import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
 import { Backdrop } from '../backdrop';
 import { openSettings, openLanguage } from '../settings';
@@ -123,11 +123,11 @@ export class TitleScene extends Phaser.Scene {
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
     if (!profile.langChosen) openLanguage(this, redraw);
     else if (profile.tutorialDone && loginPending()) this.time.delayedCall(reduced() ? 0 : 350, () => openLogin(this, redraw));
-    root.add(text(this, 40, 1256, 'v1.5.3', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    root.add(text(this, 40, 1256, 'v1.6.0', 16, C.dim, { origin: [0, 0.5], font: BODY }));
 
     audio.music('title');
     flushPending();
-    ads.init();
+    if (profile.tutorialDone) ads.init();
     iap.init().catch(() => {});
   }
 
@@ -162,6 +162,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private startGame(mode: 'normal' | 'daily' | 'tutorial' | 'time' | 'zen' | 'weekly') {
+    if (mode === 'tutorial' && openWebTutorial()) return;
     this.scene.start('Game', { mode });
   }
 

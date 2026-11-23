@@ -1,4 +1,4 @@
-// 광고와 인앱 결제. 앱에서만 실제 SDK를 쓰고, 웹에서는 버튼을 숨긴다.
+// 광고와 인앱 결제. 앱은 AdMob, 웹은 AdSense를 쓴다.
 // 웹에서 시험할 때는 주소에 ?fakeads=1 (2초짜리 가짜 광고)
 import { Capacitor } from '@capacitor/core';
 import { ADMOB, IAP_PRODUCTS, ECONOMY } from './config';
@@ -9,6 +9,40 @@ import { audio } from './audio';
 const native = Capacitor.isNativePlatform();
 const platform = Capacitor.getPlatform(); // 'android' | 'ios' | 'web'
 const fakeAds = typeof location !== 'undefined' && new URLSearchParams(location.search).has('fakeads');
+
+const TUTORIAL_PARAM = 'tutorial';
+let webAdsStarted = false;
+
+export function webTutorialRequested() {
+  return !native && new URLSearchParams(location.search).get(TUTORIAL_PARAM) === '1';
+}
+
+// 이미 자동 광고를 불러온 문서에서는 튜토리얼 전용 문서로 이동한다.
+export function openWebTutorial() {
+  if (!webAdsStarted) return false;
+  const url = new URL(location.href);
+  url.searchParams.set(TUTORIAL_PARAM, '1');
+  location.assign(url);
+  return true;
+}
+
+function loadWebAds() {
+  if (native || webAdsStarted || !profile.tutorialDone) return;
+  const template = document.querySelector<HTMLTemplateElement>('#web-ads');
+  const source = template?.content.querySelector('script');
+  if (!source) return;
+  if (webTutorialRequested()) {
+    const url = new URL(location.href);
+    url.searchParams.delete(TUTORIAL_PARAM);
+    history.replaceState(history.state, '', url);
+  }
+  const script = document.createElement('script');
+  script.src = source.src;
+  script.async = source.async;
+  script.crossOrigin = source.crossOrigin;
+  webAdsStarted = true;
+  document.head.append(script);
+}
 
 let adsReady: Promise<boolean> | null = null;
 function initAds() {
@@ -79,7 +113,10 @@ function fakeAd(label: string): Promise<boolean> {
 }
 
 export const ads = {
-  init: initAds,
+  init() {
+    if (native) return initAds();
+    loadWebAds();
+  },
   // 마지막 보상형 광고가 실패했으면 그 오류 코드 (중간에 닫은 건 실패가 아님, 성공이면 '').
   // 화면 안내에 같이 보여 준다. AdMob 코드: 0 내부 오류, 1 잘못된 요청, 2 네트워크, 3 보여 줄 광고 없음
   lastFailed: '',

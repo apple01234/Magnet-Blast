@@ -64,6 +64,14 @@ export const STORM_MAKE = 3; // 자기 폭풍: 판에 바늘 자석이 없으면
 export const VORTEX_R = 2; // 소용돌이: 고른 칸 둘레 (2R+1)x(2R+1) 칸을 끌어당긴다
 export const LASER_BLOCK = 15; // 레이저: 대각선 두 줄에서 부순 블록 하나당 점수
 export const CARD_TYPES = Object.keys(CARD_INFO) as CardType[];
+// 일반 모드에서 놓은 블록 수에 따라 새 카드 종류를 더한다.
+export const CARD_PROGRESSION: ReadonlyArray<{ turns: number; types: readonly CardType[] }> = [
+  { turns: 0, types: ['hammer', 'cross', 'reroll'] },
+  { turns: 8, types: ['bomb', 'rotate', 'color', 'gravity'] },
+  { turns: 18, types: ['joker', 'magnet', 'storm', 'vortex', 'laser', 'thaw', 'copy', 'freeze'] },
+];
+export const NORMAL_HAND_MAX = 3;
+export const CARD_BAG: readonly (CardType | null)[] = ['hammer', 'cross', null, null, null, null, null];
 
 // 카드 레벨: 그 카드를 쓴 횟수(경험치)를 채우면 카드 화면에서 코인을 내고 올린다. 오른 능력은 영구히 남는다
 // (profile.cardXp 쓴 횟수, profile.cardLv 레벨)

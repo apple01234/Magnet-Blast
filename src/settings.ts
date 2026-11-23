@@ -11,7 +11,7 @@ export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => voi
   // 아래쪽 버튼 목록. 개수에 맞춰 창 높이를 정한다
   const items: [string, string, () => void, string?][] = [];
   if (opts.onLanguage) items.push(['langBtn', `${t('set.language')}: ${lang().name}`, () => { m.close(); openLanguage(scene, opts.onLanguage!); }, 'globe']);
-  if (opts.onTutorial) items.push(['', t('set.tutorial'), () => { m.close(); opts.onTutorial!(); }, 'k-question']);
+  if (opts.onTutorial) items.push(['tutorialReplay', t('set.tutorial'), () => { m.close(); opts.onTutorial!(); }, 'k-question']);
   if (iap.available()) items.push(['', t('set.restore'), () => { iap.restore(); }]);
   items.push(['', t('set.credits'), () => openCredits(scene), 'k-information']);
   if (PRIVACY_URL) items.push(['privacy', t('set.privacy'), () => { window.open(PRIVACY_URL, '_blank'); }]);

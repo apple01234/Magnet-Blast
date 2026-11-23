@@ -2,7 +2,7 @@
 // 규칙은 logic.ts 가 갖고 있고, 여기서는 Fx 를 구현해서 그리기·소리·입력만 한다.
 import Phaser from 'phaser';
 import { MagnetGame, GOLD_HEX, HOLD, type Fx, type Block, type Piece, type BannerKind, type SoundName, type Mode, type Move } from '../logic';
-import { N, CARD_INFO, HAND_MAX, DAILY_PIECES, FEVER, HINT_COST } from '../data';
+import { N, CARD_INFO, DAILY_PIECES, FEVER, HINT_COST } from '../data';
 import { skinById, hexToInt } from '../skins';
 import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
 import { profile, save, addCoins, dailyToday } from '../save';
@@ -42,6 +42,10 @@ interface BlockView {
 type BlockLook = { color: number; gold: boolean; mag: { angle: number } | null; fixed: string | null; special?: string | null; flash?: number; ice?: number | boolean; stone?: boolean; chain?: boolean; fuse?: number };
 const BOSS_ICON: Record<string, string> = { witch: 'gi-frozen-orb', golem: 'gi-stone-pile', warden: 'gi-crossed-chains', tyrant: 'gi-evil-minion' };
 const SPECIAL_ICON: Record<string, string> = { chest: 'gi-locked-chest', prism: 'gi-crystal-growth', paint: 'gi-splash', bolt: 'gi-thunder-struck' };
+interface CardDrag {
+  id: number; card: CardView; type: CardType; x: number; y: number; x0: number; y0: number;
+  ghost: Phaser.GameObjects.Container | null;
+}
 interface CardView { c: Phaser.GameObjects.Container; shine: Phaser.GameObjects.Image; baseX: number; hover: boolean; i: number }
 
 export interface GameStartData { mode?: Mode; stage?: number }
@@ -69,6 +73,8 @@ export class GameScene extends Phaser.Scene implements Fx {
   private axisBtns: Phaser.GameObjects.Container[] = [];
   private dragLayer!: Phaser.GameObjects.Container;
   private drag: Drag | null = null;
+  private cardDrag: CardDrag | null = null;
+  private hud!: Phaser.GameObjects.Container;
   private trayHover = -1;
   // HUD
   private scoreText!: Phaser.GameObjects.Text;
@@ -141,12 +147,12 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.trayViews = [null, null, null];
     this.trayRefs = [null, null, null];
     this.particles = []; this.rings = []; this.floats = []; this.tweensQ = []; this.uiAnims = [];
-    this.drag = null; this.paused = false; this.overModal = null; this.tallyQ = []; this.tallyRunning = false;
+    this.drag = null; this.cardDrag = null; this.paused = false; this.overModal = null; this.tallyQ = []; this.tallyRunning = false;
     this.holdView = null; this.holdRef = null; this.hint = null; this.marks = []; this.bossShown = '';
     this.skinId = profile.skin;
     ensureSkin(this, this.skinId);
     this.g = new MagnetGame(this);
-    this.g.cardLevel = levelOf;
+    this.g.cardLevel = (type) => this.mode === 'tutorial' ? 1 : levelOf(type);
     this.backdrop = new Backdrop(this);
     this.root = this.add.container(0, 0);
     this.buildHud();
@@ -167,6 +173,9 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   startRun(mode: Mode) {
     this.mode = mode;
+    this.drag?.view.destroy();
+    this.drag = null;
+    this.clearCardDrag();
     this.overModal?.close();
     this.overModal = null;
     for (const v of this.views.values()) v.c.destroy();
@@ -187,12 +196,14 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.setTallyIdle(true);
     this.tBaseText.setText('0'); this.tMultText.setText('×1');
     this.tLabel.setText(this.idleLabel());
-    this.modeText.setText(mode === 'daily' ? t('hud.modeDaily', { date: todayKey().slice(5).replace('-', '/') }) : mode === 'tutorial' ? t('hud.modeTutorial') : mode === 'time' ? t('hud.modeTime')
+    this.modeText.setText(mode === 'daily' ? t('hud.modeDaily', { date: todayKey().slice(5).replace('-', '/') }) : mode === 'time' ? t('hud.modeTime')
       : mode === 'stage' ? t('stage.hud', { n: this.stageId }) : mode === 'zen' ? t('hud.modeZen') : mode === 'weekly' ? t('hud.modeWeekly') : '');
     this.bestLabel.setText(mode === 'stage' ? t(`stage.k.${this.stageDef().goal.kind}` as Key) : t('common.best'));
     this.timerText.setVisible(mode === 'time'); this.timerIcon.setVisible(mode === 'time');
     this.timerShown = -1; this.feverShown = -1;
-    this.feverBar.setVisible(mode !== 'tutorial'); this.feverIcon.setVisible(mode !== 'tutorial');
+    this.hud.setVisible(mode !== 'tutorial');
+    this.trayC.setVisible(true);
+    this.handTitle.setVisible(mode !== 'tutorial');
     this.tutorial?.destroy();
     this.tutorial = mode === 'tutorial' ? new Tutorial(this) : null;
     this.hint = null;
@@ -271,7 +282,8 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   // 레이아웃 구성
   private buildHud() {
-    const r = this.root;
+    const r = this.hud = this.add.container();
+    this.root.add(r);
     const pause = button(this, 56, 52, 76, 68, '', () => this.openPause(), { color: C.card, icon: 'k-pause', iconOnly: true }).setName('pause');
     r.add(pause);
     this.modeText = text(this, DW / 2, 40, '', 22, C.dim);
@@ -398,6 +410,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   // specs[i]: i번 블록의 칸별 { d, fixed } (생략하면 일반 블록)
   setTrayKeys(keys: (string | null)[], specs: Partial<Piece['cells'][number]>[][] = []) {
     const g = this.g;
+    if (this.mode === 'tutorial') this.trayC.setVisible(!!keys[0]);
     g.tray = keys.map((k, i) => {
       if (!k) return null;
       const p = g.makePiece(k, { magnets: false });
@@ -411,7 +424,9 @@ export class GameScene extends Phaser.Scene implements Fx {
     return { x: r.left + (this.root.x + x) * k, y: r.top + (this.root.y + y) * k };
   }
   cellCenter(x: number, y: number) { return this.toPage(BX + PAD + (x + 0.5) * CS, BY + PAD + (y + 0.5) * CS); }
-  slotCenter(i: number) { return i === HOLD ? this.toPage(TX + this.holdX + HOLD_W / 2, TY + TH / 2) : this.toPage(TX + this.slotX0 + this.slotW * (i + 0.5), TY + TH / 2); }
+  slotPosition(i: number) { return { x: TX + (i === HOLD ? this.holdX + HOLD_W / 2 : this.slotX0 + this.slotW * (i + 0.5)), y: TY + TH / 2 }; }
+  slotCenter(i: number) { const { x, y } = this.slotPosition(i); return this.toPage(x, y); }
+  cardPosition() { return { x: DW / 2, y: HAND_Y }; }
   dropPoint(i: number, gx: number, gy: number, touch = false) {
     const p = (i === HOLD ? this.g.hold : this.g.tray[i])!;
     return this.toPage(BX + PAD + (gx + p.w / 2) * CS, BY + PAD + (gy + p.h / 2) * CS + (touch ? CS * 1.6 : 0));
@@ -433,15 +448,35 @@ export class GameScene extends Phaser.Scene implements Fx {
   private inHold(x: number, y: number) { return this.hasHold && x >= TX + this.holdX - 6 && x <= TX + this.holdX + HOLD_W + 6 && y >= TY - 10 && y <= TY + TH + 10; }
   private traySlotAt(x: number) { return Phaser.Math.Clamp(Math.floor((x - TX - this.slotX0) / this.slotW), 0, 2); }
 
+  private boardCell(x: number, y: number) {
+    const gx = Math.floor((x - BX - PAD) / CS), gy = Math.floor((y - BY - PAD) / CS);
+    return gx >= 0 && gy >= 0 && gx < N && gy < N ? { gx, gy } : null;
+  }
+
+  private cardTarget(cell: { gx: number; gy: number } | null) {
+    return cell && this.tutorial ? this.tutorial.cardTarget(cell.gx, cell.gy) : cell;
+  }
+
+  private canUseCard(i: number) {
+    const g = this.g;
+    return !!g.hand[i] && !this.paused && !this.overModal && !this.drag && !this.cardDrag
+      && !g.busy && !g.over && !g.timeUp && !g.selectMode && (!this.tutorial || this.tutorial.allowCard());
+  }
+
+  private clearCardDrag() {
+    this.cardDrag?.ghost?.destroy();
+    this.cardDrag = null;
+  }
+
   private bindInput() {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (this.paused || this.overModal) return;
+      if (this.paused || this.overModal || this.cardDrag) return;
       const { x, y } = this.local(p);
       const g = this.g;
       if (g.selectMode?.kind === 'piece') { if (this.inTray(x, y)) g.selectPiece(this.traySlotAt(x)); return; }
       if (g.selectMode) {
-        const cx = Math.floor((x - BX - PAD) / CS), cy = Math.floor((y - BY - PAD) / CS);
-        if (cx >= 0 && cy >= 0 && cx < N && cy < N) g.selectAt(cx, cy);
+        const target = this.cardTarget(this.boardCell(x, y));
+        if (target) g.selectAt(target.gx, target.gy);
         return;
       }
       // 턴 처리 중에도 블록은 집어 들 수 있다 (놓는 건 canPlaceNow 일 때만)
@@ -451,12 +486,22 @@ export class GameScene extends Phaser.Scene implements Fx {
       const slot = fromHold ? HOLD : this.traySlotAt(x);
       const piece = fromHold ? g.hold : g.tray[slot];
       if (!piece || (this.tutorial && !this.tutorial.allowSlot(slot))) return;
-      this.drag = { id: p.id, slot, piece, x, y, x0: x, y0: y, lift: p.wasTouch ? CS * 1.6 : 0, vx: 0, tilt: 0, grow: 0, view: this.pieceView(piece, CS, true) };
+      this.drag = { id: p.id, slot, piece, x, y, x0: x, y0: y, lift: p.wasTouch && !this.tutorial ? CS * 1.6 : 0, vx: 0, tilt: 0, grow: 0, view: this.pieceView(piece, CS, true) };
       this.dragLayer.add(this.drag.view);
       audio.play('pick');
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const { x, y } = this.local(p);
+      const card = this.cardDrag;
+      if (card && p.id === card.id) {
+        card.x = x; card.y = y;
+        if (!card.ghost && Math.hypot(x - card.x0, y - card.y0) >= 14) {
+          card.ghost = this.cardGhost(card.card).setAlpha(0.85);
+          this.dragLayer.add(card.ghost);
+        }
+        card.ghost?.setPosition(x, y - 74);
+        return;
+      }
       if (this.drag && p.id === this.drag.id) {
         this.drag.vx = this.drag.vx * 0.6 + (x - this.drag.x) * 0.4;
         this.drag.x = x; this.drag.y = y;
@@ -465,6 +510,24 @@ export class GameScene extends Phaser.Scene implements Fx {
       }
     });
     const up = (p: Phaser.Input.Pointer) => {
+      const card = this.cardDrag;
+      if (card?.id === p.id) {
+        this.clearCardDrag();
+        if (this.g.hand[card.card.i] !== card.type || !this.canUseCard(card.card.i)) return;
+        const { x, y } = this.local(p);
+        if (p.event?.type === 'touchcancel') return;
+        if (!card.ghost && Math.hypot(x - card.x0, y - card.y0) < 14) {
+          this.g.useCard(card.card.i);
+          return;
+        }
+        const target = this.cardTarget(this.boardCell(x, y));
+        if (target) {
+          this.g.useCard(card.card.i);
+          this.g.selectAt(target.gx, target.gy);
+          if (this.g.selectMode) this.g.cancelSelect();
+        }
+        return;
+      }
       if (!this.drag || p.id !== this.drag.id) return;
       const d = this.drag;
       this.drag = null;
@@ -480,13 +543,16 @@ export class GameScene extends Phaser.Scene implements Fx {
         if (!this.g.stash(d.slot)) audio.play('back');
         return;
       }
-      if (!this.paused && this.g.canPlaceNow() && this.g.fits(d.piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(d.slot, gx, gy))) {
+      if (!this.paused && this.g.canPlaceNow() && this.g.fits(d.piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(gx, gy))) {
         this.hint = null;
         this.g.placePiece(d.slot, gx, gy);
       } else audio.play('back');
     };
     this.input.on('pointerup', up);
-    this.input.on('pointerupoutside', up);
+    this.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => {
+      if (this.cardDrag?.id === p.id) this.clearCardDrag();
+      else up(p);
+    });
     this.input.keyboard?.on('keydown-ESC', () => { if (!this.overModal) this.openPause(); });
     this.game.events.on('blur', this.autoPause, this);
     this.events.once('shutdown', () => this.game.events.off('blur', this.autoPause, this));
@@ -545,12 +611,14 @@ export class GameScene extends Phaser.Scene implements Fx {
     }
   }
   floatText(cx: number, cy: number, str: string, color: number, size: number) {
+    if (this.mode === 'tutorial') return;
     const t = text(this, this.bx(cx), this.by(cy), str, size, hex(color), { stroke: C.inkS, strokeW: Math.max(5, size * 0.18) });
     this.textLayer.add(t);
     this.floats.push({ obj: t, t: 0, rot: (Math.random() - 0.5) * 0.3, x: t.x, y: t.y });
   }
   // 가운데 배너. 글자가 하나씩 튀어나온다
   banner(str: string, kind: BannerKind = '') {
+    if (this.mode === 'tutorial') return;
     const c = this.add.container(0, -BS / 2 + BS * 0.42);
     this.textLayer.add(c);
     if (kind === 'info') {
@@ -629,6 +697,7 @@ export class GameScene extends Phaser.Scene implements Fx {
 
   // 점수판 연출. 게임 진행과 따로 큐로 돈다
   tally(base: number, mul: number, label: string) {
+    if (this.mode === 'tutorial') return;
     this.tallyQ.push({ base, mul, label });
     if (!this.tallyRunning) this.runTally();
   }
@@ -696,11 +765,13 @@ export class GameScene extends Phaser.Scene implements Fx {
   // 카드
   handChanged(newIndex = -1) {
     const g = this.g;
-    this.handTitle.setText(t('hud.cards', { n: g.hand.length, m: HAND_MAX }));
+    const teaching = this.mode === 'tutorial';
+    this.handTitle.setText(t('hud.cards', { n: g.hand.length, m: g.handLimit() }));
+    this.handC.setVisible(!teaching || !!g.hand.length);
     // 칸·줄 선택 패널
     const s = g.selectMode;
-    this.selectPanel.setVisible(!!s);
-    if (s) {
+    this.selectPanel.setVisible(!!s && !teaching);
+    if (s && !teaching) {
       // 블록을 고르는 회전 카드는 아래 블록이 보여야 하므로 안내를 판 위에 띄운다
       this.selectPanel.setPosition(TX + TW / 2, s.kind === 'piece' ? BY + BS / 2 : TY + TH / 2);
       const msgs: Record<string, string> = {
@@ -721,7 +792,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       });
     }
     // 같은 손패면 활성 상태만 갱신
-    const sig = g.hand.join(',');
+    const sig = `${teaching}:${g.hand.join(',')}`;
     const disabled = g.busy || g.over || g.timeUp || !!g.selectMode || this.paused;
     if (this.handC.getData('sig') === sig && newIndex < 0) {
       for (const cv of this.cards) cv.c.setAlpha(disabled ? 0.5 : 1);
@@ -745,8 +816,9 @@ export class GameScene extends Phaser.Scene implements Fx {
       const name = text(this, -3, 43, t(`card.${type}` as Key), 16, '#faf4e6', { stroke: '#1f1d1a', strokeW: 5, maxW: 82 });
       const shine = this.add.image(0, 0, 'card-shine').setScale(CARD_SC).setAlpha(0);
       c.add([face, icon, corner, name, shine]);
+      name.setVisible(!teaching);
       // 카드 레벨 (Lv2 부터)
-      const lv = levelOf(type);
+      const lv = g.cardLevel(type);
       if (lv > 1) c.add(text(this, 26, -45, String(lv), 18, C.yellowS, { stroke: '#1f1d1a', strokeW: 5 }).setName('cardLv'));
       c.setSize(92, 130).setInteractive({ useHandCursor: true });
       c.setData('type', type);
@@ -754,11 +826,14 @@ export class GameScene extends Phaser.Scene implements Fx {
       c.on('pointerover', () => { cv.hover = true; });
       c.on('pointerout', () => { cv.hover = false; });
       c.on('pointermove', (p: Phaser.Input.Pointer) => { cv.c.setData('u', Phaser.Math.Clamp((p.worldX - this.root.x - cv.c.x) / 92, -0.5, 0.5)); });
-      c.on('pointerup', () => {
-        if (this.paused || this.overModal || g.busy || g.over || g.selectMode) return;
-        if (this.tutorial && !this.tutorial.allowCard()) return;
-        g.useCard(cv.i);
-      });
+      if (info.pick === 'cell') {
+        c.on('pointerdown', (p: Phaser.Input.Pointer) => {
+          if (teaching && g.selectMode?.cardIndex === i) g.cancelSelect();
+          if (!this.canUseCard(i)) return;
+          const { x, y } = this.local(p);
+          this.cardDrag = { id: p.id, card: cv, type, x, y, x0: x, y0: y, ghost: null };
+        });
+      } else c.on('pointerup', () => { if (this.canUseCard(i)) g.useCard(i); });
       c.setAlpha(disabled ? 0.5 : 1);
       this.handC.add(c);
       this.cards.push(cv);
@@ -769,22 +844,29 @@ export class GameScene extends Phaser.Scene implements Fx {
     });
   }
 
+  private cardGhost(cv: CardView) {
+    const ghost = this.add.container(cv.c.x, cv.c.y);
+    for (const ch of cv.c.list) {
+      if (ch instanceof Phaser.GameObjects.Image && ch !== cv.shine) {
+        ghost.add(this.add.image(ch.x, ch.y, ch.texture.key).setScale(ch.scaleX, ch.scaleY).setTint(ch.tintTopLeft));
+      }
+    }
+    return ghost;
+  }
+
   // 쓴 카드가 보드로 날아가는 연출
   flyCard(i: number) {
     audio.play('whoosh');
     const cv = this.cards[i];
     if (!cv) return;
-    const ghost = this.add.container(cv.c.x, cv.c.y);
-    for (const ch of cv.c.list as Phaser.GameObjects.GameObject[]) {
-      if (ch instanceof Phaser.GameObjects.Image) ghost.add(this.add.image(ch.x, ch.y, ch.texture.key).setScale(ch.scaleX, ch.scaleY).setTint(ch.tintTopLeft));
-    }
+    const ghost = this.cardGhost(cv);
     this.root.add(ghost);
     this.tweens.add({ targets: ghost, x: BX + BS / 2, y: BY + BS / 2, angle: Math.random() < 0.5 ? -200 : 200, scale: 1.6, alpha: 0, duration: 500, ease: 'Cubic.Out', onComplete: () => ghost.destroy() });
   }
 
   turnEnded() {
-    this.tutorial?.onTurnEnded();
-    if (this.mode === 'tutorial' || this.g.over) return;
+    if (this.tutorial) { this.tutorial.onTurnEnded(); return; }
+    if (this.g.over) return;
     // 이어하기 전에 이미 프로필에 반영한 몫은 빼고 센다
     this.announce(checkAchievements(ctxFrom(sinceCommit(this.g.runStats, this.committed), this.g.score, false, this.mode)));
   }
@@ -1051,7 +1133,8 @@ export class GameScene extends Phaser.Scene implements Fx {
   }
 
   openPause() {
-    if (this.paused || this.overModal) return;
+    if (this.paused || this.overModal || this.mode === 'tutorial') return;
+    this.clearCardDrag();
     this.paused = true;
     this.handChanged();
     const zen = this.mode === 'zen' && this.g.runStats.turns > 0;
@@ -1067,7 +1150,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     let y = T + 200;
     const add = (btn: Button, h: number) => { btn.y = y; b.add(btn); y += h; };
     add(button(this, 0, 0, 380, 80, t('pause.resume'), resume, { color: C.red, size: 32 }).setName('resume'), 104);
-    add(button(this, 0, 0, 380, 76, t('pause.restart'), () => { m.close(); this.paused = false; this.startRun(this.mode === 'tutorial' ? 'normal' : this.mode); }, { color: C.blue, size: 28 }).setName('pauseRestart'), 100);
+    add(button(this, 0, 0, 380, 76, t('pause.restart'), () => { m.close(); this.paused = false; this.startRun(this.mode); }, { color: C.blue, size: 28 }).setName('pauseRestart'), 100);
     if (zen) add(button(this, 0, 0, 380, 76, t('pause.zenEnd'), () => { m.close(); this.paused = false; this.g.endGame(); }, { color: C.green, size: 28 }).setName('zenEnd'), 100);
     add(button(this, 0, 0, 380, 76, t('pause.settings'), () => openSettings(this, { onLayout: () => this.layoutTools() }), { color: C.card, icon: 'k-gear', size: 28 }), 100);
     add(button(this, 0, 0, 380, 76, t('pause.quit'), () => { this.scene.start(this.mode === 'stage' ? 'Stage' : 'Title'); }, { color: C.card, icon: 'k-home', size: 28, sound: 'back' }), 100);
@@ -1217,19 +1300,21 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.punchA *= Math.pow(0.0004, rs);
     this.boardFlash *= Math.pow(0.0005, rs);
     this.backdrop.update(real);
-    this.updateScore();
+    this.updateScore(real);
     this.drawBoard();
     this.drawTray();
     this.drawDrag();
     this.drawHand(real);
+    this.tutorial?.drawHint(this.clock, !!this.drag || !!this.cardDrag?.ghost);
   }
 
   // 표시 점수가 실제 점수를 따라 올라간다
-  private updateScore() {
+  private updateScore(ms: number) {
     const score = this.g.score;
     if (this.shownScore === score) return;
     const gap = score - this.shownScore;
-    this.shownScore += gap > 0 ? Math.max(1, Math.ceil(gap * 0.12)) : gap;
+    const fraction = 1 - Math.pow(0.88, ms / (1000 / 60));
+    this.shownScore += gap > 0 ? Math.max(1, Math.ceil(gap * fraction)) : gap;
     if (this.shownScore > score) this.shownScore = score;
     this.scoreText.setText(this.shownScore.toLocaleString());
     this.scoreLabel.x = this.scoreText.x + this.scoreText.width + 14;
@@ -1253,7 +1338,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.lit.clear();
     if (this.drag) {
       const { gx, gy } = this.dropCell(this.drag);
-      const ok = g.canPlaceNow() && g.fits(this.drag.piece, gx, gy);
+      const ok = g.canPlaceNow() && g.fits(this.drag.piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(gx, gy));
       if (ok) {
         // 지워질 줄: 바닥을 칠하고, 그 줄 블록이 박자에 맞춰 반짝인다
         const filled = g.board.map((r) => r.map(Boolean));
@@ -1286,7 +1371,25 @@ export class GameScene extends Phaser.Scene implements Fx {
       pv.lineStyle(5, C.yellow, 0.6 + 0.3 * Math.sin(this.clock / 150)).strokeRoundedRect(-BS / 2 + 2, -BS / 2 + 2, BS - 4, BS - 4, 24);
     }
     if (g.feverMs > 0) pv.lineStyle(8, 0xff7a1a, 0.55 + 0.35 * Math.sin(this.clock / 120)).strokeRoundedRect(-BS / 2 + 3, -BS / 2 + 3, BS - 6, BS - 6, 16);
-    this.tutorial?.drawHint(pv, this.clock);
+    const card = this.cardDrag;
+    if (card?.ghost) {
+      const cell = this.boardCell(card.x, card.y);
+      if (cell) {
+        const target = this.cardTarget(cell);
+        const { gx, gy } = target ?? cell;
+        const targetBlock = g.board[gy][gx];
+        const needsBlock = card.type === 'hammer' || card.type === 'color';
+        const canCopy = card.type !== 'copy' || (!!(targetBlock?.mag || targetBlock?.fixed) && !!g.copySpot(gx, gy));
+        const ready = !!target && (!needsBlock || !!targetBlock) && canCopy;
+        const cells = card.type === 'hammer' && ready ? g.hammerCells(gx, gy) : [[gx, gy]];
+        for (const [x, y] of cells) {
+          pv.fillStyle(ready ? C.yellow : C.red, 0.45);
+          pv.fillRoundedRect(this.cellX(x) + 3, this.cellY(y) + 3, CS - 6, CS - 6, 10);
+          const block = g.board[y][x];
+          if (ready && block) this.lit.add(block);
+        }
+      }
+    }
     this.drawHint(pv);
     this.drawMarks();
     this.drawBoss();

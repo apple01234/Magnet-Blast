@@ -1,115 +1,156 @@
-// 첫 실행 튜토리얼. 정해 둔 판에서 한 단계씩 직접 해 본다
-import Phaser from 'phaser';
+// 첫 플레이: 보드에서 한 번에 한 동작을 보여 주고, 실제 효과가 끝나면 다음 판을 연다.
+import type Phaser from 'phaser';
 import type { GameScene } from './scenes/GameScene';
 import { profile, save } from './save';
 import { audio } from './audio';
-import { text, button, inkBox, C, BODY, DW } from './ui';
+import { ads } from './monetization';
+import { button, C, DW, reduced } from './ui';
 import type { PieceCell } from './logic';
-import { t, lang, type Key } from './i18n';
+import { t, lang } from './i18n';
 
 interface Step {
-  title: Key; // 번역 키
-  body: Key;
-  board?: string[];
-  tray?: (string | null)[];
-  specs?: Partial<PieceCell>[][];
-  target?: [number, number]; // 트레이 0번 블록을 놓을 칸 (좌상단)
-  card?: boolean;
-  done?: (s: GameScene) => boolean;
+  board: string[];
+  target: [number, number];
+  piece?: string;
+  cell?: Partial<PieceCell>;
 }
 
 const E = '........';
 const STEPS: Step[] = [
-  { title: 'tut.1t', body: 'tut.1b',
-    board: [E, E, E, E, E, E, E, '#######.'], tray: ['dot0', null, null], target: [7, 7], done: (s) => s.g.evlog.includes('clear') },
-  { title: 'tut.2t', body: 'tut.2b',
-    board: [E, E, E, '..#.#...', '...n....', '..##....', E, E], tray: ['dot0', null, null], specs: [[{ fixed: 'S' }]], target: [4, 4], done: (s) => s.g.runStats.bombs >= 1 },
-  { title: 'tut.3t', body: 'tut.3b',
-    board: [E, E, E, '.......n', E, E, E, E], tray: ['dot0', null, null], specs: [[{ fixed: 'N' }]], target: [6, 3], done: (s) => s.g.runStats.shatter >= 1 },
-  { title: 'tut.4t', body: 'tut.4b',
-    board: [E, E, E, E, E, E, E, E], tray: ['i20', null, null], specs: [[{ d: 2 }, { d: 6 }]], done: (s) => s.g.runStats.turns >= 4 },
-  { title: 'tut.5t', body: 'tut.5b',
-    board: [E, E, '...#....', '..###...', '...#....', E, E, E], tray: [null, null, null], card: true, done: (s) => s.g.runStats.cards >= 1 },
-  { title: 'tut.6t', body: 'tut.6b' },
+  { board: [E, E, E, E, E, E, E, '#######.'], target: [7, 7], piece: 'dot0' },
+  { board: [E, E, E, E, E, E, '##.#####', '##.#####'], target: [2, 6], piece: 'i21' },
+  { board: [E, E, E, '..#.#...', '...n....', '..##....', E, E], target: [4, 4], piece: 'dot0', cell: { fixed: 'S' } },
+  { board: [E, E, E, '.#n.....', '.#......', '..##....', E, E], target: [2, 4], piece: 'dot0', cell: { fixed: 'S' } },
+  { board: [E, E, E, '.......n', E, E, E, E], target: [6, 3], piece: 'dot0', cell: { fixed: 'N' } },
+  { board: ['..n.....', E, E, E, E, E, E, E], target: [2, 1], piece: 'dot0', cell: { fixed: 'N' } },
+  { board: [E, E, E, E, E, E, E, E], target: [3, 5], piece: 'dot0', cell: { d: 0 } },
+  { board: [E, E, E, '...##...', '...##...', E, E, E], target: [3, 3] },
 ];
 
 export class Tutorial {
-  private i = -1;
+  private i = 0;
   private panel: Phaser.GameObjects.Container;
-  private title: Phaser.GameObjects.Text;
-  private body: Phaser.GameObjects.Text;
-  private next: ReturnType<typeof button>;
-  private waitingNext = false;
+  private guide: Phaser.GameObjects.Graphics;
+  private progress: Phaser.GameObjects.Graphics;
+  private check: Phaser.GameObjects.Image;
+  private next: number | null = null;
+  private finishing = false;
 
   constructor(private s: GameScene) {
-    const c = s.add.container(DW / 2, 190);
-    const g = inkBox(s.add.graphics(), -330, -100, 660, 196, C.card, { r: 12 });
-    c.add(s.add.zone(0, 0, 660, 200).setInteractive());
-    c.add(g);
-    // 오른쪽에서 왼쪽으로 쓰는 언어는 오른쪽 정렬
-    const rtl = !!lang().rtl, ox = rtl ? 300 : -300;
-    this.title = text(s, rtl ? 300 : -300, -62, '', 32, C.redS, { origin: [rtl ? 1 : 0, 0.5], maxW: 400 });
-    this.body = text(s, ox, 10, '', 21, C.text, { origin: [rtl ? 1 : 0, 0.5], font: BODY, bold: true, wrap: 600, align: rtl ? 'right' : 'left', lineSpacing: 6 });
-    const skip = button(s, rtl ? -250 : 250, -64, 130, 46, t('tut.skip'), () => this.finish(), { color: C.paper2, size: 18, sound: 'back' }).setName('tutSkip');
-    this.next = button(s, rtl ? -230 : 230, 62, 170, 54, t('tut.next'), () => this.advance(), { color: C.red, size: 24 }).setName('tutNext');
-    c.add([this.title, this.body, skip, this.next]);
-    s.root.add(c);
-    this.panel = c;
-    this.advance();
+    this.panel = s.add.container();
+    this.guide = s.add.graphics();
+    this.progress = s.add.graphics();
+    this.check = s.add.image(DW / 2, 222, 'k-checkmark').setDisplaySize(72, 72).setVisible(false);
+    const skip = button(s, lang().rtl ? 112 : DW - 112, 58, 142, 60, t('tut.skip'), () => this.finish(), {
+      color: C.paper2, size: 23, sound: 'back',
+    }).setName('tutSkip');
+    this.panel.add([this.progress, this.check, this.guide, skip]);
+    s.root.add(this.panel);
+    this.loadStep();
   }
 
   private get step() { return STEPS[this.i]; }
 
-  private advance() {
-    this.i++;
-    if (this.i >= STEPS.length) { this.finish(); return; }
-    const st = this.step, s = this.s;
-    this.title.setText(t(st.title));
-    this.body.setText(t(st.body));
-    const last = this.i === STEPS.length - 1;
-    this.waitingNext = !st.done;
-    this.next.setVisible(this.waitingNext).setLabel(last ? t('tut.go') : t('tut.next'));
-    if (st.board) s.setBoardRows(st.board);
-    if (st.tray) s.setTrayKeys(st.tray, st.specs);
-    if (st.card) { s.g.hand = []; s.g.addCard('hammer'); }
-    s.handChanged();
-    if (this.i > 0) audio.sample('jingle_reward', 0.6);
-    this.panel.setScale(0.9);
-    s.tweens.add({ targets: this.panel, scale: 1, duration: 300, ease: 'Back.Out' });
+  private loadStep() {
+    const { board, piece, cell } = this.step;
+    this.s.setBoardRows(board);
+    this.s.setTrayKeys([piece ?? null, null, null], cell ? [[cell]] : []);
+    this.s.g.hand = piece ? [] : ['hammer'];
+    this.s.handChanged();
+    this.showProgress(false);
+  }
+
+  private showProgress(cleared: boolean) {
+    this.check.setVisible(cleared);
+    this.progress.clear();
+    STEPS.forEach((_, i) => {
+      const x = DW / 2 + (i - (STEPS.length - 1) / 2) * 32;
+      this.progress.fillStyle(i < this.i || (i === this.i && cleared) ? C.green : i === this.i ? C.yellow : C.paper2);
+      this.progress.lineStyle(3, C.ink).fillCircle(x, 148, 8).strokeCircle(x, 148, 8);
+    });
   }
 
   onTurnEnded() {
-    const st = this.step;
-    if (!st?.done) return;
-    // 회전 자석 단계: 블록이 다 떨어지면 다시 채워 준다
-    if (st.tray && this.s.g.tray.every((p) => !p) && !st.done(this.s)) this.s.setTrayKeys(st.tray, st.specs);
-    if (st.done(this.s)) this.s.time.delayedCall(700, () => this.advance());
+    if (this.finishing) { this.finish(); return; }
+    this.showProgress(true);
+    audio.sample('jingle_reward', 0.6);
+    // 저사양 화면에서도 확인 표시가 실제 시간 기준으로 지나간다.
+    this.next = window.setTimeout(() => {
+      this.next = null;
+      if (this.i === STEPS.length - 1) this.finish();
+      else { this.i++; this.loadStep(); }
+    }, 800);
   }
 
-  allowSlot(slot: number) { return !this.waitingNext && slot === 0; }
-  allowDrop(_slot: number, gx: number, gy: number) {
-    const t = this.step?.target;
-    return !t || (t[0] === gx && t[1] === gy);
+  private get ready() { return !this.finishing && !this.next && !this.s.g.busy; }
+  allowSlot(slot: number) { return this.ready && !!this.step.piece && slot === 0; }
+  allowDrop(gx: number, gy: number) {
+    return this.ready && this.step.target[0] === gx && this.step.target[1] === gy;
   }
-  allowCard() { return !!this.step?.card; }
+  allowCard() { return this.ready && !this.step.piece; }
+  cardTarget(gx: number, gy: number) {
+    const [x, y] = this.step.target;
+    return this.allowCard() && gx >= x && gx <= x + 1 && gy >= y && gy <= y + 1 ? { gx: x, gy: y } : null;
+  }
 
-  // 목표 칸을 깜빡여 알려 준다
-  drawHint(g: Phaser.GameObjects.Graphics, clock: number) {
-    const t = this.step?.target;
-    if (!t || this.s.g.busy) return;
-    const p = this.s.g.tray[0];
-    if (!p) return;
-    const a = 0.25 + 0.2 * Math.sin(clock / 160);
-    g.fillStyle(0xffc83d, a);
-    for (const c of p.cells) g.fillRoundedRect(this.s.cellX(t[0] + c.x) + 3, this.s.cellY(t[1] + c.y) + 3, this.s.boardRect.cs - 6, this.s.boardRect.cs - 6, 10);
+  drawHint(clock: number, dragging: boolean) {
+    const g = this.guide.clear();
+    if (!this.ready) return;
+    const [gx, gy] = this.step.target;
+    const card = !this.step.piece;
+    const selecting = !!this.s.g.selectMode;
+    const piece = this.s.g.tray[0];
+    const w = card ? 2 : piece?.w ?? 1, h = card ? 2 : piece?.h ?? 1;
+    const { x, y, pad, cs } = this.s.boardRect;
+    const left = x + pad + gx * cs, top = y + pad + gy * cs;
+    const motion = !reduced();
+    const pulse = motion ? 0.5 + 0.5 * Math.sin(clock / 180) : 0.8;
+    const stronger = card && selecting;
+    g.fillStyle(C.yellow, stronger ? 0.32 : 0.16 + 0.12 * pulse).fillRoundedRect(left + 3, top + 3, w * cs - 6, h * cs - 6, 10);
+    g.lineStyle(5, C.ink, 0.85).strokeRoundedRect(left + 3, top + 3, w * cs - 6, h * cs - 6, 10);
+    g.lineStyle(3, C.yellow).strokeRoundedRect(left + 5, top + 5, w * cs - 10, h * cs - 10, 8);
+    if (dragging || selecting) return;
+
+    const from = card ? this.s.cardPosition() : this.s.slotPosition(0);
+    const to = { x: left + (card ? 0.5 : w / 2) * cs, y: top + (card ? 0.5 : h / 2) * cs };
+    const phase = (clock % 1700) / 1700;
+    const heading = Math.atan2(to.y - from.y, to.x - from.x);
+    const dx = Math.cos(heading), dy = Math.sin(heading);
+    // 점선과 화살표는 움직임을 줄인 설정에서도 방향을 보여 준다.
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    for (let d = 82; d < distance - 68; d += 33) {
+      g.fillStyle(C.ink, 0.65).fillCircle(from.x + d * dx, from.y + d * dy, 5);
+      g.fillStyle(C.yellow, 0.85).fillCircle(from.x + d * dx, from.y + d * dy, 3);
+    }
+    const arrowX = to.x - dx * 53, arrowY = to.y - dy * 53;
+    const tipX = arrowX + dx * 20, tipY = arrowY + dy * 20;
+    const a = [tipX, tipY, arrowX - dx * 13 - dy * 14, arrowY - dy * 13 + dx * 14, arrowX - dx * 13 + dy * 14, arrowY - dy * 13 - dx * 14] as const;
+    g.lineStyle(6, C.ink).strokeTriangle(...a).fillStyle(C.yellow).fillTriangle(...a);
+    g.lineStyle(5, C.ink).strokeRoundedRect(from.x - 56, from.y - 69, 112, 138, 17);
+    g.lineStyle(3, C.yellow, 0.7 + 0.3 * pulse).strokeRoundedRect(from.x - 55, from.y - 68, 110, 136, 16);
+
+    const fraction = motion ? Math.max(0, Math.min(1, (phase - 0.15) / 0.65)) : 0;
+    const k = fraction * fraction * (3 - 2 * fraction);
+    this.drawHand(g, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k);
+  }
+
+  private drawHand(g: Phaser.GameObjects.Graphics, x: number, y: number) {
+    g.fillStyle(C.ink).fillRoundedRect(x + 2, y + 15, 47, 37, 14).fillRoundedRect(x - 6, y - 4, 23, 48, 10);
+    g.fillStyle(0xffffff).fillRoundedRect(x + 6, y + 19, 39, 29, 10).fillRoundedRect(x - 2, y, 15, 39, 7);
+    g.lineStyle(3, C.ink, 0.7).lineBetween(x + 23, y + 21, x + 23, y + 30).lineBetween(x + 33, y + 21, x + 33, y + 29);
   }
 
   finish() {
+    this.finishing = true;
+    if (this.s.g.busy) return;
     profile.tutorialDone = true;
     save();
-    this.destroy();
     this.s.startRun('normal');
+    ads.init();
   }
 
-  destroy() { if (this.panel.scene) this.panel.destroy(); }
+  destroy() {
+    if (this.next !== null) window.clearTimeout(this.next);
+    this.panel.destroy();
+  }
 }

@@ -5,6 +5,7 @@ import { makeBaseTextures, ensureSkin } from '../textures';
 import { profile } from '../save';
 import { ZOOM, DW, C, applyTheme } from '../ui';
 import { setLang } from '../i18n';
+import { webTutorialRequested } from '../monetization';
 
 const FX = ['spark_04', 'star_06', 'circle_05', 'light_02', 'flare_01', 'smoke_04', 'magic_02', 'trace_01'];
 const K_ICONS = ['gear', 'pause', 'home', 'musicOn', 'musicOff', 'audioOn', 'audioOff', 'star', 'locked', 'checkmark', 'trophy', 'shoppingCart', 'question', 'video', 'return', 'information', 'cross', 'medal1', 'right', 'left'];
@@ -40,6 +41,7 @@ export class BootScene extends Phaser.Scene {
     makeBaseTextures(this);
     ensureSkin(this, profile.skin);
     document.getElementById('boot')?.remove();
-    this.scene.start('Title');
+    if (webTutorialRequested()) this.scene.start('Game', { mode: 'tutorial' });
+    else this.scene.start('Title');
   }
 }
