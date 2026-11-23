@@ -5,8 +5,17 @@ import { profile, save } from './save';
 import { audio } from './audio';
 import { ads } from './monetization';
 import { button, C, drawGuideCursor, DW, reduced } from './ui';
-import type { PieceCell } from './logic';
+import type { PieceCell, Pole } from './logic';
+import { blockKey } from './textures';
 import { t, lang } from './i18n';
+
+type Area = readonly [x: number, y: number, width: number, height: number];
+type Tile = { x: number; y: number; color: number; pole: Pole | null; angle: number | null; added?: boolean };
+interface Frame {
+  tiles: Tile[];
+  impact?: Area;
+  hammer?: boolean;
+}
 
 interface Step {
   board: string[];
@@ -15,6 +24,7 @@ interface Step {
   cell?: Partial<PieceCell>;
   rule: 'line' | 'pull' | 'push' | 'chain' | 'spin' | 'hammer';
   extra?: boolean;
+  view?: Area;
   push?: ReadonlyArray<readonly [number, number, number, number]>;
 }
 
@@ -23,14 +33,14 @@ const STEPS: Step[] = [
   { board: [E, E, E, E, E, E, E, '#######.'], target: [7, 7], piece: 'dot0', rule: 'line' },
   { board: [E, E, E, E, E, E, '##.#####', '##.#####'], target: [2, 6], piece: 'i21', rule: 'line' },
   { board: [E, E, E, E, E, '##.#####', '###.####', '####.###'], target: [2, 5], piece: 'diag30', rule: 'line', extra: true },
-  { board: [E, E, E, '..#.#...', '...n....', '..##....', E, E], target: [4, 4], piece: 'dot0', cell: { fixed: 'S' }, rule: 'pull' },
-  { board: [E, E, E, '.#n.....', '.#......', '..##....', E, E], target: [2, 4], piece: 'dot0', cell: { fixed: 'S' }, rule: 'pull', extra: true },
+  { board: [E, E, E, '..#.#...', '...n....', '..##....', E, E], target: [4, 4], piece: 'dot0', cell: { fixed: 'S' }, rule: 'pull', view: [2, 3, 4, 3] },
+  { board: [E, E, E, '.#n.....', '.#......', '..##....', E, E], target: [2, 4], piece: 'dot0', cell: { fixed: 'S' }, rule: 'pull', view: [1, 3, 3, 3], extra: true },
   { board: [E, E, E, '...n....', E, E, E, E], target: [2, 3], piece: 'dot0', cell: { fixed: 'N' },
-    rule: 'push', push: [[2, 3, 1, 3], [3, 3, 4, 3]] },
+    rule: 'push', view: [1, 3, 4, 1], push: [[2, 3, 1, 3], [3, 3, 4, 3]] },
   { board: [E, E, E, '....s.n.', E, E, E, E], target: [7, 3], piece: 'dot0', cell: { fixed: 'N' },
-    rule: 'chain', push: [[6, 3, 5, 3], [7, 3, 8, 3]] },
-  { board: [E, E, E, E, E, E, E, E], target: [3, 5], piece: 'dot0', cell: { d: 0 }, rule: 'spin', extra: true },
-  { board: [E, E, E, '...##...', '...##...', E, E, E], target: [3, 3], rule: 'hammer' },
+    rule: 'chain', view: [3, 2, 6, 3], push: [[6, 3, 5, 3], [7, 3, 8, 3]] },
+  { board: [E, E, E, E, E, E, E, E], target: [3, 5], piece: 'dot0', cell: { d: 0 }, rule: 'spin', view: [2, 4, 3, 3], extra: true },
+  { board: [E, E, E, '...##...', '...##...', E, E, E], target: [3, 3], rule: 'hammer', view: [3, 3, 2, 2] },
 ];
 
 export class Tutorial {
@@ -41,8 +51,9 @@ export class Tutorial {
   private guide: Phaser.GameObjects.Graphics;
   private progress: Phaser.GameObjects.Graphics;
   private check: Phaser.GameObjects.Image;
-  private diagram: Phaser.GameObjects.Graphics;
-  private hammer: Phaser.GameObjects.Image;
+  private diagram: Phaser.GameObjects.Container;
+  private entering: { block: Phaser.GameObjects.Container; y: number; size: number }[] = [];
+  private cueSince = 0;
   private next: number | null = null;
   private finishing = false;
   private skipped = false;
@@ -52,16 +63,15 @@ export class Tutorial {
     this.panel = s.add.container();
     this.guide = s.add.graphics();
     this.progress = s.add.graphics();
-    this.check = s.add.image(DW / 2, 171, 'k-checkmark').setDisplaySize(64, 64).setVisible(false);
-    this.diagram = s.add.graphics();
-    this.hammer = s.add.image(DW / 2 + 65, 163, 'gi-flat-hammer').setDisplaySize(90, 84).setVisible(false);
+    this.check = s.add.image(0, 0, 'k-checkmark').setDisplaySize(46, 46).setVisible(false);
+    this.diagram = s.add.container();
     const skip = button(s, lang().rtl ? 112 : DW - 112, 1232, 142, 60, t('tut.skip'), () => {
       this.skipped = true;
       this.finish();
     }, {
       color: C.paper2, size: 23, sound: 'back',
     }).setName('tutSkip');
-    this.panel.add([this.progress, this.diagram, this.hammer, this.check, this.guide, skip]);
+    this.panel.add([this.progress, this.diagram, this.check, this.guide, skip]);
     s.root.add(this.panel);
     this.loadStep();
   }
@@ -75,66 +85,117 @@ export class Tutorial {
     this.s.setTrayKeys([piece ?? null, null, null], cell ? [[cell]] : []);
     this.s.g.hand = piece ? [] : ['hammer'];
     this.s.handChanged();
+    this.drawRule();
     this.showProgress(false);
   }
 
   private showProgress(cleared: boolean) {
     this.check.setVisible(cleared);
-    this.drawRule(cleared);
     this.progress.clear();
     this.steps.forEach((_, i) => {
       const x = DW / 2 + (i - (this.steps.length - 1) / 2) * 32;
       this.progress.fillStyle(i < this.i || (i === this.i && cleared) ? C.green : i === this.i ? C.yellow : C.paper2);
-      this.progress.lineStyle(3, C.ink).fillCircle(x, 102, 7).strokeCircle(x, 102, 7);
+      this.progress.lineStyle(3, C.ink).fillCircle(x, 88, 7).strokeCircle(x, 88, 7);
     });
   }
 
-  private drawRule(cleared: boolean) {
-    const g = this.diagram.clear();
-    const rule = this.step.rule;
-    this.hammer.setVisible(!cleared && rule === 'hammer');
-    if (cleared) return;
-    const x = rule === 'line' ? DW / 2 - 20 : DW / 2, y = 173;
-    const tile = (dx: number, dy: number, fill: number) => {
-      const px = x + dx - 19, py = y + dy - 19;
-      g.fillStyle(fill).fillRoundedRect(px, py, 38, 38, 5);
-      g.lineStyle(4, C.ink).strokeRoundedRect(px, py, 38, 38, 5);
+  private drawRule() {
+    this.diagram.removeAll(true);
+    this.entering.length = 0;
+    this.cueSince = performance.now();
+    const { rule, target: [gx, gy], view, push } = this.step;
+    const { board, tray } = this.s.g;
+    const piece = tray[0];
+    const area: Area = view ?? [0, gy, 8, piece?.h ?? 1];
+    const [left, top, width, height] = area;
+    const original: Tile[] = [];
+    board.forEach((row, y) => row.forEach((b, x) => {
+      if (b && x >= left && x < left + width && y >= top && y < top + height) {
+        original.push({ x, y, color: b.color, pole: b.fixed, angle: b.mag?.angle ?? null });
+      }
+    }));
+    const placed = piece?.cells.map((cell): Tile => ({
+      x: gx + cell.x, y: gy + cell.y, color: piece.color, pole: cell.fixed,
+      angle: cell.d === null ? null : cell.d * Math.PI / 4, added: true,
+    })) ?? [];
+    const before = [...original, ...placed];
+    const frames: Frame[] = [{ tiles: before, hammer: rule === 'hammer' }];
+    const frameWithout = (tiles: Tile[], impact: Area): Frame => {
+      const [x, y, w, h] = impact;
+      return { tiles: tiles.filter((tile) => tile.x < x || tile.x >= x + w || tile.y < y || tile.y >= y + h), impact };
     };
-    const spark = (dx: number) => {
-      g.fillStyle(C.yellow).fillRect(x + dx - 4, y - 24, 8, 48).fillRect(x + dx - 24, y - 4, 48, 8);
-      g.fillRect(x + dx - 12, y - 12, 24, 24);
-      g.fillStyle(C.red).fillRect(x + dx - 5, y - 5, 10, 10);
-    };
-    switch (rule) {
-      case 'line':
-        for (const dx of [-154, -111, -68]) tile(dx, 0, C.green);
-        tile(-25, 0, C.yellow);
-        this.drawArrow(g, x + 20, y, 0);
-        for (const dx of [66, 109, 152, 195]) tile(dx, 0, C.paper2);
-        break;
-      case 'pull':
-        tile(-97, 0, C.red); tile(97, 0, C.blue);
-        this.drawArrow(g, x - 49, y, 0); this.drawArrow(g, x + 49, y, Math.PI);
-        spark(0);
-        break;
-      case 'push':
-        tile(-23, 0, C.red); tile(23, 0, C.red);
-        this.drawArrow(g, x - 76, y, Math.PI); this.drawArrow(g, x + 76, y, 0);
-        break;
-      case 'chain':
-        tile(-137, 0, C.red); tile(-94, 0, C.red); tile(31, 0, C.blue);
-        this.drawArrow(g, x - 42, y, 0); this.drawArrow(g, x + 82, y, 0);
-        spark(134);
-        break;
-      case 'spin':
-        tile(-72, 0, C.red); tile(72, 0, C.blue);
-        this.drawArrow(g, x, y, -Math.PI / 4);
-        break;
-      case 'hammer':
-        for (const dx of [-74, -31]) for (const dy of [-20, 23]) tile(dx, dy, C.yellow);
-        this.drawArrow(g, x + 5, y, Math.PI);
-        break;
+    if (rule === 'line' || rule === 'hammer') frames.push(frameWithout(before, area));
+    if (rule === 'pull') frames.push(frameWithout(before, [gx - 1, gy - 1, 3, 3]));
+    if (push) {
+      const moved = before.map((tile) => {
+        const shift = push.find(([x, y]) => tile.x === x && tile.y === y);
+        return { ...tile, x: shift?.[2] ?? tile.x, y: shift?.[3] ?? tile.y, added: false };
+      });
+      frames.push({ tiles: moved });
+      if (rule === 'chain') {
+        const [, , x, y] = push[0];
+        frames.push(frameWithout(moved.filter((tile) => tile.x < 8), [x - 1, y - 1, 3, 3]));
+      }
     }
+    if (rule === 'spin') frames.push({ tiles: placed.map((tile) => ({ ...tile, angle: Math.PI / 4, added: false })) });
+
+    const dx = frames.length === 3 ? 215 : 312;
+    const size = Math.min(37, Math.floor((frames.length === 3 ? 165 : 248) / width), Math.floor(102 / height));
+    const y = 166, direction = lang().rtl ? -1 : 1;
+    for (const [i, frame] of frames.entries()) {
+      const x = DW / 2 + (i - (frames.length - 1) / 2) * dx * direction;
+      if (i > 0) {
+        const arrow = this.s.add.graphics();
+        this.drawArrow(arrow, x - dx * direction / 2, y, direction < 0 ? Math.PI : 0);
+        this.diagram.add(arrow);
+      }
+      this.drawFrame(frame, area, x, y, size).setName(`lessonFrame${i}`);
+      if (i === frames.length - 1) this.check.setPosition(x + width * size * direction / 2, y - height * size / 2);
+    }
+  }
+
+  private drawFrame(frame: Frame, [left, top, w, h]: Area, x: number, y: number, size: number) {
+    const s = this.s;
+    const panel = s.add.container(x - w * size / 2, y - h * size / 2);
+    const bg = s.add.graphics();
+    panel.add(bg);
+    this.diagram.add(panel);
+    const width = w * size, height = h * size;
+    // Same field markings in every panel make the movement and missing blocks visible.
+    bg.fillStyle(C.plate).fillRoundedRect(-6, -6, width + 12, height + 12, 8);
+    for (let row = 0; row < h; row++) for (let col = 0; col < w; col++) {
+      if (left + col >= 8) {
+        bg.fillStyle(C.paper2).fillRect(col * size, row * size, size + 3, size + 3);
+      } else {
+        bg.fillStyle(C.cellA).fillRoundedRect(col * size + 1, row * size + 1, size - 2, size - 2, 3);
+      }
+    }
+    for (const tile of frame.tiles) {
+      const tx = (tile.x - left + 0.5) * size, ty = (tile.y - top + 0.5) * size;
+      const dim = size * 1.06;
+      if (tile.added) {
+        bg.fillStyle(C.yellow).fillRoundedRect(tx - size / 2, ty - size / 2, size, size, 4);
+      }
+      const block = s.add.container(tx, ty);
+      block.add(s.add.image(0, 0, blockKey(profile.skin, tile.color, false)).setDisplaySize(dim, dim));
+      if (tile.pole) block.add(s.add.image(0, 0, `pole-${tile.pole}`).setDisplaySize(dim, dim));
+      if (tile.angle !== null) block.add(s.add.image(0, 0, 'needle').setDisplaySize(dim, dim).setRotation(tile.angle));
+      panel.add(block);
+      if (tile.added) this.entering.push({ block, y: ty, size });
+    }
+    if (frame.hammer) {
+      panel.add(s.add.image(width * 0.68, height * 0.35, 'gi-flat-hammer').setDisplaySize(66, 66));
+    }
+    if (frame.impact) {
+      const [bx, by, bw, bh] = frame.impact;
+      const px = (bx - left) * size, py = (by - top) * size, pw = bw * size, ph = bh * size;
+      bg.lineStyle(3, C.yellow, 0.9).strokeRoundedRect(px + 2, py + 2, pw - 4, ph - 4, 4);
+      bg.fillStyle(C.yellow);
+      for (const [fx, fy] of [[0.27, 0.33], [0.48, 0.72], [0.66, 0.32], [0.79, 0.64]]) {
+        bg.fillRect(px + pw * fx, py + ph * fy, 5, 5);
+      }
+    }
+    return panel;
   }
 
   onTurnEnded() {
@@ -146,7 +207,7 @@ export class Tutorial {
       this.next = null;
       if (this.i === this.steps.length - 1) this.finish();
       else { this.i++; this.loadStep(); }
-    }, 500);
+    }, 850);
   }
 
   private get ready() { return !this.finishing && !this.next && !this.s.g.busy; }
@@ -176,7 +237,14 @@ export class Tutorial {
 
   drawHint(clock: number, dragging: boolean) {
     const g = this.guide.clear();
-    if (!this.ready) return;
+    const ready = this.ready, motion = !reduced();
+    const elapsed = (performance.now() - this.cueSince) % 2400;
+    const landing = ready && motion ? Math.max(0, Math.min(1, (elapsed - 250) / 520)) : 1;
+    for (const { block, y, size } of this.entering) {
+      block.y = y - size * 0.65 * (1 - landing);
+      block.setAlpha(0.78 + 0.22 * landing);
+    }
+    if (!ready) return;
     const [gx, gy] = this.step.target;
     const card = !this.step.piece;
     const selecting = !!this.s.g.selectMode;
@@ -184,7 +252,6 @@ export class Tutorial {
     const w = card ? 2 : piece?.w ?? 1, h = card ? 2 : piece?.h ?? 1;
     const { x, y, pad, cs } = this.s.boardRect;
     const left = x + pad + gx * cs, top = y + pad + gy * cs;
-    const motion = !reduced();
     const pulse = motion ? 0.5 + 0.5 * Math.sin(clock / 180) : 0.8;
     const retrying = performance.now() < this.retryUntil;
     const stronger = (card && selecting) || retrying;
@@ -212,7 +279,7 @@ export class Tutorial {
     g.lineStyle(5, C.ink).strokeRoundedRect(from.x - 56, from.y - 69, 112, 138, 17);
     g.lineStyle(3, C.yellow, 0.7 + 0.3 * pulse).strokeRoundedRect(from.x - 55, from.y - 68, 110, 136, 16);
 
-    if (!card && (this.i === 0 || !motion)) {
+    if (!card && !motion) {
       // 멀리서도 탭할 위치를 알 수 있도록 화살표 끝을 첫 목표 칸에 둔다.
       const first = piece?.cells[0];
       if (first) drawGuideCursor(g, left + (first.x + 0.52) * cs, top + (first.y + 0.52) * cs);

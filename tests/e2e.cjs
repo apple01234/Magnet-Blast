@@ -597,6 +597,9 @@ async function tutorial(browser) {
   await clickButton(page, 'lang-en');
   await clickButton(page, 'play');
   await waitState(page, 's => s.tutorial && s.tray[0] === "dot0"');
+  const lessonFrames = () => page.evaluate(() => window.__mbScene.tutorial.diagram.list
+    .filter((item) => item.name.startsWith('lessonFrame')).map((item) => item.name));
+  assert.deepStrictEqual(await lessonFrames(), ['lessonFrame0', 'lessonFrame1'], '줄 지우기 전후 그림');
   const profileBefore = await hook(page, 'profile');
   const place = async (gx, gy) => {
     await idle(page);
@@ -616,6 +619,7 @@ async function tutorial(browser) {
   await waitState(page, 's => s.board[3][3] === "n" && s.runStats.bombs === 1');
   await place(2, 3);
   await waitState(page, 's => s.board[3] === "....s.n." && s.runStats.shatter === 0');
+  assert.deepStrictEqual(await lessonFrames(), ['lessonFrame0', 'lessonFrame1', 'lessonFrame2'], '밀기 전, 움직인 직후, 연쇄로 폭발한 뒤');
   await tapCell(page, 7, 3);
   await waitState(page, 's => s.hand[0] === "hammer" && s.runStats.shatter === 1 && s.runStats.bombs === 2 && s.runStats.maxChain === 2');
   assert.deepStrictEqual((await state(page)).tray, [null, null, null]);
