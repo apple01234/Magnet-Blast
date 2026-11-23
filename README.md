@@ -188,6 +188,8 @@ tests/e2e.cjs       Playwright
 | 카드 아이콘 | Lorc, Delapouite (game-icons.net) | CC BY 3.0 |
 | 글꼴 | Black Han Sans | OFL |
 
+소리 출력: 배경음악·샘플(Phaser)과 합성음이 오디오 컨텍스트 하나(`latencyHint: 'balanced'`)를 같이 쓰고, 마지막에 리미터(-3 dB)를 거칩니다. 컨텍스트가 둘이면 휴대폰에서 출력 스트림이 둘이 되어 화면이 바쁠 때 소리가 지지직 깨졌습니다. 같은 샘플은 0.04초 안에 두 번 틀지 않습니다.
+
 블록, 카드, 로고, 앱 아이콘은 코드로 그렸습니다. 코드 라이브러리 라이선스 전문은 `public/THIRD-PARTY-NOTICES.txt` (빌드에 같이 들어감). 자세한 목록은 `public/assets/CREDITS.txt`, 게임 안에서는 설정 → 만든 사람들.
 
 ## ElevenLabs 로 만드는 소리·그림

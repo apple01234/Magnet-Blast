@@ -12,7 +12,7 @@ import { CardsScene } from './scenes/CardsScene';
 import { MissionsScene } from './scenes/MissionsScene';
 import { StageScene } from './scenes/StageScene';
 import { todayMissions } from './missions';
-import { audio } from './audio';
+import { audio, audioContext } from './audio';
 import { profile, save } from './save';
 import { DW, DH, ZOOM, C, applyTheme } from './ui';
 import type { Mode } from './logic';
@@ -35,7 +35,7 @@ async function start() {
     // maxTextures 1: Phaser 4 의 다중 텍스처 배치에서 카드·글자가 다른 텍스처로 그려지는 문제를 피한다
     render: { antialias: true, roundPixels: false, maxTextures: 1 },
     input: { activePointers: 2 },
-    audio: { disableWebAudio: false },
+    audio: { disableWebAudio: false, context: audioContext() }, // 합성음과 같은 컨텍스트 하나 (audio.ts)
     scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene, RankScene, CardsScene, MissionsScene, StageScene],
   });
   audio.init(game);

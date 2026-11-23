@@ -32,22 +32,41 @@ let appBlurred = false; // 창이 포커스를 잃은 동안(Alt+Tab 등)도 마
 let adOn = false; // 전면·보상형 광고가 떠 있는 동안 (광고 창이 반투명이라 앱이 뒤로 간 것으로 잡히지 않는다)
 const away = () => appHidden || appBlurred || adOn;
 
+// 오디오 출력은 하나만 쓴다: Phaser(샘플·배경음악)와 합성음이 같은 컨텍스트를 쓰고, 마지막에 리미터를 거친다.
+// 휴대폰에서 컨텍스트가 둘이면 출력 스트림도 둘이라, 화면이 바쁠 때 버퍼가 비어 소리가 지지직 깨졌다.
+// latencyHint 'balanced' 는 기본값(interactive)보다 버퍼가 커서 이런 끊김이 줄어든다 (지연은 수십 ms 늘어남)
+let shared: AudioContext | null = null;
+let bus: AudioNode | null = null; // 리미터 입력
+export function audioContext(): AudioContext | undefined {
+  if (!shared) {
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return undefined;
+    try { shared = new AC({ latencyHint: 'balanced' }); } catch { shared = new AC(); }
+    // 여러 소리가 한꺼번에 겹쳐도 0 dBFS 를 넘어 찌그러지지 않게 막는 리미터. 평소 소리에는 걸리지 않는다
+    const lim = shared.createDynamicsCompressor();
+    lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15;
+    lim.connect(shared.destination);
+    bus = lim;
+  }
+  return shared;
+}
+
 const synth = (() => {
   let ac: AudioContext | null = null, master: GainNode | null = null, shaper: WaveShaperNode | null = null, noiseBuf: AudioBuffer | null = null, lastTick = 0;
   // 퐁크 스킨의 찌그러뜨린 소리 (tanh 클리핑)
   const DRIVE = new Float32Array(1024).map((_, i) => Math.tanh(((i / 1023) * 2 - 1) * 4));
   function ensure() {
     if (!ac) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return null;
-      ac = new AC();
+      const c = audioContext();
+      if (!c) return null;
+      ac = c;
       const comp = ac.createDynamicsCompressor();
       comp.threshold.value = -16; comp.ratio.value = 5;
       master = ac.createGain();
       shaper = ac.createWaveShaper(); // 곡선이 없으면 그대로 통과한다
       master.connect(shaper);
       shaper.connect(comp);
-      comp.connect(ac.destination);
+      comp.connect(bus!);
       noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -145,6 +164,7 @@ let bgmNow: string | null = null;
 let kindNow: BgmKind | null = null;
 const fetching = new Set<string>();
 let lastBoom = 0;
+const lastSample = new Map<string, number>();
 
 // 아직 안 받은 곡은 내려받아 디코드한다. 씬 로더를 쓰지 않아서 씬이 바뀌어도 끊기지 않는다
 function fetchBgm(key: string) {
@@ -165,6 +185,9 @@ function fetchBgm(key: string) {
 export const audio = {
   init(g: Phaser.Game) {
     game = g;
+    // Phaser 의 출력도 리미터를 거치게 다시 잇는다 (원래는 바로 스피커로 감)
+    const pm = (g.sound as Phaser.Sound.WebAudioSoundManager).masterVolumeNode;
+    if (pm && bus && pm.context === shared) { pm.disconnect(); pm.connect(bus); }
     // Phaser 는 창 포커스만 있으면 매 프레임 자기 컨텍스트를 다시 켠다 (onFocus). 앱이 뒤로 가 있는 동안에는 막는다
     const sm = g.sound as unknown as { onFocus?: () => void };
     const onFocus = sm.onFocus;
@@ -221,6 +244,10 @@ export const audio = {
     if (!game.cache.audio.exists(key)) return;
     // 컨텍스트가 멈춘 동안 틀면 시작 시각이 멈춘 채로 쌓였다가, 다시 켜질 때 한꺼번에 터진다
     if ((game.sound as Phaser.Sound.WebAudioSoundManager).context?.state !== 'running') return;
+    // 같은 샘플이 0.04초 안에 또 오면 건너뛴다: 한 프레임에 여러 번 겹치면 소리만 커지고 깨진다
+    const now = performance.now();
+    if (now - (lastSample.get(key) ?? -1e9) < 40) return;
+    lastSample.set(key, now);
     game.sound.play(key, { volume: vol * profile.settings.sfx, rate: rate * voice().rate });
   },
   // 게임 로직이 요청하는 소리
