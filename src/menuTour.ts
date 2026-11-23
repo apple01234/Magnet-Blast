@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { profile, save } from './save';
-import { button, C, DW, inkBox, reduced, text, type Button } from './ui';
+import { button, C, drawGuideCursor, DW, inkBox, reduced, text, type Button } from './ui';
 import { t } from './i18n';
 
 const STOPS = ['cards', 'stage', 'modes', 'shop', 'missions', 'rank', 'achievements', 'settings', 'play'] as const;
@@ -36,13 +36,11 @@ export function tapCue(scene: Phaser.Scene, parent: Phaser.GameObjects.Container
   const { x, y, width, height } = target;
   g.lineStyle(9, C.ink).strokeRoundedRect(x - width / 2 - 6, y - height / 2 - 6, width + 12, height + 12, 14);
   g.lineStyle(5, 0xffdf51).strokeRoundedRect(x - width / 2 - 6, y - height / 2 - 6, width + 12, height + 12, 14);
-  const hand = scene.add.graphics({ x: x + Math.min(80, width / 4), y: y + height / 3 });
-  hand.fillStyle(C.ink).fillRoundedRect(1, 15, 42, 35, 13).fillRoundedRect(-7, -4, 23, 44, 10);
-  hand.fillStyle(0xffffff).fillRoundedRect(5, 19, 34, 27, 9).fillRoundedRect(-3, 0, 15, 37, 7);
-  hand.lineStyle(3, C.ink).lineBetween(18, 22, 18, 29).lineBetween(27, 22, 27, 29);
-  parent.add([g, hand]);
-  if (!reduced()) scene.tweens.add({ targets: hand, y: hand.y - 11, duration: 380, yoyo: true, repeat: -1 });
-  hand.once('destroy', () => scene.tweens.killTweensOf(hand));
+  const cursor = scene.add.graphics({ x: x + Math.min(80, width / 4), y: y + height / 3 });
+  drawGuideCursor(cursor, 0, 0);
+  parent.add([g, cursor]);
+  if (!reduced()) scene.tweens.add({ targets: cursor, y: cursor.y - 11, duration: 380, yoyo: true, repeat: -1 });
+  cursor.once('destroy', () => scene.tweens.killTweensOf(cursor));
 }
 
 export function drawMenuGuide(

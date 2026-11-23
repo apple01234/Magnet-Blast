@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import type { GameScene } from './scenes/GameScene';
 import { profile, save } from './save';
 import { audio } from './audio';
-import { button, C, DW, reduced, text } from './ui';
+import { button, C, drawGuideCursor, DW, reduced, text } from './ui';
 import type { PieceCell } from './logic';
 import { t, lang, type Key } from './i18n';
 
@@ -154,7 +154,7 @@ export class Tutorial {
 
     const fraction = motion ? Math.max(0, Math.min(1, (phase - 0.15) / 0.65)) : 0;
     const k = fraction * fraction * (3 - 2 * fraction);
-    this.drawHand(g, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k);
+    drawGuideCursor(g, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k);
   }
 
   private drawArrow(g: Phaser.GameObjects.Graphics, x: number, y: number, heading: number) {
@@ -162,12 +162,6 @@ export class Tutorial {
     const a = [x + dx * 20, y + dy * 20, x - dx * 13 - dy * 14, y - dy * 13 + dx * 14,
       x - dx * 13 + dy * 14, y - dy * 13 - dx * 14] as const;
     g.lineStyle(6, C.ink).strokeTriangle(...a).fillStyle(C.yellow).fillTriangle(...a);
-  }
-
-  private drawHand(g: Phaser.GameObjects.Graphics, x: number, y: number) {
-    g.fillStyle(C.ink).fillRoundedRect(x + 2, y + 15, 47, 37, 14).fillRoundedRect(x - 6, y - 4, 23, 48, 10);
-    g.fillStyle(0xffffff).fillRoundedRect(x + 6, y + 19, 39, 29, 10).fillRoundedRect(x - 2, y, 15, 39, 7);
-    g.lineStyle(3, C.ink, 0.7).lineBetween(x + 23, y + 21, x + 23, y + 30).lineBetween(x + 33, y + 21, x + 33, y + 29);
   }
 
   finish() {
