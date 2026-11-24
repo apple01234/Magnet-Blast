@@ -297,6 +297,7 @@ export const hi: Dict = {
   // 새 스킨 3종
   'skin.magical': 'तारों का जादू',
   'skin.pixel': '8-बिट पिक्सेल',
+  'skin.tidal': 'गहरे सागर का काँच',
   'skin.ink': 'स्याही चित्र',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'आग लगा दी',

@@ -522,6 +522,28 @@ async function desktop(browser) {
   await hook(page, 'setSkin', 'classic');
   console.log('  ✓ 상점 스킨 구매·장착, 스킨에 따라 화면 테마 변경·저장');
 
+  const beforeTidal = await hook(page, 'profile');
+  await hook(page, 'setProfile', { coins: 1000 });
+  await hook(page, 'go', 'Shop');
+  await waitFn(page, "mb => mb.button('skin-tidal')");
+  assert.equal(await hook(page, 'button', 'skin-pixel'), null);
+  await clickButton(page, 'skin-tidal');
+  const tidalBuyer = await hook(page, 'profile');
+  assert.ok(tidalBuyer.skin === 'tidal' && tidalBuyer.skins.includes('tidal') && tidalBuyer.coins === 0);
+  await hook(page, 'setProfile', { skin: 'pixel', skins: ['classic', 'pixel'], coins: 17 });
+  await page.reload();
+  await waitFn(page, "mb => mb.scenes().includes('Title') && mb.theme().id === 'tidal'");
+  await hook(page, 'go', 'Shop');
+  await clickButton(page, 'skin-classic');
+  await clickButton(page, 'skin-tidal');
+  const pixelOwner = await hook(page, 'profile');
+  assert.equal(pixelOwner.skin, 'tidal');
+  assert.equal(pixelOwner.coins, 17);
+  assert.deepEqual(pixelOwner.skins, ['classic', 'pixel']);
+  await hook(page, 'setProfile', beforeTidal);
+  await hook(page, 'setSkin', 'classic');
+  console.log('  ✓ 8비트 임시 숨김, 기존 소유권 유지 및 심해 유리 장착·신규 구매');
+
   // 14) 화면을 오가도 배경음악은 한 곡만
   for (const [k, d] of [['Title'], ['Game', { mode: 'normal' }], ['Title'], ['Shop'], ['Game', { mode: 'daily' }], ['Title']]) {
     await hook(page, 'go', k, d);

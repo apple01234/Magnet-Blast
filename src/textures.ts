@@ -232,6 +232,27 @@ function drawBlock(ctx: CanvasRenderingContext2D, s: number, base: string, style
     drawMagical(ctx, s, h, base, gold);
   } else if (style === 'pixel') {
     drawPixel(ctx, h, base, gold);
+  } else if (style === 'tidal') {
+    const rim = s * 0.06, radius = s * 0.13;
+    ctx.fillStyle = '#071f2a';
+    rrect(ctx, -h, -h, 2 * h, 2 * h + s * 0.05, radius); ctx.fill();
+    const glass = ctx.createLinearGradient(-h, -h, h, h);
+    glass.addColorStop(0, shade(base, 0.34));
+    glass.addColorStop(0.45, base);
+    glass.addColorStop(1, shade(base, -0.39));
+    ctx.fillStyle = glass;
+    rrect(ctx, -h + rim, -h + rim, 2 * (h - rim), 2 * (h - rim), radius * 0.7); ctx.fill();
+    ctx.strokeStyle = rgba(base, 0.54, 0.8); ctx.lineWidth = s * 0.023; ctx.stroke();
+    if (!gold) {
+      ctx.strokeStyle = 'rgba(240,255,250,0.7)'; ctx.lineWidth = s * 0.031; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-h * 0.69, -h * 0.32);
+      ctx.quadraticCurveTo(-h * 0.47, -h * 0.77, h * 0.38, -h * 0.58);
+      ctx.stroke();
+      ctx.lineWidth = s * 0.021;
+      ctx.beginPath(); ctx.arc(h * 0.44, h * 0.42, s * 0.061, 0, 2 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(h * 0.65, h * 0.15, s * 0.032, 0, 2 * Math.PI); ctx.stroke();
+    }
   } else if (style === 'ink') {
     drawInk(ctx, s, h, base, gold);
   } else if (style === 'phonk') {

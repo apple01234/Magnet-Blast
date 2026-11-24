@@ -296,6 +296,7 @@ export const fr: Dict = {
   // 새 스킨 3종
   'skin.magical': 'Magie étoilée',
   'skin.pixel': 'Pixel 8 bits',
+  'skin.tidal': 'Verre abyssal',
   'skin.ink': 'Encre de Chine',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'Ça chauffe',

@@ -297,6 +297,7 @@ export const it: Dict = {
 
   'skin.magical': 'Magia stellare',
   'skin.pixel': 'Pixel 8 bit',
+  'skin.tidal': 'Vetro abissale',
   'skin.ink': 'Inchiostro',
 
   'ach.fever_first.n': 'Sale la febbre',

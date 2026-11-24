@@ -295,6 +295,7 @@ export const en = {
   // 새 스킨 3종
   'skin.magical': 'Starlight Magic',
   'skin.pixel': '8-Bit Pixel',
+  'skin.tidal': 'Tidal Glass',
   'skin.ink': 'Ink Wash',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'Feeling Hot',

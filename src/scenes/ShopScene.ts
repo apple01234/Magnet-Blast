@@ -1,6 +1,6 @@
 // 상점: 스킨(블록 모양 + 화면 테마)을 코인으로 산다. 앱에서는 인앱 결제도
 import Phaser from 'phaser';
-import { profile, save, addCoins } from '../save';
+import { profile, save, addCoins, ownsSkin } from '../save';
 import { audio } from '../audio';
 import { iap } from '../monetization';
 import { SKINS, type Skin } from '../skins';
@@ -40,7 +40,7 @@ export class ShopScene extends Phaser.Scene {
   private drawGrid() {
     this.grid.removeAll(true);
     // 값 순서로 세 칸씩 놓고, 남는 마지막 스킨(가장 비싼 퐁크)은 가로로 넓은 특별 카드
-    const list = [...SKINS].sort((a, b) => a.price - b.price);
+    const list = SKINS.filter((skin) => !skin.hidden).sort((a, b) => a.price - b.price);
     list.forEach((skin, i) => {
       const last = i === list.length - 1 && i % 3 === 0;
       const x = last ? DW / 2 : DW / 2 + ((i % 3) - 1) * 227, y = 264 + Math.floor(i / 3) * 228;
@@ -50,7 +50,7 @@ export class ShopScene extends Phaser.Scene {
 
   private skinCard(skin: Skin, x: number, y: number, wide = false) {
     ensureSkin(this, skin.id);
-    const owned = profile.skins.includes(skin.id), equipped = profile.skin === skin.id;
+    const owned = ownsSkin(skin.id), equipped = profile.skin === skin.id;
     const c = this.add.container(x, y);
     const th = skin.theme;
     // 카드 바탕 = 그 스킨의 배경색, 블록 뒤 = 그 스킨의 보드 색
@@ -84,7 +84,7 @@ export class ShopScene extends Phaser.Scene {
 
   private onSkin(skin: Skin) {
     const notices: [string, string][] = [];
-    if (profile.skins.includes(skin.id)) {
+    if (ownsSkin(skin.id)) {
       profile.skin = skin.id;
       audio.ui('toggle');
     } else {

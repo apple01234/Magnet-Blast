@@ -2,6 +2,7 @@
 // (앱에서도 WebView localStorage 가 유지됨)
 import { todayKey } from './rng';
 import { cardLevel } from './data';
+import { skinById } from './skins';
 
 export interface Settings { bgm: number; sfx: number; vibrate: boolean; reduceMotion: boolean; lang: string; lefty: boolean; colorblind: boolean; lowSpec: boolean }
 export interface Totals {
@@ -70,6 +71,7 @@ function load(): Profile {
       const d = JSON.parse(raw);
       // 이전 버전은 쓴 횟수만으로 레벨이 올랐다. 그때 오른 레벨은 그대로 둔다
       if (!d.cardLv && d.cardXp) d.cardLv = Object.fromEntries(Object.entries(d.cardXp as Record<string, number>).map(([k, xp]) => [k, cardLevel(xp)]));
+      if (d.skin === 'pixel' && skinById('pixel').hidden) d.skin = 'tidal';
       return { ...p, ...d, settings: { ...p.settings, ...d.settings }, totals: { ...p.totals, ...d.totals }, daily: { ...p.daily, ...d.daily }, streak: { ...p.streak, ...d.streak },
         login: { ...p.login, ...d.login }, weekly: { ...p.weekly, ...d.weekly } };
     }
@@ -81,6 +83,10 @@ function load(): Profile {
 }
 
 export const profile: Profile = load();
+
+export function ownsSkin(id: string) {
+  return profile.skins.includes(id) || (id === 'tidal' && profile.skins.includes('pixel'));
+}
 
 export function isMenuTourActive() {
   return profile.menuTourStep !== null && profile.menuTourStep >= 0;

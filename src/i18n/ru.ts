@@ -296,6 +296,7 @@ export const ru: Dict = {
   // 새 스킨 3종
   'skin.magical': 'Звёздная магия',
   'skin.pixel': '8-бит пиксели',
+  'skin.tidal': 'Глубинное стекло',
   'skin.ink': 'Тушь',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'Жара пошла',

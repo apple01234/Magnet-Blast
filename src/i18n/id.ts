@@ -296,6 +296,7 @@ export const id: Dict = {
   // 새 스킨 3종
   'skin.magical': 'Sihir Bintang',
   'skin.pixel': 'Piksel 8-bit',
+  'skin.tidal': 'Kaca Laut Dalam',
   'skin.ink': 'Lukisan Tinta',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'Mulai Panas',

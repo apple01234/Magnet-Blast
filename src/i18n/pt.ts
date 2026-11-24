@@ -297,6 +297,7 @@ export const pt: Dict = {
   // 새 스킨 3종
   'skin.magical': 'Magia estelar',
   'skin.pixel': 'Pixel 8 bits',
+  'skin.tidal': 'Vidro abissal',
   'skin.ink': 'Nanquim',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'Pegando fogo',

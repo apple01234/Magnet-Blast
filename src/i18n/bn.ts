@@ -296,6 +296,7 @@ export const bn: Dict = {
   // 새 스킨 3종
   'skin.magical': 'তারার জাদু',
   'skin.pixel': '৮-বিট পিক্সেল',
+  'skin.tidal': 'গভীর সাগরের কাচ',
   'skin.ink': 'কালির ছবি',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'আগুন লেগেছে',

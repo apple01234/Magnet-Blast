@@ -296,6 +296,7 @@ export const zh: Dict = {
   // 새 스킨 3종
   'skin.magical': '星光魔法少女',
   'skin.pixel': '8位像素',
+  'skin.tidal': '深海玻璃',
   'skin.ink': '水墨',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': '燃起来了',

@@ -296,6 +296,7 @@ export const ja: Dict = {
   // 새 스킨 3종
   'skin.magical': '星降る魔法少女',
   'skin.pixel': '8ビットドット',
+  'skin.tidal': '深海ガラス',
   'skin.ink': '水墨',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': '燃えてきた',

@@ -297,6 +297,7 @@ export const ar: Dict = {
   // 새 스킨 3종
   'skin.magical': 'سحر النجوم',
   'skin.pixel': 'بكسل 8 بت',
+  'skin.tidal': 'زجاج الأعماق',
   'skin.ink': 'رسم بالحبر',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'اشتعلت!',

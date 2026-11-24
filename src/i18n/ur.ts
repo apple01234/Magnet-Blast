@@ -296,6 +296,7 @@ export const ur: Dict = {
   // 새 스킨 3종
   'skin.magical': 'ستاروں کا جادو',
   'skin.pixel': '8 بٹ پکسل',
+  'skin.tidal': 'سمندری گہرائی کا شیشہ',
   'skin.ink': 'سیاہی کی مصوری',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'آگ لگ گئی',

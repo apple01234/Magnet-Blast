@@ -296,6 +296,7 @@ export const es: Dict = {
   // 새 스킨 3종
   'skin.magical': 'Magia estelar',
   'skin.pixel': 'Píxel 8 bits',
+  'skin.tidal': 'Vidrio abisal',
   'skin.ink': 'Tinta china',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'Que arda',

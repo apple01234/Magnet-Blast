@@ -296,6 +296,7 @@ export const ko: Dict = {
   // 새 스킨 3종
   'skin.magical': '마법소녀 별빛',
   'skin.pixel': '8비트 도트',
+  'skin.tidal': '심해 유리',
   'skin.ink': '수묵 동양풍',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': '불타오르네',

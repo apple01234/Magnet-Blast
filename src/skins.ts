@@ -1,5 +1,5 @@
 // 블록 스킨. 색 순서는 스킨끼리 같아야 한다 (컬러 폭탄이 색 번호로 판정함)
-export type SkinStyle = 'tile' | 'neon' | 'candy' | 'metal' | 'gem' | 'phonk' | 'magical' | 'pixel' | 'ink';
+export type SkinStyle = 'tile' | 'neon' | 'candy' | 'metal' | 'gem' | 'phonk' | 'magical' | 'pixel' | 'ink' | 'tidal';
 // 화면 테마: 스킨을 바꾸면 배경·보드·패널·버튼 색도 같이 바뀐다
 export interface Theme {
   paper: number; paper2: number; card: number; ink: number; // 배경, 진한 배경, 패널, 테두리·그림자
@@ -12,7 +12,7 @@ export interface Theme {
 export interface Voice { wave: OscillatorType; pitch: number; rate: number; minor?: boolean; bell?: boolean; cowbell?: boolean; drive?: boolean; pentatonic?: boolean }
 // langMusic: 타이틀·게임 모두 지금 언어의 노래를 튼다 (bgm_<스킨>_<언어>.mp3)
 // music: 전용 곡이 없는 스킨은 이 스킨의 곡을 빌려 쓴다
-export interface Skin { id: string; price: number; style: SkinStyle; colors: string[]; theme: Theme; voice: Voice; langMusic?: boolean; music?: string } // 이름은 i18n 의 skin.<id>
+export interface Skin { id: string; price: number; style: SkinStyle; colors: string[]; theme: Theme; voice: Voice; langMusic?: boolean; music?: string; hidden?: boolean } // 이름은 i18n 의 skin.<id>
 
 export const SKINS: Skin[] = [
   { id: 'classic', price: 0, style: 'tile',
@@ -50,10 +50,14 @@ export const SKINS: Skin[] = [
     theme: { paper: 0x2a2150, paper2: 0x4a3c82, card: 0x3a2e6c, ink: 0x140e2e, text: '#fdf3ff', dim: '#b8a8e2', light: '#fdf3ff', plate: 0x1b1540, cellA: 0x282058, cellB: 0x231c4f, rivet: 0xffc7f0, red: 0xff7eb6, blue: 0x8fb4ff, yellow: 0xffe08a, green: 0x6fe6c8, grid: 0xc9a8ff },
     voice: { wave: 'sine', pitch: 1.4, rate: 1.15, bell: true } },
   // 8비트 도트: 오래된 게임기 남색 화면, 거친 도트 블록과 칩튠 사각파
-  { id: 'pixel', price: 1000, style: 'pixel',
+  { id: 'pixel', price: 1000, style: 'pixel', hidden: true,
     colors: ['#e43b44', '#f77622', '#fee761', '#63c74d', '#3e8ed0', '#9a4fd6', '#f56fc6', '#2ce8c5'],
     theme: { paper: 0x1a1c2c, paper2: 0x333c57, card: 0x29304f, ink: 0x000000, text: '#f4f4f4', dim: '#94b0c2', light: '#f4f4f4', plate: 0x0b0c16, cellA: 0x1d2036, cellB: 0x181a2e, rivet: 0x38b764, red: 0xe43b44, blue: 0x3b5dc9, yellow: 0xffcd75, green: 0x38b764, grid: 0x41a6f6 },
     voice: { wave: 'square', pitch: 1.1, rate: 1.1 } },
+  { id: 'tidal', price: 1000, style: 'tidal', music: 'gem',
+    colors: ['#f96e75', '#ffa456', '#f8d36b', '#79db92', '#6daaff', '#b28af3', '#f78dcc', '#39d7cc'],
+    theme: { paper: 0x0e3543, paper2: 0x184c5a, card: 0x195362, ink: 0x061f29, text: '#e4fff7', dim: '#a2d5d7', light: '#e4fff7', plate: 0x091f2d, cellA: 0x123542, cellB: 0x10303e, rivet: 0x88dfd4, red: 0xffa199, blue: 0x82baff, yellow: 0xffd67d, green: 0x69e6b9, grid: 0x82d8d7 },
+    voice: { wave: 'sine', pitch: 1.18, rate: 0.97, bell: true } },
   // 수묵 동양풍: 한지 바탕, 먹 테두리, 번진 물감 블록과 붉은 낙관. 5음 음계의 뜯는 소리
   { id: 'ink', price: 2000, style: 'ink',
     colors: ['#c8372d', '#de7a2c', '#e2b23a', '#4f9a5a', '#3a6ea8', '#7a4f9a', '#d0628f', '#2f9a92'],
