@@ -1106,6 +1106,7 @@ async function cardFeedback(browser) {
   const fixture = [EMPTY, EMPTY, '..#.....', '...n....', EMPTY, '.....2..', EMPTY, '.......#'];
   await hook(page, 'setBoard', fixture);
   await hook(page, 'giveCard', 'hammer');
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await clickCard(page, 0);
   await waitState(page, 's => s.select');
   const corner = await hook(page, 'cell', 7, 7);

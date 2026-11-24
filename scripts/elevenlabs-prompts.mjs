@@ -35,6 +35,8 @@ export const MUSIC = [
   { key: 'bgm_metal_game', seconds: 90, prompt: `Energetic electro-rock puzzle music, chugging guitar riffs, punchy drums, mechanical clank percussion, driving but not aggressive, 128 BPM, ${BASE}` },
   { key: 'bgm_gem_title', seconds: 60, prompt: `Mystical crystal title theme, harp and celesta, shimmering pads, soft hand percussion, elegant and magical, 80 BPM, ${BASE}` },
   { key: 'bgm_gem_game', seconds: 90, prompt: `Shimmering fantasy puzzle music, celesta and plucked harp melodies, sparkling synth bells, light tribal percussion, 108 BPM, ${BASE}` },
+  { key: 'bgm_pixel_title', seconds: 60, prompt: 'Original instrumental title theme for an 8-bit fantasy RPG puzzle. 96 BPM, 4/4, rounded pulse-wave lead, triangle bass, gentle arpeggios and quiet noise-channel drums. Write an original four-bar melody with a curious question and a warm, slightly bittersweet answer. Begin with the hook, briefly vary it, then return to the opening harmony for a clean loop. No vocals, long intro, or fade-out.' },
+  { key: 'bgm_pixel_game', seconds: 90, prompt: 'Original instrumental 8-bit RPG puzzle gameplay loop. 122 BPM, 4/4, two pulse-wave voices trading an original syncopated melody, warm triangle bass, and restrained noise-channel percussion. Playful mischief and a hint of melancholy, with short sections that return to the opening groove. Soft treble and space for block clicks. End on a clear bar line for looping. No vocals, big drops, or fade-out.' },
 ];
 
 // 이미지: ElevenLabs Creative(이미지 생성, gpt-image-2.6-sunburst, 16:9 2K, 품질 xhigh)에서 만든 키 아트. 4장 중 3번째를 골랐다
