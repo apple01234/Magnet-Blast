@@ -679,7 +679,10 @@ async function tutorial(browser) {
   await waitState(page, 's => s.board[3] === "....s.n." && s.runStats.shatter === 0');
   assert.deepStrictEqual(await lessonFrames(), ['lessonFrame0', 'lessonFrame1', 'lessonFrame2'], '밀기 전, 움직인 직후, 연쇄로 폭발한 뒤');
   await tapCell(page, 7, 3);
-  await waitState(page, 's => s.hand[0] === "hammer" && s.runStats.shatter === 1 && s.runStats.bombs === 2 && s.runStats.maxChain === 2');
+  await waitState(page, 's => s.tray[0] === "dot0" && s.board[4] === "....s..." && s.runStats.shatter === 1 && s.runStats.bombs === 2 && s.runStats.maxChain === 2');
+  assert.deepStrictEqual(await lessonFrames(), ['lessonFrame0', 'lessonFrame1', 'lessonFrame2'], '바늘 자석: 놓기, 돌아서 S를 가리킴, 폭발');
+  await tapCell(page, 3, 4); // 바늘 자석이 돌다가 빨간 끝(N)으로 S를 가리키고 터진다
+  await waitState(page, 's => s.hand[0] === "hammer" && s.runStats.bombs === 3');
   assert.deepStrictEqual((await state(page)).tray, [null, null, null]);
   assert.deepStrictEqual((await state(page)).hand, ['hammer']);
   assert.strictEqual(adRequests, 0, '첫 튜토리얼에서 AdSense 요청 없음');
@@ -691,7 +694,7 @@ async function tutorial(browser) {
   assert.ok(!(await state(page)).select, '탭한 다음이라도 카드를 다시 잡아 끌 수 있음');
   assert.deepStrictEqual((await state(page)).hand, ['hammer'], '목표 밖에서 놓은 망치는 손으로 돌아옴');
   await tapCell(page, 4, 4); // 표시된 2x2 안을 누르면 망치를 바로 쓸 수 있다
-  await waitState(page, 's => s.tutorial && s.runStats.cards === 1 && s.runStats.turns === 5 && s.board.every((r) => r === "........")');
+  await waitState(page, 's => s.tutorial && s.runStats.cards === 1 && s.runStats.turns === 6 && s.board.every((r) => r === "........")');
   await waitFn(page, 'mb => mb.scenes().includes("Title") && mb.button("menuGuideSkip")');
   const after = await hook(page, 'profile');
   assert.ok(after.tutorialDone);
@@ -753,7 +756,7 @@ async function tutorial(browser) {
   await waitFn(page, 'mb => mb.scenes().includes("Title")');
   await adOnSkip;
   assert.ok(!new globalThis.URL(page.url()).searchParams.has('tutorial'));
-  console.log('  ✓ 첫 연습 6판, 목표 근처 보정과 망치 탭, 전체 연습 다시 보기, 메인 메뉴와 광고 흐름');
+  console.log('  ✓ 첫 연습 7판(바늘 자석 포함), 목표 근처 보정과 망치 탭, 전체 연습 다시 보기, 메인 메뉴와 광고 흐름');
   await ctx.close();
   return errors;
 }

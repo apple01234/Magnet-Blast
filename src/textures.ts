@@ -321,7 +321,33 @@ export function ensurePaper(scene: Phaser.Scene, color: number) {
 }
 export const blockKey = (skinId: string, color: number, gold: boolean) => `blk-${skinById(skinId).id}-${gold ? 'gold' : color}`;
 
+// 튜토리얼 안내 손가락. 검지 끝(HAND_TIP)이 누를 곳에 닿는다.
+export const HAND_TEX = { w: 220, h: 280, tipX: 80 / 220, tipY: 18 / 280 };
+function drawGuideHand(ctx: CanvasRenderingContext2D) {
+  ctx.scale(2, 2);
+  ctx.translate(5, 5);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const ink = '#1f1d1a', glove = '#fffbf0', shadow = '#e4dccb';
+  const part = (draw: () => void, fill = glove) => { draw(); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = ink; ctx.stroke(); };
+  // 아래로 어긋난 그림자: 버튼·카드의 잉크 그림자와 같은 결
+  ctx.save(); ctx.translate(4, 4); ctx.fillStyle = 'rgba(31,29,26,0.35)';
+  rrect(ctx, 22, 68, 70, 56, 20); ctx.fill(); rrect(ctx, 24, 4, 22, 76, 11); ctx.fill();
+  ctx.restore();
+  part(() => rrect(ctx, 22, 66, 70, 56, 20));
+  part(() => rrect(ctx, 77, 58, 15, 30, 7.5));
+  part(() => rrect(ctx, 62, 50, 17, 36, 8.5));
+  part(() => rrect(ctx, 45, 42, 19, 42, 9.5));
+  part(() => rrect(ctx, 24, 4, 22, 78, 11));
+  // 엄지
+  part(() => { ctx.save(); ctx.translate(34, 94); ctx.rotate(-0.95); rrect(ctx, -24, -10, 42, 20, 10); ctx.restore(); });
+  // 장갑 소매
+  part(() => rrect(ctx, 28, 112, 58, 18, 6), '#ffdf51');
+  ctx.strokeStyle = shadow; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(30, 14); ctx.lineTo(30, 34); ctx.stroke();
+}
+
 export function makeBaseTextures(scene: Phaser.Scene) {
+  canvasTex(scene, 'guide-hand', HAND_TEX.w, HAND_TEX.h, drawGuideHand);
   const s = CELL_IN_TEX, h = s / 2 - s * 0.05;
   // 회전 자석 바늘. 빨강이 N
   canvasTex(scene, 'needle', TEX, TEX, (ctx) => {

@@ -4,6 +4,7 @@ import { audio } from './audio';
 import { profile } from './save';
 import { skinById } from './skins';
 import { lang, LANGS } from './i18n';
+import { HAND_TEX } from './textures';
 
 export const DW = 720, DH = 1280; // 설계 해상도
 // 고해상도 화면에서만 1.5배로 그린다
@@ -108,19 +109,17 @@ export function inkBox(g: Phaser.GameObjects.Graphics, x: number, y: number, w: 
   return g;
 }
 
-// 화살표 끝이 안내하려는 칸이나 버튼을 가리킨다.
-export function drawGuideCursor(g: Phaser.GameObjects.Graphics, x: number, y: number) {
-  g.beginPath();
-  g.moveTo(x, y);
-  g.lineTo(x + 34, y + 29);
-  g.lineTo(x + 21, y + 30);
-  g.lineTo(x + 27, y + 43);
-  g.lineTo(x + 19, y + 47);
-  g.lineTo(x + 13, y + 34);
-  g.lineTo(x + 3, y + 43);
-  g.closePath();
-  g.fillStyle(0xffffff).fillPath();
-  g.lineStyle(5, C.ink).strokePath();
+// 안내 손가락: 검지 끝이 누를 칸이나 버튼에 닿는다. 휴대폰에서 실제로 누르는 손 모양이다.
+export const HAND_SIZE = { w: 88, h: 112 };
+export function guideHand(scene: Phaser.Scene) {
+  return scene.add.image(0, 0, 'guide-hand').setOrigin(HAND_TEX.tipX, HAND_TEX.tipY)
+    .setDisplaySize(HAND_SIZE.w, HAND_SIZE.h).setRotation(-0.32);
+}
+// 손가락이 닿는 순간 퍼지는 물결 (k: 0 → 1)
+export function drawTapRipple(g: Phaser.GameObjects.Graphics, x: number, y: number, k: number) {
+  const a = 1 - k;
+  g.lineStyle(7, C.ink, 0.55 * a).strokeCircle(x, y, 10 + 26 * k);
+  g.lineStyle(4, C.yellow, a).strokeCircle(x, y, 10 + 26 * k);
 }
 
 export interface ButtonOpts { color?: number; icon?: string; size?: number; iconOnly?: boolean; sound?: 'click' | 'back' | 'toggle' | null; font?: string }

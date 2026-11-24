@@ -128,6 +128,7 @@ export class MagnetGame {
   private rewardState = 0;
   score = 0; best = 0; combo = 0; mult = 1; multTurns = 0;
   busy = false; over = false; selectMode: SelectMode | null = null;
+  spinTo: number | null = null; // 튜토리얼: 바늘 자석이 멈출 방향을 정해 둔다
   mode: Mode = 'normal';
   piecesLeft = Infinity;
   stage: StageDef | null = null; // 스테이지 모드의 스테이지
@@ -193,7 +194,7 @@ export class MagnetGame {
     this.cardBag = [];
     this.reliefDrought = CARD_BAG.length - 1;
     this.score = 0; this.combo = 0; this.mult = 1; this.multTurns = 0;
-    this.busy = false; this.over = false; this.selectMode = null; this.uid = 0; this.revived = false;
+    this.busy = false; this.over = false; this.selectMode = null; this.spinTo = null; this.uid = 0; this.revived = false;
     this.spinning = 0; this.queue = []; this.specialQ = [];
     this.fever = 0; this.feverMs = 0; this.frozenMs = 0;
     this.timeLeft = mode === 'time' ? TIME_ATTACK.ms : 0; this.timeUp = false;
@@ -553,7 +554,7 @@ export class MagnetGame {
     this.evlog.push('spin');
     const TAU = Math.PI * 2;
     const items = blocks.map((b) => {
-      const from = b.mag!.angle, d = this.randInt(8);
+      const from = b.mag!.angle, d = this.spinTo ?? this.randInt(8);
       const to = d * Math.PI / 4 + TAU * (Math.floor(from / TAU) + 2 + this.randInt(2));
       return { b, from, to, d, ms: 300 + this.rand() * 200 };
     });

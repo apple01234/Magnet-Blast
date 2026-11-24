@@ -4,7 +4,7 @@ import type { GameScene } from './scenes/GameScene';
 import { profile, save } from './save';
 import { audio } from './audio';
 import { ads } from './monetization';
-import { button, C, drawGuideCursor, DW, reduced } from './ui';
+import { button, C, drawTapRipple, DW, guideHand, reduced } from './ui';
 import type { PieceCell, Pole } from './logic';
 import { blockKey } from './textures';
 import { t, lang } from './i18n';
@@ -15,6 +15,7 @@ interface Frame {
   tiles: Tile[];
   impact?: Area;
   hammer?: boolean;
+  spun?: boolean;
 }
 
 interface Step {
@@ -26,6 +27,7 @@ interface Step {
   extra?: boolean;
   view?: Area;
   push?: ReadonlyArray<readonly [number, number, number, number]>;
+  spinTo?: number;
 }
 
 const E = '........';
@@ -39,7 +41,8 @@ const STEPS: Step[] = [
     rule: 'push', view: [1, 3, 4, 1], push: [[2, 3, 1, 3], [3, 3, 4, 3]] },
   { board: [E, E, E, '....s.n.', E, E, E, E], target: [7, 3], piece: 'dot0', cell: { fixed: 'N' },
     rule: 'chain', view: [3, 2, 6, 3], push: [[6, 3, 5, 3], [7, 3, 8, 3]] },
-  { board: [E, E, E, E, E, E, E, E], target: [3, 5], piece: 'dot0', cell: { d: 0 }, rule: 'spin', view: [2, 4, 3, 3], extra: true },
+  // 바늘 자석: 놓으면 돌다가 멈추고, 빨간 바늘 끝(N)이 가리킨 S 와 붙어 터진다.
+  { board: [E, E, E, E, '....s...', E, E, E], target: [3, 4], piece: 'dot0', cell: { d: 0 }, rule: 'spin', view: [2, 3, 3, 3], spinTo: 2 },
   { board: [E, E, E, '...##...', '...##...', E, E, E], target: [3, 3], rule: 'hammer', view: [3, 3, 2, 2] },
 ];
 
@@ -49,6 +52,7 @@ export class Tutorial {
   private retryUntil = 0;
   private panel: Phaser.GameObjects.Container;
   private guide: Phaser.GameObjects.Graphics;
+  private hand: Phaser.GameObjects.Image;
   private progress: Phaser.GameObjects.Graphics;
   private check: Phaser.GameObjects.Image;
   private diagram: Phaser.GameObjects.Container;
@@ -62,6 +66,8 @@ export class Tutorial {
     this.steps = full ? STEPS : STEPS.filter((step) => !step.extra);
     this.panel = s.add.container();
     this.guide = s.add.graphics();
+    this.hand = guideHand(s).setVisible(false);
+    this.handScale = this.hand.scaleX;
     this.progress = s.add.graphics();
     this.check = s.add.image(0, 0, 'k-checkmark').setDisplaySize(46, 46).setVisible(false);
     this.diagram = s.add.container();
@@ -71,7 +77,7 @@ export class Tutorial {
     }, {
       color: C.paper2, size: 23, sound: 'back',
     }).setName('tutSkip');
-    this.panel.add([this.progress, this.diagram, this.check, this.guide, skip]);
+    this.panel.add([this.progress, this.diagram, this.check, this.guide, this.hand, skip]);
     s.root.add(this.panel);
     this.loadStep();
   }
@@ -81,6 +87,7 @@ export class Tutorial {
   private loadStep() {
     const { board, piece, cell } = this.step;
     this.retryUntil = 0;
+    this.s.g.spinTo = this.step.spinTo ?? null;
     this.s.setBoardRows(board);
     this.s.setTrayKeys([piece ?? null, null, null], cell ? [[cell]] : []);
     this.s.g.hand = piece ? [] : ['hammer'];
@@ -137,7 +144,11 @@ export class Tutorial {
         frames.push(frameWithout(moved.filter((tile) => tile.x < 8), [x - 1, y - 1, 3, 3]));
       }
     }
-    if (rule === 'spin') frames.push({ tiles: placed.map((tile) => ({ ...tile, angle: Math.PI / 4, added: false })) });
+    if (rule === 'spin') {
+      const angle = (this.step.spinTo ?? 1) * Math.PI / 4;
+      const spun = before.map((tile) => (tile.added ? { ...tile, angle, added: false } : tile));
+      frames.push({ tiles: spun, spun: true }, frameWithout(spun, [gx - 1, gy - 1, 3, 3]));
+    }
 
     const dx = frames.length === 3 ? 215 : 312;
     const size = Math.min(37, Math.floor((frames.length === 3 ? 165 : 248) / width), Math.floor(102 / height));
@@ -181,6 +192,7 @@ export class Tutorial {
       if (tile.pole) block.add(s.add.image(0, 0, `pole-${tile.pole}`).setDisplaySize(dim, dim));
       if (tile.angle !== null) block.add(s.add.image(0, 0, 'needle').setDisplaySize(dim, dim).setRotation(tile.angle));
       panel.add(block);
+      if (frame.spun && tile.angle !== null) this.drawSpin(bg, tx, ty, size);
       if (tile.added) this.entering.push({ block, y: ty, size });
     }
     if (frame.hammer) {
@@ -196,6 +208,16 @@ export class Tutorial {
       }
     }
     return panel;
+  }
+
+  // 바늘이 돌았다는 표시: 블록 왼쪽을 감싸는 시계 방향 화살표
+  private drawSpin(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number) {
+    const r = size * 0.72, from = Math.PI * 0.55, to = Math.PI * 1.45;
+    g.lineStyle(4, C.ink).beginPath().arc(x, y, r, from, to).strokePath();
+    const ex = x + Math.cos(to) * r, ey = y + Math.sin(to) * r, tx = -Math.sin(to), ty = Math.cos(to);
+    const nx = Math.cos(to), ny = Math.sin(to), k = size * 0.2;
+    g.fillStyle(C.ink).fillTriangle(ex + tx * k * 1.3, ey + ty * k * 1.3, ex + nx * k - tx * k * 0.3, ey + ny * k - ty * k * 0.3,
+      ex - nx * k - tx * k * 0.3, ey - ny * k - ty * k * 0.3);
   }
 
   onTurnEnded() {
@@ -237,6 +259,7 @@ export class Tutorial {
 
   drawHint(clock: number, dragging: boolean) {
     const g = this.guide.clear();
+    this.hand.setVisible(false);
     const ready = this.ready, motion = !reduced();
     const elapsed = (performance.now() - this.cueSince) % 2400;
     const landing = ready && motion ? Math.max(0, Math.min(1, (elapsed - 250) / 520)) : 1;
@@ -286,13 +309,24 @@ export class Tutorial {
     if (!card && !motion) {
       // 멀리서도 탭할 위치를 알 수 있도록 화살표 끝을 첫 목표 칸에 둔다.
       const first = piece?.cells[0];
-      if (first) drawGuideCursor(g, left + (first.x + 0.52) * cs, top + (first.y + 0.52) * cs);
+      if (first) this.pointAt(g, left + (first.x + 0.5) * cs, top + (first.y + 0.5) * cs, 1, null);
       return;
     }
+    // 손가락이 블록(카드)을 누르고, 누른 채 목표까지 끌고 가서 뗀다.
     const fraction = motion ? Math.max(0, Math.min(1, (phase - 0.15) / 0.65)) : 1;
     const k = fraction * fraction * (3 - 2 * fraction);
-    drawGuideCursor(g, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k);
+    const down = !motion ? 1 : phase < 0.1 ? phase / 0.1 : phase < 0.82 ? 1 : Math.max(0, 1 - (phase - 0.82) / 0.1);
+    const ripple = !motion ? null : phase < 0.35 ? { x: from.x, y: from.y, k: phase / 0.35 }
+      : phase >= 0.8 ? { x: to.x, y: to.y, k: (phase - 0.8) / 0.2 } : null;
+    this.pointAt(g, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, down, ripple);
   }
+
+  private pointAt(g: Phaser.GameObjects.Graphics, x: number, y: number, down: number, ripple: { x: number; y: number; k: number } | null) {
+    if (ripple) drawTapRipple(g, ripple.x, ripple.y, ripple.k);
+    const lift = 1 - down;
+    this.hand.setVisible(true).setPosition(x + 6 * lift, y - 14 * lift).setScale(this.handScale * (1 - 0.08 * down));
+  }
+  private handScale = 1;
 
   private drawArrow(g: Phaser.GameObjects.Graphics, x: number, y: number, heading: number) {
     const dx = Math.cos(heading), dy = Math.sin(heading);

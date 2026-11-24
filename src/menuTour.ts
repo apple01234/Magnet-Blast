@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { profile, save } from './save';
-import { button, C, drawGuideCursor, DW, inkBox, reduced, text, type Button } from './ui';
+import { button, C, drawTapRipple, DW, guideHand, inkBox, reduced, text, type Button } from './ui';
 import { t } from './i18n';
 
 const STOPS = ['cards', 'stage', 'modes', 'shop', 'missions', 'rank', 'achievements', 'settings', 'play'] as const;
@@ -36,11 +36,24 @@ export function tapCue(scene: Phaser.Scene, parent: Phaser.GameObjects.Container
   const { x, y, width, height } = target;
   g.lineStyle(9, C.ink).strokeRoundedRect(x - width / 2 - 6, y - height / 2 - 6, width + 12, height + 12, 14);
   g.lineStyle(5, 0xffdf51).strokeRoundedRect(x - width / 2 - 6, y - height / 2 - 6, width + 12, height + 12, 14);
-  const cursor = scene.add.graphics({ x: x + Math.min(80, width / 4), y: Math.min(y + height / 3, 1229) });
-  drawGuideCursor(cursor, 0, 0);
-  parent.add([g, cursor]);
-  if (!reduced()) scene.tweens.add({ targets: cursor, y: cursor.y - 11, duration: 380, yoyo: true, repeat: -1 });
-  cursor.once('destroy', () => scene.tweens.killTweensOf(cursor));
+  const tipX = x + Math.min(80, width / 4), tipY = Math.min(y + height / 4, 1229);
+  const ripple = scene.add.graphics();
+  const hand = guideHand(scene).setPosition(tipX, tipY);
+  parent.add([g, ripple, hand]);
+  if (reduced()) return;
+  // 손가락이 내려와 버튼을 누르고 물결이 퍼진 뒤 다시 들린다.
+  const w = hand.scaleX, h = hand.scaleY;
+  const tap = scene.tweens.addCounter({
+    from: 0, to: 1, duration: 1100, repeat: -1,
+    onUpdate: (tw) => {
+      const p = tw.getValue() ?? 0;
+      const down = p < 0.3 ? p / 0.3 : p < 0.45 ? 1 : Math.max(0, 1 - (p - 0.45) / 0.25);
+      hand.setPosition(tipX + 6 * (1 - down), tipY - 16 * (1 - down)).setScale(w * (1 - 0.08 * down), h * (1 - 0.08 * down));
+      ripple.clear();
+      if (p >= 0.3 && p < 0.85) drawTapRipple(ripple, tipX, tipY, (p - 0.3) / 0.55);
+    },
+  });
+  hand.once('destroy', () => tap.remove());
 }
 
 export function drawMenuGuide(
