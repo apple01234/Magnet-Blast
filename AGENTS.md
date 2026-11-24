@@ -29,7 +29,8 @@
   만들어 GitHub 릴리즈 v<versionName> 에 올린다. 서명 키 Secret 4개가 다 있으면 서명, 없으면 -unsigned 파일.
   2026-11-22: ANDROID_KEYSTORE_BASE64 는 아직 없음(사용자가 준 값이 키 파일이 아니었음) → 1.2.0 은 서명 없이 올렸고 사용자가 직접 서명.
   진짜 키가 없으면 GitHub Secret 의 테스트 키(ANDROID_TEST_KEYSTORE_*)로 서명한 -test.apk 도 올린다(폰 설치용, Play 업로드 불가).
-- 웹은 Vercel(magnet-blast-pi.vercel.app)이 GitHub apple01234/Nexon_GAKI_AI 에 올라온 커밋을 자동 빌드한다.
+- 웹은 Vercel(magnet-blast-fp.vercel.app)이 GitHub apple01234/Nexon_GAKI_AI 에 올라온 커밋을 자동 빌드한다.
+  웹·Android 순위표는 magnet-blast-fp.vercel.app을 직접 호출한다. 이전 pi 주소는 이동 과정에서 웹 순위표 요청이 차단된다.
   커밋 작성자가 사용자 GitHub 계정이 아니면 Vercel 이 막으므로 apple01234 noreply 메일로 커밋한다.
   사용자 결정(2026-11-22): 브랜치·PR 없이 항상 main 에서 작업하고 main 에 바로 올린다(= 실제 사이트 반영).
   같은 날 main 외 브랜치(feat/v1.2-content, ccr-…)는 이미 합쳐진 것이라 GitHub·여기서 모두 지웠다. 태그 v1.2.0·v1.3.0 은 릴리즈용이라 남김.

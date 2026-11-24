@@ -32,8 +32,8 @@ export const ECONOMY = {
   stageInterstitialEvery: 5, // 스테이지 모드는 따로 세어 5판마다
 };
 
-// 온라인 순위표 서버 (Vercel Function api/rpc.ts + Neon Postgres). 앱은 다른 출처라 주소를 끝까지 적는다.
+// 온라인 순위표 서버 (Vercel Function api/rpc.ts + Neon Postgres). 웹과 앱 모두 이동 없이 대표 주소를 직접 호출한다.
 // 점수 제출·순위 보기·이름 바꾸기 함수 세 개만 부를 수 있고, 규칙은 db/schema.sql 에 있다
 export const RANKING = {
-  url: 'https://magnet-blast-pi.vercel.app/api/rpc',
+  url: 'https://magnet-blast-fp.vercel.app/api/rpc',
 };
