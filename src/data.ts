@@ -31,11 +31,12 @@ export const HAZARD = { ice: 0.02, iceMax: 0.1, extraShare: 0.25, dropFrom: 90, 
 export const ZEN = { clearLines: 3 }; // 무한 모드에서 막히면 가장 꽉 찬 줄 몇 개를 비워 준다
 export const HINT_COST = 20;
 
-export type CardType = 'bomb' | 'cross' | 'hammer' | 'color' | 'joker' | 'gravity' | 'reroll' | 'rotate' | 'magnet' | 'storm' | 'vortex' | 'laser' | 'thaw' | 'copy' | 'freeze';
+export type CardType = 'bomb' | 'cross' | 'hammer' | 'color' | 'joker' | 'gravity' | 'reroll' | 'rotate' | 'magnet' | 'storm' | 'vortex' | 'laser' | 'thaw' | 'copy' | 'freeze'
+  | 'magnetize' | 'electro' | 'fission' | 'tunnel';
 export type CardColor = 'red' | 'yellow' | 'green' | 'blue' | 'black';
 export interface CardDef { icon: string; corner: string; color: CardColor; weight: number; pick?: 'lines' | 'cell' | 'piece' } // 이름은 i18n 의 card.<종류>
 
-// 파워 카드 15종. pick: 'lines' = 줄 2개 선택, 'cell' = 칸 1개 선택, 'piece' = 아래 블록 1개 선택, 없으면 즉시 발동. icon = 텍스처 키
+// 파워 카드 19종 (1.8.0 과학 카드 4종: 자화·전자석·핵분열·양자 터널링). pick: 'lines' = 줄 2개 선택, 'cell' = 칸 1개 선택, 'piece' = 아래 블록 1개 선택, 없으면 즉시 발동. icon = 텍스처 키
 // 1.5.0: 자력 해제 카드를 뺐다 (판의 자석을 모두 지워서 손해만 났다)
 export const CARD_INFO: Record<CardType, CardDef> = {
   bomb: { icon: 'gi-unlit-bomb', corner: '2', color: 'red', weight: 1, pick: 'lines' },
@@ -54,6 +55,11 @@ export const CARD_INFO: Record<CardType, CardDef> = {
   thaw: { icon: 'gi-frozen-orb', corner: '*', color: 'blue', weight: 0.9 },
   copy: { icon: 'gi-two-shadows', corner: '2x', color: 'black', weight: 0.6, pick: 'cell' },
   freeze: { icon: 'gi-sands-of-time', corner: '+3', color: 'yellow', weight: 0.8 },
+  // 과학 카드 (1.8.0)
+  magnetize: { icon: 'gi-magnet-blast', corner: 'Fe', color: 'blue', weight: 0.9, pick: 'cell' },
+  electro: { icon: 'gi-tesla-coil', corner: 'EM', color: 'yellow', weight: 0.9, pick: 'cell' },
+  fission: { icon: 'gi-fission', corner: 'U', color: 'red', weight: 0.9, pick: 'cell' },
+  tunnel: { icon: 'gi-teleport', corner: 'QT', color: 'black', weight: 0.6, pick: 'cell' },
 };
 // 상황을 타는 카드: 판에 쓸 데가 없으면 거의 안 나온다 (얼음 깨기 = 얼음, 시간 정지 = 시한폭탄·보스·타임어택, 자석 복사 = 자석)
 export const SITUATIONAL = 0.05;
@@ -62,17 +68,22 @@ export const THAW_PTS = 40;
 export const STORM_MAKE = 3; // 자기 폭풍: 판에 바늘 자석이 없으면 일반 블록 몇 개를 바늘 자석으로 바꾸는지
 export const VORTEX_R = 2; // 소용돌이: 고른 칸 둘레 (2R+1)x(2R+1) 칸을 끌어당긴다
 export const LASER_BLOCK = 15; // 레이저: 대각선 두 줄에서 부순 블록 하나당 점수
+// 나침반 (1.8.0): 바늘 자석의 N 끝은 가장 가까운 고정 극을 향한다 (S 는 끌고 N 은 민다). 전자석은 strongReach 칸 안이면 먼저 따른다
+export const COMPASS = { strongReach: 2, ms: 260 };
+// 핵분열 연쇄 반응: 이어진 같은 색 덩어리 n 개를 부수면 블록당 base + step·(n − 1) 점 (최대 max)
+export const FISSION = { base: 20, step: 5, max: 100, waveMs: 90 };
+export const MAGNETIZE_R = 1; // 자화: 고른 칸 둘레 (2R+1)x(2R+1)
 export const CARD_TYPES = Object.keys(CARD_INFO) as CardType[];
 // 일반 모드에서 놓은 블록 수에 따라 새 카드 종류를 더한다.
 export const CARD_PROGRESSION: ReadonlyArray<{ turns: number; types: readonly CardType[] }> = [
   { turns: 0, types: ['hammer', 'cross', 'reroll'] },
   { turns: 8, types: ['bomb', 'rotate', 'color', 'gravity'] },
-  { turns: 18, types: ['joker', 'magnet', 'storm', 'vortex', 'laser', 'thaw', 'copy', 'freeze'] },
+  { turns: 18, types: ['joker', 'magnet', 'storm', 'vortex', 'laser', 'thaw', 'copy', 'freeze', 'magnetize', 'electro', 'fission', 'tunnel'] },
 ];
 export const CARD_RARITY: Record<CardType, number> = {
   hammer: 0, cross: 0, reroll: 0, rotate: 0, bomb: 0,
-  color: 1, gravity: 1, magnet: 1, storm: 1, vortex: 1, laser: 1, thaw: 1, freeze: 1,
-  joker: 2, copy: 2,
+  color: 1, gravity: 1, magnet: 1, storm: 1, vortex: 1, laser: 1, thaw: 1, freeze: 1, magnetize: 1, electro: 1, fission: 1,
+  joker: 2, copy: 2, tunnel: 2,
 };
 
 export function cardDropChance(cleared: boolean, chain: number) {

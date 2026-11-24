@@ -421,7 +421,7 @@ function chapterStages(): StageDef[] {
     T(45, 24, 'stones', 3, [5, 9], { mag: 0.55, shape: 'floor', stone: 4, cards: ['hammer', 'bomb'] }),
     T(46, 22, 'marks', 8, [5, 9], { mag: 0.15, shape: 'pillars', stone: 2, marks: 8 }),
     T(47, 28, 'score', 5000, [6, 10], { mag: 0.25, shape: 'scatter', paint: 2, special: 0.1, drop: { paint: 0.4 } }),
-    T(48, 30, 'color', 8, [5, 9], { mag: 0.15, color: 2, shape: 'floor', paint: 3, special: 0.12, drop: { paint: 0.5 } }),
+    T(48, 30, 'color', 8, [5, 9], { seed: 48005, mag: 0.15, color: 2, shape: 'floor', paint: 3, special: 0.12, drop: { paint: 0.5 } }),
     T(49, 20, 'shatter', 6, [5, 8], { mag: 0.6, shape: 'center', stone: 3 }),
     T(50, 34, 'lines', 12, [6, 10], { mag: 0.25, shape: 'zigzag', stone: 3, special: 0.1, drop: { paint: 0.3 } }),
     T(51, 26, 'ice', 10, [5, 9], { mag: 0.15, shape: 'floor', ice: 6, stone: 2, drop: { ice: 0.15 } }),

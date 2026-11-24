@@ -3,7 +3,7 @@
 import {
   N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, SCORE, CHAIN_STEP, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
   CARD_INFO, CARD_TYPES, CARD_PROGRESSION, CARD_RARITY, cardDropChance, cardRarityWeights, CARD_BAG, SHAPES, SHAPE_LIST, RANKED_SHAPES, SHAPE_LIST_V1, DEAL, CLUTCH, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, JOKER_CLEAR_CHANCE, perkTier, keepChance, type CardType, type JokerOutcome,
-  FEVER, SPECIAL, TIME_ATTACK, STORM_MAKE, VORTEX_R, LASER_BLOCK, HAZARD, ZEN, SITUATIONAL, FREEZE, THAW_PTS,
+  FEVER, SPECIAL, TIME_ATTACK, STORM_MAKE, VORTEX_R, LASER_BLOCK, HAZARD, ZEN, SITUATIONAL, FREEZE, THAW_PTS, COMPASS, FISSION, MAGNETIZE_R,
 } from './data';
 import { mulberry32 } from './rng';
 import { t } from './i18n';
@@ -16,6 +16,7 @@ export type Special = 'chest' | 'prism' | 'paint' | 'bolt';
 export interface Block {
   id: number; color: number; gold: boolean; fixed: Pole | null; mag: Mag | null; special: Special | null;
   ice: number; stone: boolean; chain: boolean; fuse: number; // 얼음 겹 수, 돌, 사슬, 시한폭탄 남은 턴
+  strong?: boolean; // 전자석 카드로 만든 강한 고정 극
   ox: number; oy: number; scale: number; flash: number; sx: number; sy: number; rot: number; dying?: boolean;
 }
 export interface PieceCell { x: number; y: number; d: number | null; fixed: Pole | null; special: Special | null; ice?: boolean }
@@ -35,6 +36,7 @@ export interface CardPreview {
   valid: boolean;
   anchor?: BoardCell;
   moves?: CardMove[];
+  bombs?: BoardCell[];
   slots?: number[];
   timer?: boolean;
 }
@@ -110,6 +112,34 @@ function laserArea(x: number, y: number): BoardCell[] {
   return out.sort((a, b) => Math.abs(a[0] - x) - Math.abs(b[0] - x));
 }
 
+type PoleCell = { fixed: Pole | null; strong?: boolean; dying?: boolean } | null;
+// 나침반: (x, y) 의 바늘이 가리킬 방향. N 끝은 가장 가까운 고정 극을 향한다(S 는 끌고, N 은 밀어서 반대쪽).
+// 거리가 같은 자석이 여럿이면 힘을 더하고, 서로 상쇄되거나 판에 고정 극이 없으면 cur 그대로.
+// 전자석(strong)이 COMPASS.strongReach 칸 안에 있으면 그쪽만 본다. src = 따라간 자석(여럿이면 첫째)
+export function compassDir(board: PoleCell[][], x: number, y: number, cur: number): { d: number; src: BoardCell | null } {
+  let best = Infinity, strongNear = false;
+  const near: [number, number, Pole][] = [];
+  for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
+    const b = board[yy][xx];
+    if (!b || !b.fixed || b.dying || (xx === x && yy === y)) continue;
+    const strong = !!b.strong && Math.max(Math.abs(xx - x), Math.abs(yy - y)) <= COMPASS.strongReach;
+    if (strongNear && !strong) continue;
+    const dist = (xx - x) ** 2 + (yy - y) ** 2;
+    if (strong && !strongNear) { strongNear = true; best = Infinity; near.length = 0; }
+    if (dist < best) { best = dist; near.length = 0; }
+    if (dist === best) near.push([xx, yy, b.fixed]);
+  }
+  if (!near.length) return { d: cur, src: null };
+  let vx = 0, vy = 0;
+  for (const [xx, yy, pole] of near) {
+    const len = Math.sqrt(best), k = pole === 'S' ? 1 : -1;
+    vx += k * (xx - x) / len; vy += k * (yy - y) / len;
+  }
+  if (Math.hypot(vx, vy) < 1e-6) return { d: cur, src: [near[0][0], near[0][1]] };
+  const d = ((Math.round(Math.atan2(vx, -vy) / (Math.PI / 4)) % 8) + 8) % 8;
+  return { d, src: [near[0][0], near[0][1]] };
+}
+
 function vortexArea(cx: number, cy: number, radius = VORTEX_R): BoardCell[] {
   const area: BoardCell[] = [];
   for (let y = cy - radius; y <= cy + radius; y++) for (let x = cx - radius; x <= cx + radius; x++) {
@@ -117,6 +147,12 @@ function vortexArea(cx: number, cy: number, radius = VORTEX_R): BoardCell[] {
   }
   const dist = ([x, y]: BoardCell) => Math.max(Math.abs(x - cx), Math.abs(y - cy)) * 10 + Math.abs(x - cx) + Math.abs(y - cy);
   return area.sort((a, b) => dist(a) - dist(b));
+}
+
+// 앞에서부터 비교해 처음 다른 값이 더 크면 a 가 낫다
+function lexBetter(a: number[], b: number[]) {
+  const i = a.findIndex((v, k) => v !== b[k]);
+  return i >= 0 && a[i] > b[i];
 }
 
 export class MagnetGame {
@@ -128,7 +164,6 @@ export class MagnetGame {
   private rewardState = 0;
   score = 0; best = 0; combo = 0; mult = 1; multTurns = 0;
   busy = false; over = false; selectMode: SelectMode | null = null;
-  spinTo: number | null = null; // 튜토리얼: 바늘 자석이 멈출 방향을 정해 둔다
   mode: Mode = 'normal';
   piecesLeft = Infinity;
   stage: StageDef | null = null; // 스테이지 모드의 스테이지
@@ -194,7 +229,7 @@ export class MagnetGame {
     this.cardBag = [];
     this.reliefDrought = CARD_BAG.length - 1;
     this.score = 0; this.combo = 0; this.mult = 1; this.multTurns = 0;
-    this.busy = false; this.over = false; this.selectMode = null; this.spinTo = null; this.uid = 0; this.revived = false;
+    this.busy = false; this.over = false; this.selectMode = null; this.uid = 0; this.revived = false;
     this.spinning = 0; this.queue = []; this.specialQ = [];
     this.fever = 0; this.feverMs = 0; this.frozenMs = 0;
     this.timeLeft = mode === 'time' ? TIME_ATTACK.ms : 0; this.timeUp = false;
@@ -304,13 +339,15 @@ export class MagnetGame {
     const gold = !!opts.gold, special = !gold && opts.magnets !== false;
     const p = this.magnetChance();
     const cells: PieceCell[] = shape.cells.map(([x, y]) => ({ x, y, d: null, fixed: null, special: null }));
-    // 칸마다 확률 p 로 특수 칸이 되고, 그중 FIXED_SHARE 는 고정 극, 나머지는 회전 자석.
+    // 칸마다 확률 p 로 특수 칸이 되고, 그중 FIXED_SHARE 는 고정 극, 나머지는 바늘 자석.
     // 한 블록의 고정 극은 모두 같은 극이고 서로 붙여 두지 않는다(대각선 포함). 놓자마자 저절로 밀리는 걸 막으려고.
     const pole: Pole = this.rand() < 0.5 ? 'N' : 'S';
     if (special) for (const c of cells) {
       if (this.rand() >= p) continue;
-      if (this.rand() >= FIXED_SHARE) { c.d = this.randInt(8); continue; }
-      if (!cells.some((o) => o.fixed && Math.abs(o.x - c.x) <= 1 && Math.abs(o.y - c.y) <= 1)) c.fixed = pole;
+      // 바늘은 같은 블록의 고정 극 옆에 두지 않는다 (놓자마자 제 블록끼리 붙어 터지지 않게)
+      const touches = (f: (o: PieceCell) => boolean) => cells.some((o) => o !== c && f(o) && Math.abs(o.x - c.x) <= 1 && Math.abs(o.y - c.y) <= 1);
+      if (this.rand() >= FIXED_SHARE) { const dir = this.randInt(8); if (!touches((o) => !!o.fixed)) c.d = dir; continue; }
+      if (!touches((o) => !!o.fixed || o.d != null)) c.fixed = pole;
     }
     // 가끔 한 칸이 특수 블록이 된다 (자석 성질은 없앤다)
     const hz = this.hazard();
@@ -542,38 +579,82 @@ export class MagnetGame {
   }
   private someBlock(f: (b: Block) => boolean) { return this.board.some((r) => r.some((b) => !!b && f(b))); }
 
-  // 자석: 8방향 룰렛 회전
   allMagnets() {
     const out: Block[] = [];
     for (const row of this.board) for (const b of row) if (b && b.mag) out.push(b);
     return out;
   }
 
-  async spin(blocks: Block[]) {
-    if (!blocks.length) return;
-    this.evlog.push('spin');
-    const TAU = Math.PI * 2;
-    const items = blocks.map((b) => {
-      const from = b.mag!.angle, d = this.spinTo ?? this.randInt(8);
-      const to = d * Math.PI / 4 + TAU * (Math.floor(from / TAU) + 2 + this.randInt(2));
-      return { b, from, to, d, ms: 300 + this.rand() * 200 };
-    });
-    const total = Math.max(...items.map((it) => it.ms));
-    const lead = items.reduce((a, b) => (b.ms > a.ms ? b : a));
-    let lastStep: number | null = null;
+  // 나침반 정렬 (1.8.0): 판의 바늘 자석이 모두 가장 가까운 고정 극을 따라 짧은 쪽으로 돈다. 결과는 늘 같다
+  async align() {
+    const items: { b: Block; from: number; to: number; d: number }[] = [];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const b = this.board[y][x];
+      if (!b?.mag || b.dying) continue;
+      const { d } = compassDir(this.board, x, y, b.mag.d);
+      const from = b.mag.angle;
+      let delta = (d * Math.PI / 4 - from) % (Math.PI * 2);
+      if (delta > Math.PI) delta -= Math.PI * 2;
+      if (delta < -Math.PI) delta += Math.PI * 2;
+      if (b.mag.d === d && Math.abs(delta) < 1e-3) continue;
+      items.push({ b, from, to: from + delta, d });
+    }
+    if (!items.length) return;
+    this.evlog.push('align');
     this.spinning++;
-    await this.fx.tween(total, (p) => {
-      const t = p * total;
-      for (const it of items) {
-        const q = Math.min(1, t / it.ms);
-        it.b.mag!.angle = it.from + (it.to - it.from) * easeOut(q);
-      }
-      // 룰렛 틱: 가장 오래 도는 자석이 45°를 넘을 때마다
-      const step = Math.floor(lead.b.mag!.angle / (Math.PI / 4));
-      if (step !== lastStep) { lastStep = step; this.fx.play('tick'); }
+    this.fx.play('tick');
+    await this.fx.tween(COMPASS.ms, (p) => {
+      // 살짝 지나쳤다가 제자리로 (나침반 바늘이 떨리며 멈추는 느낌)
+      const e = 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2);
+      for (const it of items) it.b.mag!.angle = it.from + (it.to - it.from) * e;
     });
     this.spinning--;
     for (const it of items) { it.b.mag!.d = it.d; it.b.mag!.angle = it.d * Math.PI / 4; }
+  }
+
+  // 놓기 전 미리 보기: 이 자리에 놓고 (완성되는 줄을 지운 뒤) 바늘이 가리킬 방향과 처음 붙어 터질 쌍
+  compassPreview(piece: Piece, gx: number, gy: number) {
+    const board: (Block | null)[][] = this.board.map((r) => r.map((b) => (b && !b.dying ? cloneBlock(b) : null)));
+    const placed = new Set<Block>();
+    for (const c of piece.cells) {
+      const b = this.newLook(piece.color, c.d, c.fixed);
+      if (c.ice) b.ice = 1;
+      board[gy + c.y][gx + c.x] = b;
+      placed.add(b);
+    }
+    const full = (cells: (Block | null)[]) => cells.every(Boolean) && cells.some((b) => !b!.stone);
+    const rows = [...Array(N).keys()].filter((y) => full(board[y]));
+    const cols = [...Array(N).keys()].filter((x) => full(board.map((r) => r[x])));
+    const cleared = new Set<number>();
+    for (const y of rows) for (let x = 0; x < N; x++) cleared.add(y * N + x);
+    for (const x of cols) for (let y = 0; y < N; y++) cleared.add(y * N + x);
+    for (const idx of cleared) {
+      const x = idx % N, y = (idx / N) | 0, b = board[y][x];
+      if (!b || b.stone) continue;
+      if (b.ice > 0) b.ice--;
+      else board[y][x] = null;
+    }
+    const needles: { x: number; y: number; d: number; src: BoardCell | null; mine: boolean; turned: boolean }[] = [];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const b = board[y][x];
+      if (!b?.mag) continue;
+      const { d, src } = compassDir(board, x, y, b.mag.d);
+      const mine = placed.has(b);
+      if (!mine && d === b.mag.d) continue;
+      needles.push({ x, y, d, src, mine, turned: d !== b.mag.d });
+      b.mag = { d, angle: d * Math.PI / 4 };
+    }
+    return { needles, bombs: this.attractPairsOn(board) };
+  }
+  private attractPairsOn(board: (Block | null)[][]): [BoardCell, BoardCell][] {
+    const saved = this.board;
+    this.board = board;
+    const bombs = this.findInteractions().filter((it) => it.type === 'attract').map((it) => [[it.ax, it.ay], [it.bx, it.by]] as [BoardCell, BoardCell]);
+    this.board = saved;
+    return bombs;
+  }
+  private newLook(color: number, d: number | null, fixed: Pole | null): Block {
+    return { id: 0, color, gold: false, fixed, special: null, mag: d == null ? null : { d, angle: d * Math.PI / 4 }, ice: 0, stone: false, chain: false, fuse: 0, ox: 0, oy: 0, scale: 1, flash: 0, sx: 1, sy: 1, rot: 0 };
   }
 
   // 자석: 극 판정 (인력 → 3x3 폭탄, 척력 → 도미노)
@@ -612,8 +693,10 @@ export class MagnetGame {
     return out;
   }
 
-  private async resolveMagnets(stats: TurnStats) {
+  // alignFirst = false: 자력 전환·자기 폭풍처럼 바늘이 아직 옛 방향일 때 한 번 판정한다
+  private async resolveMagnets(stats: TurnStats, alignFirst = true) {
     for (let pass = 0; pass < MAX_PASSES; pass++) {
+      if (pass > 0 || alignFirst) await this.align();
       const list = this.findInteractions();
       if (!list.length) return;
       const attracts = list.filter((it) => it.type === 'attract');
@@ -892,7 +975,7 @@ export class MagnetGame {
     this.runStats.maxCombo = Math.max(this.runStats.maxCombo, this.combo);
     if (this.combo >= 2) { this.fx.banner(t('g.combo', { n: this.combo }), 'combo'); this.fx.buzz(); }
     this.fx.statsChanged();
-    await this.spin(this.allMagnets());
+    await this.align();
     return true;
   }
 
@@ -967,12 +1050,9 @@ export class MagnetGame {
     return this.runBusy(async () => {
       await landed;
       const had = !this.boardEmpty();
-      // 앞 턴의 폭발 등으로 이미 사라진 블록은 빼고 돌린다
-      const alive = new Set(this.board.flat());
-      const placedMagnets = placed.filter((b) => b.mag && alive.has(b));
       const stats: TurnStats = { clears: 0, attracts: 0, oob: 0, chain: 0 };
-      // 놓아서 줄이 완성되면 자석이 돌기 전에 줄부터 지운다 (지운 뒤에는 남은 자석이 모두 회전)
-      if (!(await this.clearFullLines(stats))) await this.spin(placedMagnets);
+      // 놓아서 줄이 완성되면 바늘이 돌기 전에 줄부터 지운다. 그 뒤 바늘이 모두 가장 가까운 자석을 따라 정렬
+      await this.clearFullLines(stats);
       await this.cascade(stats);
       this.awardCards(stats);
       if (had) this.checkAllClear();
@@ -1323,7 +1403,7 @@ export class MagnetGame {
       fx.cardOutcome?.(t('g.jokerMag'));
       const conv = cells.map(([x, y]) => this.board[y][x]!);
       for (const b of conv) b.mag = { d: 0, angle: 0 };
-      await this.spin(conv);
+      await this.align();
       await this.cascade();
     } else if (buff === 1) {
       fx.banner(t('g.jokerBoom'), 'combo');
@@ -1348,8 +1428,8 @@ export class MagnetGame {
     }
   }
 
-  // 자기 폭풍: 판의 바늘 자석을 모두 돌리고 바로 자력 판정 (줄을 지운 뒤처럼).
-  // 바늘 자석이 하나도 없으면 일반 블록 몇 개를 먼저 바늘 자석으로 바꾼다
+  // 자기 폭풍 (1.8.0): 판 전체 자극 반전 펄스. 바늘이 모두 반대로 뒤집힌 채 한 번 판정하고,
+  // 펄스가 지나가면 가장 가까운 자석을 따라 다시 정렬해 연쇄. 바늘이 하나도 없으면 일반 블록 몇 개를 먼저 바늘로 바꾼다
   private async storm() {
     const fx = this.fx;
     this.evlog.push('storm');
@@ -1357,7 +1437,7 @@ export class MagnetGame {
     fx.play('whoosh');
     fx.pulse(0x5b8fe0, 0.5);
     fx.shake(5);
-    let mags = this.allMagnets().filter((b) => !b.dying);
+    const mags = this.allMagnets().filter((b) => !b.dying);
     if (!mags.length) {
       const plain: [number, number, Block][] = [];
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -1379,9 +1459,14 @@ export class MagnetGame {
       const b = this.board[y][x];
       if (b && b.mag && mags.includes(b)) fx.burst(x + 0.5, y + 0.5, [0x9fc3ff, 0xffffff], 6, 0.6);
     }
-    await this.spin(mags);
-    for (const b of mags) b.flash = 0;
-    await this.cascade();
+    const from = mags.map((b) => b.mag!.angle);
+    this.spinning++;
+    await fx.tween(320, (p) => mags.forEach((b, k) => { b.mag!.angle = from[k] + Math.PI * easeOut(p); }));
+    this.spinning--;
+    for (const b of mags) { b.mag!.d = (b.mag!.d + 4) % 8; b.mag!.angle = b.mag!.d * Math.PI / 4; b.flash = 0; }
+    const stats: TurnStats = { clears: 0, attracts: 0, oob: 0, chain: 0 };
+    await this.resolveMagnets(stats, false);
+    await this.cascade(stats);
   }
 
   // 소용돌이: 고른 칸 둘레 5x5 의 블록이 모두 가운데 쪽으로 한 칸씩 끌려온다 (가까운 블록부터, 빈 칸으로만)
@@ -1438,17 +1523,18 @@ export class MagnetGame {
     if (cells.length) await this.smash(cells, LASER_BLOCK * cells.length, t('g.laser', { n: cells.length }));
   }
 
-  // 자력 전환: 모든 회전 자석·고정 극의 N/S를 뒤집고 보드 전체를 다시 판정 (룰렛 재회전 포함)
+  // 자력 전환: 고정 극의 N/S 를 모두 뒤집는다. 바늘은 옛 방향 그대로 한 번 판정한 뒤(같은 극끼리 밀림)
+  // 새 자기장을 따라 다시 정렬하고 연쇄 (1.8.0 나침반 규칙)
   private async magnetizer() {
-    const mags = this.allMagnets();
+    const poles = this.boardCells((b) => !!b.fixed).map(([x, y]) => this.board[y][x]!);
+    this.evlog.push('flip');
     this.fx.banner(t('g.flip'), 'combo');
     this.fx.play('snap');
-    for (const row of this.board) for (const b of row) if (b && b.fixed) b.fixed = b.fixed === 'N' ? 'S' : 'N';
-    const from = mags.map((b) => b.mag!.angle);
-    await this.fx.tween(220, (p) => mags.forEach((b, k) => { b.mag!.angle = from[k] + Math.PI * easeOut(p); }));
-    for (const b of mags) { b.mag!.d = (b.mag!.d + 4) % 8; b.mag!.angle = b.mag!.d * Math.PI / 4; }
-    await this.spin(mags);
-    await this.cascade();
+    for (const b of poles) { b.fixed = b.fixed === 'N' ? 'S' : 'N'; b.flash = 1; }
+    await this.fx.tween(220, (p) => { for (const b of poles) b.flash = 1 - p; });
+    const stats: TurnStats = { clears: 0, attracts: 0, oob: 0, chain: 0 };
+    await this.resolveMagnets(stats, false);
+    await this.cascade(stats);
   }
 
   // 블록 몇 개를 부수는 연출 (망치·컬러 폭탄)
@@ -1527,6 +1613,38 @@ export class MagnetGame {
       case 'color': return { valid: !!block, anchor, cells: block ? this.matchingColor(x, y) : [] };
       case 'vortex': return { valid: !!anchor, anchor, cells: anchor ? [anchor, ...vortexArea(x, y)] : [], moves: anchor ? this.vortexMoves(x, y) : [] };
       case 'laser': return { valid: !!anchor, anchor, cells: anchor ? laserArea(x, y) : [] };
+      case 'magnetize': {
+        if (!anchor) return { valid: false, cells: [] };
+        const cells = this.magnetizeCells(x, y);
+        const sim = this.board.map((r) => r.map((b) => (b && !b.dying ? cloneBlock(b) : null)));
+        for (const [cx, cy] of cells) sim[cy][cx]!.mag = { d: 0, angle: 0 };
+        const moves: CardMove[] = [];
+        for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
+          const b = sim[yy][xx];
+          if (!b?.mag) continue;
+          const { d, src } = compassDir(sim, xx, yy, b.mag.d);
+          b.mag = { d, angle: d * Math.PI / 4 };
+          if (src && cells.some(([cx, cy]) => cx === xx && cy === yy)) moves.push({ from: [xx, yy], to: src });
+        }
+        return { valid: true, anchor, cells, moves, bombs: this.attractPairsOn(sim).flat() };
+      }
+      case 'electro': {
+        const ok = !!block && !block.stone;
+        if (!anchor || !ok) return { valid: false, anchor, cells: anchor ? [anchor] : [] };
+        const sim = this.board.map((r) => r.map((b) => (b && !b.dying ? cloneBlock(b) : null)));
+        Object.assign(sim[y][x]!, { fixed: 'S' as Pole, mag: null, special: null, strong: true });
+        const near = this.boardCells((b) => !!b.mag).filter(([xx, yy]) => !(xx === x && yy === y) && Math.max(Math.abs(xx - x), Math.abs(yy - y)) <= COMPASS.strongReach);
+        for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
+          const b = sim[yy][xx];
+          if (b?.mag) { const { d } = compassDir(sim, xx, yy, b.mag.d); b.mag = { d, angle: d * Math.PI / 4 }; }
+        }
+        return { valid: true, anchor, cells: [anchor, ...near], moves: near.map((from) => ({ from, to: anchor })), bombs: this.attractPairsOn(sim).flat() };
+      }
+      case 'fission': return { valid: !!block && !block.stone, anchor, cells: this.fissionLayers(x, y).flat() };
+      case 'tunnel': {
+        const spot = anchor && this.tunnelSpot(x, y);
+        return spot && anchor ? { valid, anchor, cells: [anchor, spot], moves: [{ from: anchor, to: spot }] } : { valid: false, anchor, cells: anchor ? [anchor] : [] };
+      }
       case 'copy': {
         const spot = (block?.mag || block?.fixed) && this.copySpot(x, y);
         return spot && anchor ? { valid, anchor, cells: [anchor, spot], moves: [{ from: anchor, to: spot }] } : { valid: false, anchor, cells: [] };
@@ -1572,7 +1690,6 @@ export class MagnetGame {
       this.fx.buzz(true);
       this.fx.shake(10);
       await this.clearLines(lines.filter((l) => l.axis === 'row').map((l) => l.idx), lines.filter((l) => l.axis === 'col').map((l) => l.idx), { scoring: 'flat' });
-      await this.spin(this.allMagnets());
       await this.cascade();
     });
   }
@@ -1581,6 +1698,16 @@ export class MagnetGame {
     const { cardIndex, type } = s;
     const target = this.board[y][x];
     if ((type === 'hammer' || type === 'color') && !target) { this.fx.banner(t('g.empty'), 'info'); return; }
+    if ((type === 'electro' || type === 'fission' || type === 'tunnel') && (!target || target.stone || (type === 'tunnel' && target.chain))) {
+      this.fx.banner(t('g.needBlock'), 'info'); return;
+    }
+    if (type === 'tunnel') {
+      const spot = this.tunnelSpot(x, y);
+      if (!spot) { this.fx.banner(t('g.tunnelNone'), 'info'); return; }
+      this.selectMode = null;
+      this.cardTurn(cardIndex, this.previewCard(type, [x, y]), async () => { await this.tunnel(x, y, spot); await this.cascade(); });
+      return;
+    }
     if (type === 'copy') {
       if (!target || !(target.mag || target.fixed)) { this.fx.banner(t('g.copyNeed'), 'info'); return; }
       const spot = this.copySpot(x, y);
@@ -1597,12 +1724,17 @@ export class MagnetGame {
         this.fx.buzz(true);
         this.fx.shake(10);
         await this.clearLines([y], [x], { scoring: 'flat' });
-        await this.spin(this.allMagnets());
       } else if (type === 'vortex') {
         await this.vortex(x, y);
         return;
       } else if (type === 'laser') {
         await this.laser(x, y);
+      } else if (type === 'magnetize') {
+        await this.magnetize(x, y);
+      } else if (type === 'electro') {
+        await this.electro(x, y);
+      } else if (type === 'fission') {
+        await this.fission(x, y);
       } else if (type === 'hammer') {
         this.fx.banner(t('g.hammerHit'), 'combo');
         const cells = this.hammerCells(x, y);
@@ -1614,6 +1746,131 @@ export class MagnetGame {
       }
       await this.cascade();
     });
+  }
+
+  // ── 과학 카드 (1.8.0) ──
+  // 자화: 자석 곁의 쇠붙이가 자석이 되듯, 고른 칸 둘레 3x3 의 일반 블록이 바늘 자석이 된다. 이어지는 연쇄에서 곧바로 정렬
+  magnetizeCells(cx: number, cy: number): BoardCell[] {
+    const out: BoardCell[] = [];
+    for (let y = cy - MAGNETIZE_R; y <= cy + MAGNETIZE_R; y++) for (let x = cx - MAGNETIZE_R; x <= cx + MAGNETIZE_R; x++) {
+      const b = inb(x, y) ? this.board[y][x] : null;
+      if (b && !b.mag && !b.fixed && !b.gold && !b.special && !b.stone && !b.dying) out.push([x, y]);
+    }
+    return out;
+  }
+  private async magnetize(cx: number, cy: number) {
+    const fx = this.fx, cells = this.magnetizeCells(cx, cy);
+    this.evlog.push('magnetize');
+    fx.banner(t('g.magnetize', { n: cells.length }), 'combo');
+    fx.play('snap');
+    fx.pulse(0x5b8fe0, 0.4);
+    fx.ring(cx + 0.5, cy + 0.5, MAGNETIZE_R + 0.9, 0x9fc3ff);
+    const made = cells.map(([x, y]) => {
+      const b = this.board[y][x]!;
+      b.mag = { d: 0, angle: 0 };
+      fx.burst(x + 0.5, y + 0.5, [0x5b8fe0, 0xef5a68, 0xffffff], 10, 0.7);
+      return b;
+    });
+    await fx.tween(220, (p) => { for (const b of made) { b.flash = 1 - p; b.scale = 1 + 0.15 * Math.sin(p * Math.PI); } });
+    for (const b of made) { b.flash = 0; b.scale = 1; }
+  }
+
+  // 전자석: 코일에 전류가 흐르면 강한 자석이 된다. 고른 블록이 강한 S 극이 되고, 둘레 2칸 안의 바늘은 모두 이쪽을 본다
+  private async electro(x: number, y: number) {
+    const fx = this.fx, b = this.board[y][x]!;
+    this.evlog.push('electro');
+    Object.assign(b, { fixed: 'S' as Pole, mag: null, special: null, strong: true, flash: 1 });
+    fx.banner(t('g.electro'), 'overload');
+    fx.play('snap');
+    fx.buzz();
+    fx.pulse(0xffdf51, 0.45);
+    fx.ring(x + 0.5, y + 0.5, COMPASS.strongReach + 0.9, 0xffdf51);
+    fx.ring(x + 0.5, y + 0.5, 1.1, 0xffffff);
+    fx.burst(x + 0.5, y + 0.5, [0xffdf51, 0x5b8fe0, 0xffffff], 24, 1);
+    await fx.tween(220, (p) => { b.flash = 1 - p; });
+  }
+
+  // 핵분열 연쇄 반응: 고른 블록과 같은 색으로 상하좌우가 이어진 덩어리가 고른 칸에서부터 차례로 터진다.
+  // 덩어리가 클수록 블록당 점수가 오른다. 반환: 퍼져 나가는 차례(층)별 칸
+  fissionLayers(x: number, y: number): BoardCell[][] {
+    const target = this.board[y]?.[x];
+    if (!target || target.stone || target.dying) return [];
+    const same = (b: Block | null) => !!b && !b.dying && !b.stone && b.color === target.color && b.gold === target.gold;
+    const seen = new Set([y * N + x]);
+    const layers: BoardCell[][] = [[[x, y]]];
+    for (;;) {
+      const next: BoardCell[] = [];
+      for (const [cx, cy] of layers[layers.length - 1]) for (const dir of [0, 2, 4, 6]) {
+        const nx = cx + DIRS[dir][0], ny = cy + DIRS[dir][1];
+        if (!inb(nx, ny) || seen.has(ny * N + nx) || !same(this.board[ny][nx])) continue;
+        seen.add(ny * N + nx);
+        next.push([nx, ny]);
+      }
+      if (!next.length) return layers;
+      layers.push(next);
+    }
+  }
+  private async fission(x: number, y: number) {
+    const fx = this.fx, layers = this.fissionLayers(x, y);
+    const n = layers.flat().length;
+    this.evlog.push('fission');
+    fx.banner(t('g.fission', { n }), 'overload');
+    fx.buzz(true);
+    fx.flash(0.35);
+    const blasts: Promise<void>[] = [];
+    for (const [k, layer] of layers.entries()) {
+      for (const [cx, cy] of layer) {
+        fx.ring(cx + 0.5, cy + 0.5, 1, k ? 0x9dff81 : 0xffffff);
+        fx.burst(cx + 0.5, cy + 0.5, [0x9dff81, 0xffdf51, 0xffffff], 8, 0.6);
+      }
+      if (k === 0) fx.play('boom');
+      fx.shake(Math.min(12, 3 + k * 2));
+      blasts.push(this.smash(layer, 0, ''));
+      if (k < layers.length - 1) await fx.tween(FISSION.waveMs, () => {});
+    }
+    await Promise.all(blasts);
+    const per = Math.min(FISSION.max, FISSION.base + FISSION.step * (n - 1));
+    this.addScore(per * n, { x: x + 0.5, y, color: 0x9dff81, label: t('g.fissionLabel', { n }) });
+  }
+
+  // 양자 터널링: 고른 블록이 막힌 블록을 뚫고 같은 가로·세로줄의 빈칸으로 순간 이동한다.
+  // 고르는 순서: 줄을 가장 많이 완성하는 칸 → 블록을 뚫고 지나가는 칸 → 가까운 칸 → 위·오른쪽·아래·왼쪽
+  tunnelSpot(x: number, y: number): BoardCell | null {
+    const b = this.board[y]?.[x];
+    if (!b || b.stone || b.chain || b.dying) return null;
+    const filled = this.board.map((r) => r.map((c) => !!c && !c.dying));
+    filled[y][x] = false;
+    let best: { at: BoardCell; key: number[] } | null = null;
+    for (const [rank, dir] of [0, 2, 4, 6].entries()) {
+      const [dx, dy] = DIRS[dir];
+      let through = 0;
+      for (let k = 1; inb(x + dx * k, y + dy * k); k++) {
+        const nx = x + dx * k, ny = y + dy * k;
+        if (filled[ny][nx]) { through++; continue; }
+        filled[ny][nx] = true;
+        const lines = Number(filled[ny].every(Boolean)) + Number(filled.every((r) => r[nx]));
+        filled[ny][nx] = false;
+        const key = [lines, through ? 1 : 0, -k, -rank];
+        if (!best || lexBetter(key, best.key)) best = { at: [nx, ny], key };
+      }
+    }
+    return best?.at ?? null;
+  }
+  private async tunnel(x: number, y: number, [tx, ty]: BoardCell) {
+    const fx = this.fx, b = this.board[y][x]!;
+    this.evlog.push('tunnel');
+    fx.banner(t('g.tunnel'), 'overload');
+    fx.play('whoosh');
+    fx.pulse(0xb9a6ff, 0.4);
+    fx.burst(x + 0.5, y + 0.5, [0xb9a6ff, 0xffffff], 14, 0.7);
+    await fx.tween(160, (p) => { b.scale = 1 - easeOut(p); b.flash = p; });
+    this.board[y][x] = null;
+    this.board[ty][tx] = b;
+    fx.ring(tx + 0.5, ty + 0.5, 1.2, 0xb9a6ff);
+    fx.burst(tx + 0.5, ty + 0.5, [0xb9a6ff, 0xffffff, GOLD_HEX], 18, 0.8);
+    fx.play('land');
+    await fx.tween(200, (p) => { b.scale = easeOut(p); b.flash = 1 - p; });
+    b.scale = 1; b.flash = 0;
   }
 
   // 자석 복사: 고른 자석과 똑같은 블록을 빈 이웃 칸에 하나 더 (상하좌우 먼저, 그다음 대각선)

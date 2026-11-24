@@ -41,7 +41,7 @@ const STEPS: Step[] = [
     rule: 'push', view: [1, 3, 4, 1], push: [[2, 3, 1, 3], [3, 3, 4, 3]] },
   { board: [E, E, E, '....s.n.', E, E, E, E], target: [7, 3], piece: 'dot0', cell: { fixed: 'N' },
     rule: 'chain', view: [3, 2, 6, 3], push: [[6, 3, 5, 3], [7, 3, 8, 3]] },
-  // 바늘 자석: 놓으면 돌다가 멈추고, 빨간 바늘 끝(N)이 가리킨 S 와 붙어 터진다.
+  // 바늘 자석(나침반): 놓으면 가장 가까운 S 를 향해 돌고, 빨간 바늘 끝(N)이 S 와 붙어 터진다. spinTo = 그림 속 바늘 방향
   { board: [E, E, E, E, '....s...', E, E, E], target: [3, 4], piece: 'dot0', cell: { d: 0 }, rule: 'spin', view: [2, 3, 3, 3], spinTo: 2 },
   { board: [E, E, E, '...##...', '...##...', E, E, E], target: [3, 3], rule: 'hammer', view: [3, 3, 2, 2] },
 ];
@@ -87,7 +87,6 @@ export class Tutorial {
   private loadStep() {
     const { board, piece, cell } = this.step;
     this.retryUntil = 0;
-    this.s.g.spinTo = this.step.spinTo ?? null;
     this.s.setBoardRows(board);
     this.s.setTrayKeys([piece ?? null, null, null], cell ? [[cell]] : []);
     this.s.g.hand = piece ? [] : ['hammer'];

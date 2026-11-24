@@ -23,6 +23,10 @@ const PIXELS: Record<CardType, { color: number; rows: string[] }> = {
   thaw: { color: 0x8fe7ff, rows: ['...##....', '..#++#...', '.#++#+#..', '#++#.++#.', '#+.##.+#.', '.#++#++..', '..###..#.', '.##...#+#', '..#...##.'] },
   copy: { color: 0xdcaaff, rows: ['.#####...', '.#+++#...', '.#+#####.', '.#+#+++#.', '.###+++#.', '...#+++#.', '...#####.', '.........', '.........'] },
   freeze: { color: 0x9cfaff, rows: ['..#####..', '.#+++++#.', '#+##.##+#', '#+#+.#+#.', '#+#+.#+#.', '#+##.##+#', '.#+++++#.', '..#####..', '.........'] },
+  magnetize: { color: 0x7fb6ff, rows: ['+.......+', '.#.###.#.', '..#+++#..', '.#+#.#+#.', '.#+#.#+#.', '.##...##.', '.##...##.', '.........', '+..+.+..+'] },
+  electro: { color: 0xffe066, rows: ['..#####..', '.#+++++#.', '..#####..', '.#+++++#.', '..#####..', '.#+++++#.', '..#####..', '...#.#...', '..##.##..'] },
+  fission: { color: 0x9dff81, rows: ['.##...##.', '#++#.#++#', '#++#.#++#', '.##...##.', '....+....', '..#+++#..', '.#+++++#.', '..#+++#..', '....#....'] },
+  tunnel: { color: 0xb9a6ff, rows: ['....#....', '....#....', '##..#..##', '#+#.#.#+#', '#++.+.++#', '#+#.#.#+#', '##..#..##', '....#....', '....#....'] },
 };
 
 const INK = 0x201b2b, LIGHT = 0xfffaf2;
@@ -59,6 +63,12 @@ export function drawCardScope(g: Graphics, type: CardType, preview: CardPreview,
     if (!area.has([x + 1, y].join(','))) edge(g, left + size - 6, top + 2, 4, size - 4, color, alpha);
     if (!area.has([x, y - 1].join(','))) edge(g, left + 2, top + 2, size - 4, 4, color, alpha);
     if (!area.has([x, y + 1].join(','))) edge(g, left + 2, top + size - 6, size - 4, 4, color, alpha);
+  }
+  for (const [bx, by] of preview.bombs ?? []) {
+    const left = grid.x + bx * size, top = grid.y + by * size;
+    g.fillStyle(0xffc83d, 0.28 * alpha).fillRect(left + 2, top + 2, size - 4, size - 4);
+    g.lineStyle(5, INK, alpha).strokeRect(left + 3, top + 3, size - 6, size - 6);
+    g.lineStyle(3, 0xffc83d, alpha).strokeRect(left + 3, top + 3, size - 6, size - 6);
   }
   const moves = preview.moves ?? [];
   const stride = Math.max(1, Math.ceil(moves.length / 12));

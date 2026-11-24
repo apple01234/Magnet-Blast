@@ -39,9 +39,9 @@ interface Drag { id: number; slot: number; piece: Piece; x: number; y: number; x
 interface BlockView {
   c: Phaser.GameObjects.Container; base: Phaser.GameObjects.Image; needle: Phaser.GameObjects.Image; pole: Phaser.GameObjects.Image; special: Phaser.GameObjects.Image;
   flash: Phaser.GameObjects.Image; key: string; seen: boolean;
-  pat?: Phaser.GameObjects.Image; ice?: Phaser.GameObjects.Image; chain?: Phaser.GameObjects.Image; fuse?: Phaser.GameObjects.Container; fuseN?: number;
+  pat?: Phaser.GameObjects.Image; ice?: Phaser.GameObjects.Image; chain?: Phaser.GameObjects.Image; fuse?: Phaser.GameObjects.Container; fuseN?: number; coil?: Phaser.GameObjects.Image;
 }
-type BlockLook = { color: number; gold: boolean; mag: { angle: number } | null; fixed: string | null; special?: string | null; flash?: number; ice?: number | boolean; stone?: boolean; chain?: boolean; fuse?: number };
+type BlockLook = { color: number; gold: boolean; mag: { angle: number } | null; fixed: string | null; special?: string | null; flash?: number; ice?: number | boolean; stone?: boolean; chain?: boolean; fuse?: number; strong?: boolean };
 const BOSS_ICON: Record<string, string> = { witch: 'gi-frozen-orb', golem: 'gi-stone-pile', warden: 'gi-crossed-chains', tyrant: 'gi-evil-minion' };
 const SPECIAL_ICON: Record<string, string> = { chest: 'gi-locked-chest', prism: 'gi-crystal-growth', paint: 'gi-splash', bolt: 'gi-thunder-struck' };
 interface CardDrag {
@@ -60,6 +60,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   private backdrop!: Backdrop;
   private boardC!: Phaser.GameObjects.Container;
   private preview!: Phaser.GameObjects.Graphics;
+  private compassFx!: Phaser.GameObjects.Graphics;
   private blockLayer!: Phaser.GameObjects.Container;
   private fxLayer!: Phaser.GameObjects.Container;
   private textLayer!: Phaser.GameObjects.Container;
@@ -386,6 +387,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     }
     for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bg.fillStyle(C.rivet).fillCircle(sx * (BS / 2 - 6), sy * (BS / 2 - 6), 3);
     this.preview = this.add.graphics();
+    this.compassFx = this.add.graphics();
     this.blockLayer = this.add.container(0, 0);
     this.flashRect = this.add.graphics();
     this.flashRect.fillStyle(C.card).fillRoundedRect(-BS / 2, -BS / 2, BS, BS, 14).setAlpha(0);
@@ -393,7 +395,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.textLayer = this.add.container(0, 0);
     this.bannerLayer = this.add.container(0, 0);
     this.cardBoardFx = this.add.graphics();
-    this.boardC.add([bg, this.preview, this.blockLayer, this.flashRect, this.fxLayer, this.textLayer, this.bannerLayer, this.cardBoardFx]);
+    this.boardC.add([bg, this.preview, this.blockLayer, this.compassFx, this.flashRect, this.fxLayer, this.textLayer, this.bannerLayer, this.cardBoardFx]);
   }
 
   private buildTray() {
@@ -929,7 +931,8 @@ export class GameScene extends Phaser.Scene implements Fx {
   private cardHint(type: CardType) {
     switch (type) {
       case 'bomb': return t('sel.bomb', { n: this.g.selectMode?.lines.length ?? 0, m: this.g.bombLines() });
-      case 'cross': case 'hammer': case 'color': case 'rotate': case 'vortex': case 'laser': case 'copy': return t(`sel.${type}`);
+      case 'cross': case 'hammer': case 'color': case 'rotate': case 'vortex': case 'laser': case 'copy':
+      case 'magnetize': case 'electro': case 'fission': case 'tunnel': return t(`sel.${type}`);
       default: return t(`cardHint.${type}`);
     }
   }
@@ -1405,6 +1408,10 @@ export class GameScene extends Phaser.Scene implements Fx {
     v.chain?.setVisible(!!b.chain);
     if (b.ice && !v.ice) { v.ice = this.add.image(0, 0, 'ov-ice'); v.c.addAt(v.ice, v.c.length - 1); }
     v.ice?.setVisible(!!b.ice);
+    // 전자석: 오른쪽 아래 코일 표시 + 은은하게 빛남
+    if (b.strong && !v.coil) { v.coil = this.add.image(CELL_IN_TEX * 0.27, CELL_IN_TEX * 0.27, 'gi-tesla-coil').setDisplaySize(CELL_IN_TEX * 0.36, CELL_IN_TEX * 0.36).setTint(0xffe066); v.c.addAt(v.coil, v.c.length - 1); }
+    v.coil?.setVisible(!!b.strong);
+    if (b.strong) glow = Math.max(glow, reduced() || lowSpec() ? 0.18 : 0.14 + 0.12 * Math.sin(this.clock / 180));
     const fuse = b.fuse ?? 0;
     if (fuse && !v.fuse) {
       v.fuse = this.add.container(-CELL_IN_TEX * 0.22, CELL_IN_TEX * 0.2, [this.add.image(0, 0, 'ov-fuse').setScale(0.62), text(this, 0, 3, '', 30, '#faf4e6', { stroke: '#1f1d1a', strokeW: 6 })]);
@@ -1550,6 +1557,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     // 드래그 미리보기: 놓일 칸 + 완성될 줄 / 카드 선택 중인 줄
     const pv = this.preview;
     pv.clear();
+    this.compassFx.clear();
     this.lit.clear();
     const selection = this.selectedPiece();
     const point = this.cardPointer;
@@ -1590,6 +1598,7 @@ export class GameScene extends Phaser.Scene implements Fx {
         pv.fillStyle(ok ? C.green : C.red, ok ? 0.45 : 0.35);
         pv.fillRoundedRect(this.cellX(x) + 3, this.cellY(y) + 3, CS - 6, CS - 6, CS * 0.14);
       }
+      if (ok) this.drawCompass(this.compassFx, piece, gx, gy);
     }
     if (g.feverMs > 0) pv.lineStyle(8, 0xff7a1a, 0.55 + 0.35 * Math.sin(this.clock / 120)).strokeRoundedRect(-BS / 2 + 2, -BS / 2 + 2, BS - 4, BS - 4, 16);
     this.drawHint(pv);
@@ -1617,6 +1626,44 @@ export class GameScene extends Phaser.Scene implements Fx {
   }
 
   private lit = new Set<Block>();
+  private compassKey = '';
+  private compassMemo: ReturnType<MagnetGame['compassPreview']> | null = null;
+
+  // 나침반 미리 보기: 바늘이 놓일 방향(화살표), 따라갈 자석까지 점선, 맞닿아 터질 두 칸(빛나는 테두리)
+  private drawCompass(pv: Phaser.GameObjects.Graphics, piece: Piece, gx: number, gy: number) {
+    const g = this.g;
+    if (!piece.cells.some((c) => c.d != null || c.fixed) && !g.board.some((r) => r.some((b) => b?.mag))) return;
+    const key = `${piece.key}:${piece.cells.map((c) => `${c.d}${c.fixed}`).join('')}:${gx},${gy}:${g.board.map((r) => r.map((b) => (b ? `${b.id}${b.fixed ?? ''}${b.mag?.d ?? ''}` : '.')).join(',')).join('/')}`;
+    if (key !== this.compassKey) { this.compassKey = key; this.compassMemo = g.compassPreview(piece, gx, gy); }
+    const { needles, bombs } = this.compassMemo!;
+    const mid = (x: number, y: number) => ({ x: this.cellX(x) + CS / 2, y: this.cellY(y) + CS / 2 });
+    const beat = 0.6 + 0.4 * Math.sin(this.clock / 140);
+    for (const nd of needles) {
+      const at = mid(nd.x, nd.y);
+      if (nd.src) {
+        const to = mid(nd.src[0], nd.src[1]);
+        const len = Math.hypot(to.x - at.x, to.y - at.y), ux = (to.x - at.x) / len, uy = (to.y - at.y) / len;
+        const color = g.board[nd.src[1]][nd.src[0]]?.fixed === 'N' ? C.red : C.blue;
+        const shift = (this.clock / 30) % 16;
+        for (let t0 = CS * 0.32 + shift; t0 < len - CS * 0.32; t0 += 16) {
+          const t1 = Math.min(t0 + 8, len - CS * 0.32);
+          pv.lineStyle(7, C.ink, 0.55).lineBetween(at.x + ux * t0, at.y + uy * t0, at.x + ux * t1, at.y + uy * t1);
+          pv.lineStyle(3.5, color, 0.95).lineBetween(at.x + ux * t0, at.y + uy * t0, at.x + ux * t1, at.y + uy * t1);
+        }
+      }
+      // 바늘이 멈출 방향: 칸 가장자리에 노란 삼각형
+      const ang = nd.d * Math.PI / 4 - Math.PI / 2, r = CS * 0.5;
+      const tip = { x: at.x + Math.cos(ang) * r, y: at.y + Math.sin(ang) * r };
+      const side = (s: number) => ({ x: at.x + Math.cos(ang) * r * 0.62 + Math.cos(ang + s * Math.PI / 2) * CS * 0.16, y: at.y + Math.sin(ang) * r * 0.62 + Math.sin(ang + s * Math.PI / 2) * CS * 0.16 });
+      const l = side(-1), rr = side(1);
+      pv.fillStyle(C.yellow, 1).fillTriangle(tip.x, tip.y, l.x, l.y, rr.x, rr.y);
+      pv.lineStyle(3, C.ink, 1).strokeTriangle(tip.x, tip.y, l.x, l.y, rr.x, rr.y);
+    }
+    for (const pair of bombs) for (const [x, y] of pair) {
+      pv.lineStyle(6, 0xffc83d, beat).strokeRoundedRect(this.cellX(x) + 2, this.cellY(y) + 2, CS - 4, CS - 4, CS * 0.16);
+      pv.fillStyle(0xffc83d, 0.18 * beat).fillRoundedRect(this.cellX(x) + 2, this.cellY(y) + 2, CS - 4, CS - 4, CS * 0.16);
+    }
+  }
 
   // 힌트: 추천 블록이 차지할 칸을 보여 준다.
   private drawHint(pv: Phaser.GameObjects.Graphics) {

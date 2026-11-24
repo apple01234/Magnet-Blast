@@ -14,6 +14,7 @@ const BOARD = ['..a...b.', '.aa...b.', '...c..b.', '.a.#a...', '.a.aa...', 'd..c
 const ROWS = [3, 4, 5, 6, 7];
 const JOKER_LABELS = ['gi-magnet', 'gi-unlit-bomb', 'k-star', 'gi-lightning-dissipation', 'joker-face'];
 const TRAY_Y = 175;
+const SCIENCE: CardType[] = ['magnetize', 'electro', 'fission', 'tunnel'];
 const slotX = (i: number) => (i - 1) * 116;
 
 export function openCardPractice(scene: Phaser.Scene, initial: CardType, onClose: () => void) {
@@ -76,6 +77,9 @@ export function openCardPractice(scene: Phaser.Scene, initial: CardType, onClose
     if (type === 'copy') rows[3] = '.a.n....';
     if (type === 'magnet' || type === 'storm' || type === 'joker') rows[2] = '.a2c..s.';
     if (type === 'joker' && outcome === 4) rows[3] = '.a.Xa...';
+    // 과학 카드: 자화 = S극 옆 블록이 바늘이 되어 붙는다 / 전자석 = 둘레 2칸 바늘이 모두 고른 칸을 본다
+    if (type === 'magnetize') rows[2] = '...cs.b.';
+    if (type === 'electro') { rows[2] = '.a2c..b.'; rows[5] = 'd.4c..d.'; }
     const layers = Array<string>(N).fill('........');
     if (type === 'thaw' || type === 'joker') layers[4] = '.i..i...';
     if (type === 'freeze' || type === 'joker') layers[2] = '...3....';
@@ -89,7 +93,8 @@ export function openCardPractice(scene: Phaser.Scene, initial: CardType, onClose
     spent = false;
     name.setText(t(`card.${type}`));
     cardIcon.setTexture(CARD_INFO[type].icon);
-    cue.setText(CARD_INFO[type].pick ? t('tut.tap') : t(`cardHint.${type}` as Key));
+    const science = SCIENCE.includes(type) ? t(`sci.${type}` as Key) : '';
+    cue.setText(science || (CARD_INFO[type].pick ? t('tut.tap') : t(`cardHint.${type}` as Key)));
     perk.setText(perksAt(type, level).join(' · '));
     castButton.setLabel(t('cards.practice'));
     rebuildOptions();
@@ -113,7 +118,15 @@ export function openCardPractice(scene: Phaser.Scene, initial: CardType, onClose
       const fill = b.stone ? 0x817a70 : b.gold ? 0xffc83d : colors[b.color];
       roundRect(board, left - half, top - half, half * 2, half * 2, 7, b.ice ? 0x154664 : C.ink);
       roundRect(board, left - half + 3, top - half + 3, half * 2 - 6, half * 2 - 6, 5, b.ice ? 0xbdeeff : fill);
-      if (b.fixed || b.mag) magnet(left, top, b.fixed === 'S' || (b.mag && b.mag.d > 3) ? 0x477fdb : 0xdd4938);
+      if (b.strong) board.lineStyle(4, 0xffe066).strokeCircle(left, top, 15);
+      if (b.fixed) magnet(left, top, b.fixed === 'S' ? 0x477fdb : 0xdd4938);
+      if (b.mag) {
+        // 바늘: 빨간 끝(N)이 가리키는 방향
+        const ux = Math.sin(b.mag.angle), uy = -Math.cos(b.mag.angle), r = 15;
+        board.lineStyle(9, C.ink).lineBetween(left - ux * r, top - uy * r, left + ux * r, top + uy * r);
+        board.lineStyle(5, 0x477fdb).lineBetween(left - ux * (r - 2), top - uy * (r - 2), left, top);
+        board.lineStyle(5, 0xdd4938).lineBetween(left, top, left + ux * (r - 2), top + uy * (r - 2));
+      }
       if (b.ice) board.lineStyle(4, 0x154664).lineBetween(left - 10, top + 8, left + 10, top - 8);
       if (b.fuse) {
         board.fillStyle(0xffda64).fillCircle(left, top, 13);

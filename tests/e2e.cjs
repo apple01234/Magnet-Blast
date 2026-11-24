@@ -194,6 +194,7 @@ async function desktop(browser) {
 
   // 2-2) 자석이 도는 동안에도 다음 블록을 놓을 수 있다 (들고 기다리다 회전 중에 놓기)
   await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, '.......s']); // 바늘이 먼 S 를 향해 돈다
   await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ d: 0 }]]);
   // 다음 블록을 먼저 들고 목표 칸 위에서 기다리다가, 앞 블록이 놓이면 조건이 맞는 순간 손을 뗀다
   const holdAndDrop = async (slot, gx, gy, cond, placeFirst) => {
@@ -318,9 +319,11 @@ async function desktop(browser) {
   await idle(page);
   s = await state(page);
   assert.strictEqual(s.hand.length, 0);
-  assert.ok(/[0-7]/.test(s.board[0][0]) && /[0-7]/.test(s.board[7][7]));
   assert.strictEqual(s.board[3][3], 's');
-  assert.ok(s.log.includes('spin'));
+  // 나침반: 뒤집혀 S 가 된 극을 두 바늘이 모두 바라본다
+  assert.strictEqual(s.board[0][0], '3');
+  assert.strictEqual(s.board[7][7], '7');
+  assert.ok(s.log.includes('align'));
   console.log('  ✓ 자력 전환 카드');
 
   // 8) 조커 카드 4종 버프
@@ -1163,7 +1166,7 @@ async function cardFeedback(browser) {
       show(type, preview, applied);
     };
   });
-  const types = ['bomb', 'cross', 'hammer', 'color', 'joker', 'gravity', 'reroll', 'rotate', 'magnet', 'storm', 'vortex', 'laser', 'thaw', 'copy', 'freeze'];
+  const types = ['bomb', 'cross', 'hammer', 'color', 'joker', 'gravity', 'reroll', 'rotate', 'magnet', 'storm', 'vortex', 'laser', 'thaw', 'copy', 'freeze', 'magnetize', 'electro', 'fission', 'tunnel'];
   for (const type of types) {
     await page.evaluate(([type, rows]) => {
       const scene = window.__mbScene;
@@ -1201,7 +1204,7 @@ async function cardFeedback(browser) {
   });
   await waitState(page, 's => s.runStats.cards === 1 && !s.busy');
   assert.strictEqual((await state(page)).score, 130, '피버 종료 직전에 사용한 카드에도 피버 점수 적용');
-  console.log('  ✓ 망치 Lv10 4x4 영역, 카드 15종 전후 효과, 시간·피버 종료 직전 카드 적용');
+  console.log('  ✓ 망치 Lv10 4x4 영역, 카드 19종 전후 효과, 시간·피버 종료 직전 카드 적용');
   await ctx.close();
   return errors;
 }
@@ -1598,6 +1601,174 @@ async function funFeatures(browser) {
   return errors;
 }
 
+async function compassAndScience(browser) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await openGame(page);
+  await hook(page, 'start', 'normal');
+  await waitState(page, 's => s.tray.length === 3');
+
+  // 1) 나침반 규칙: 같은 판·같은 자리면 늘 같은 결과, 동거리 벡터 합산·상쇄·무자석·바늘끼리 무인력
+  const runs = [];
+  for (let k = 0; k < 3; k++) {
+    await hook(page, 'restart');
+    await hook(page, 'setBoard', ['...s....', EMPTY, EMPTY, 'n.......', EMPTY, EMPTY, EMPTY, '.......s']);
+    await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ d: 5 }]]);
+    await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 3, 2));
+    await idle(page);
+    const s = await state(page);
+    runs.push({ board: s.board, score: s.score });
+  }
+  assert.deepStrictEqual(runs[0], runs[1]);
+  assert.deepStrictEqual(runs[1], runs[2]);
+  assert.strictEqual(runs[0].board[2][3], '0', '가장 가까운 S(위쪽)를 향해 0 방향');
+
+  // 동거리 S 두 개(북·동) → NE(1), 동거리 반대쪽 S 두 개 → 상쇄되어 현재 방향 유지, 무자석·바늘끼리는 회전 없음
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, '...s....', '....s...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ d: 4 }]]);
+  await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 3, 2));
+  await idle(page);
+  assert.strictEqual((await state(page)).board[2][3], '1', '동거리 북·동 S 합산 → NE(1)');
+
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, '.s...s..', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ d: 0 }]]);
+  await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 3, 2));
+  await idle(page);
+  assert.strictEqual((await state(page)).board[2][3], '0', '정반대 동거리 S 상쇄 → 현재 방향 유지');
+
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', ['2.......', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ d: 5 }]]);
+  await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 4, 4));
+  await idle(page);
+  let s = await state(page);
+  assert.strictEqual(s.board[0][0], '2');
+  assert.strictEqual(s.board[4][4], '5', '바늘끼리는 서로 끌지 않고 방향 그대로');
+  console.log('  ✓ 나침반 규칙: 반복성, 동거리 합산·상쇄, 바늘끼리 무인력');
+
+  // 2) 나침반 미리 보기 = 실제 결과 (줄 완성 + 얼음 고정 극 유지 포함)
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '....s...', EMPTY, EMPTY, EMPTY, '######s.']);
+  await page.evaluate(() => { window.__mbScene.g.board[7][6].ice = 1; });
+  await hook(page, 'setTray', ['i21', 'dot0', 'dot0'], [[{ d: 0 }, {}]]);
+  const from = await hook(page, 'slot', 0), to = await hook(page, 'dropPoint', 0, 7, 6);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  const pred = await page.evaluate(() => window.__mbScene.g.compassPreview(window.__mbScene.g.tray[0], 7, 6));
+  // 줄 7이 지워져도 (6, 7) 얼음 S극은 한 겹만 녹고 남으므로 (7, 6) 바늘은 SW(5)로 (6, 7) S와 맞닿아 터진다
+  assert.strictEqual(pred.needles[0].d, 5);
+  assert.strictEqual(pred.bombs.length, 1);
+  await page.mouse.up();
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.runStats.bombs, 1, '미리 보기대로 얼음 S극과 맞닿아 폭발');
+  console.log('  ✓ 나침반 미리 보기 = 실제 결과 (줄 지우기·얼음 고정 극 포함)');
+
+  // 3) 자기 폭풍: 바늘이 180° 반전 펄스로 먼저 판정한 뒤 다시 정렬
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, '....s...', '..s4....', '...s....', EMPTY, EMPTY, EMPTY]);
+  await page.evaluate(() => {
+    const g = window.__mbScene.g;
+    for (const [x, y] of [[2, 3], [3, 4], [3, 3], [4, 2]]) g.board[y][x].chain = true;
+  });
+  await hook(page, 'resolve');
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.board[3][3], '5', '서·남 S 합산으로 SW(5) 정렬');
+  assert.strictEqual(s.runStats.bombs, 0, '폭풍 전에는 NE(1)에 S꼬리가 닿아 폭발 없음');
+  await hook(page, 'giveCard', 'storm');
+  await page.waitForTimeout(300);
+  await clickCard(page, 0);
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.runStats.bombs, 1, '폭풍 반전(5→1) 순간 NE의 S극과 맞닿아 폭발');
+  console.log('  ✓ 자기 폭풍: 180° 반전 펄스 판정 후 재정렬');
+
+  // 4) 과학 카드 4종 + 레벨 강화
+  // 4-1) 자화 (magnetize): 3x3 일반 블록이 바늘이 되고 미리 보기에 폭발 칸 표시
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, '..#s....', '..##....', EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'giveCard', 'magnetize');
+  await page.waitForTimeout(300);
+  await clickCard(page, 0);
+  await waitState(page, 's => s.select');
+  const magPrev = await page.evaluate(() => window.__mbScene.g.previewCard('magnetize', [2, 3]));
+  assert.strictEqual(magPrev.cells.length, 3);
+  assert.ok(magPrev.bombs.length >= 2, '자화 미리 보기에 맞닿아 터질 칸 표시');
+  await tapCell(page, 2, 3);
+  await idle(page);
+  assert.ok((await state(page)).runStats.bombs >= 1, '자화 직후 나침반 정렬로 폭발');
+
+  // 4-2) 전자석 (electro): 둘레 2칸 바늘이 더 가까운 일반 극보다 전자석(강한 S극)을 먼저 본다
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '...#....', EMPTY, '...4....', '....s...', EMPTY]);
+  await hook(page, 'giveCard', 'electro');
+  await page.waitForTimeout(300);
+  await clickCard(page, 0);
+  await waitState(page, 's => s.select');
+  const elPrev = await page.evaluate(() => window.__mbScene.g.previewCard('electro', [3, 3]));
+  assert.strictEqual(elPrev.moves.length, 1, '전자석 범위 안 바늘 화살표');
+  await tapCell(page, 3, 3);
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.board[3][3], 's');
+  assert.strictEqual(s.board[5][3], '0', '더 가까운 (4,6) 일반 S 대신 2칸 위 전자석을 향해 0 방향');
+
+  // 4-3) 핵분열 (fission): 이어진 같은 색 덩어리만 연쇄 파괴 + 덩어리 크기·카드 레벨 점수
+  for (const [lv, expected] of [[1, 200], [4, 260]]) {
+    await hook(page, 'setProfile', { cardLv: { fission: lv }, cardXp: { fission: 20 } });
+    await hook(page, 'restart');
+    await hook(page, 'setBoard', ['#......#', '##......', '.#B.....', '.#......', EMPTY, EMPTY, EMPTY, EMPTY]);
+    await page.evaluate(() => { window.__mbScene.g.keepRoll = () => 1; });
+    await hook(page, 'giveCard', 'fission');
+    await page.waitForTimeout(300);
+    await clickCard(page, 0);
+    await waitState(page, 's => s.select');
+    await tapCell(page, 1, 1);
+    await idle(page);
+    s = await state(page);
+    assert.strictEqual(s.score, expected, `핵분열 Lv${lv} 5개 덩어리 점수 ${s.score}`);
+    assert.strictEqual(s.board[0][7], '#', '떨어진 같은 색 블록은 남음');
+    assert.strictEqual(s.board[2][2], 'B', '다른 색 이웃 블록은 남음');
+  }
+
+  // 4-4) 양자 터널링 (tunnel): 막힌 블록을 뚫고 줄을 완성하는 빈칸으로 순간 이동 + Lv10 카드 유지
+  await hook(page, 'setProfile', { cardLv: { tunnel: 10 }, cardXp: { tunnel: 65 } });
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, '.......#', EMPTY, '.......#', EMPTY, '#######.', EMPTY, EMPTY]);
+  await page.evaluate(() => { window.__mbScene.g.keepRoll = () => 0; });
+  await hook(page, 'giveCard', 'tunnel');
+  await page.waitForTimeout(300);
+  await clickCard(page, 0);
+  await waitState(page, 's => s.select');
+  const tunPrev = await page.evaluate(() => window.__mbScene.g.previewCard('tunnel', [7, 1]));
+  assert.deepStrictEqual(tunPrev.moves, [{ from: [7, 1], to: [7, 5] }]);
+  await tapCell(page, 7, 1);
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.board[5], EMPTY, '터널링으로 5번 가로줄 완성·클리어');
+  assert.deepStrictEqual(s.hand, ['tunnel'], 'Lv10 카드 유지 확률 발동');
+
+  // 4-5) 카드 화면 & 체험 연습판에서 과학 원리 문구와 작동 확인
+  await hook(page, 'go', 'Cards');
+  await waitFn(page, "mb => mb.scenes().includes('Cards')");
+  await page.waitForTimeout(300);
+  await page.mouse.move(450, 450);
+  await page.mouse.wheel(0, 2600);
+  await page.waitForTimeout(200);
+  await clickButton(page, 'try-magnetize');
+  await waitFn(page, "mb => mb.texts().includes('Iron next to a magnet becomes a magnet itself.')");
+  await clickButton(page, 'practiceDone');
+  console.log('  ✓ 과학 카드 4종(자화·전자석·핵분열·양자 터널링) + 레벨 강화·체험 연습판');
+  await ctx.close();
+  return errors;
+}
+
 (async () => {
   const { server, url } = await serve(path.resolve(__dirname, '..', 'dist'));
   URL = url;
@@ -1623,7 +1794,9 @@ async function funFeatures(browser) {
     const e6 = await cardLevels(browser);
     console.log('피버·특수 블록·타임어택·미션');
     const e7 = await funFeatures(browser);
-    assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3, ...e5, ...cardFx, ...e6, ...e7], [], '런타임 예외·콘솔 에러 0건');
+    console.log('나침반 규칙·과학 카드 4종');
+    const e8 = await compassAndScience(browser);
+    assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3, ...e5, ...cardFx, ...e6, ...e7, ...e8], [], '런타임 예외·콘솔 에러 0건');
     console.log('  ✓ 런타임 예외·콘솔 에러 0건\n\nE2E 통과');
   } catch (err) {
     failed = true;
