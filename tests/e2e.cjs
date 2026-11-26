@@ -26,7 +26,6 @@ const waitState = async (page, fnSrc, timeout = 10000) => {
   }
 };
 const idle = (page) => waitState(page, 's => !s.busy && s.anims === 0');
-const isAdScript = (url) => url.startsWith('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?');
 const hook = (page, fn, ...args) => page.evaluate(([f, a]) => window.__mb[f](...a), [fn, args]);
 
 async function mouseDrag(page, from, to) {
@@ -652,8 +651,8 @@ async function tutorial(browser) {
   const ctx = await browser.newContext({ viewport: { width: 900, height: 900 } });
   const page = await ctx.newPage();
   watchErrors(page, errors);
-  let adRequests = 0;
-  page.on('request', (r) => { if (isAdScript(r.url())) adRequests++; });
+  // 애드센스 태그는 head 에 늘 있고, 튜토리얼을 마치기 전에는 광고 요청을 멈춰 둔다 (pauseAdRequests 1 → 0)
+  const adPaused = () => page.evaluate(() => window.adsbygoogle && window.adsbygoogle.pauseAdRequests);
   await page.goto(URL);
   await clickButton(page, 'lang-en');
   await clickButton(page, 'play');
@@ -688,7 +687,7 @@ async function tutorial(browser) {
   await waitState(page, 's => s.hand[0] === "hammer" && s.runStats.bombs === 3');
   assert.deepStrictEqual((await state(page)).tray, [null, null, null]);
   assert.deepStrictEqual((await state(page)).hand, ['hammer']);
-  assert.strictEqual(adRequests, 0, '첫 튜토리얼에서 AdSense 요청 없음');
+  assert.strictEqual(await adPaused(), 1, '첫 튜토리얼에서 AdSense 광고 요청 멈춤');
 
   const dragHammer = async (x, y) => mouseDrag(page, await hook(page, 'card', 0), await hook(page, 'cell', x, y));
   await clickCard(page, 0);
@@ -736,11 +735,9 @@ async function tutorial(browser) {
   await waitFn(page, 'mb => mb.button("zen")');
   await clickButton(page, 'modesClose');
   assert.strictEqual((await hook(page, 'profile')).menuTourStep, 3);
-  assert.strictEqual(adRequests, 0, '메뉴 안내 중에도 AdSense 요청 없음');
-  const adAfter = page.waitForRequest((r) => isAdScript(r.url()));
+  assert.strictEqual(await adPaused(), 1, '메뉴 안내 중에도 AdSense 광고 요청 멈춤');
   await clickButton(page, 'menuGuideSkip');
-  await adAfter;
-  assert.strictEqual(adRequests, 1);
+  await waitFn(page, '() => window.adsbygoogle.pauseAdRequests === 0');
   assert.strictEqual((await hook(page, 'profile')).menuTourStep, -1);
 
   await hook(page, 'setProfile', { login: { last: new Date().toLocaleDateString('en-CA'), day: 1, total: 1 } });
@@ -749,15 +746,14 @@ async function tutorial(browser) {
   await clickButton(page, 'tutorialReplay');
   await page.waitForURL((url) => url.searchParams.get('tutorial') === '1');
   await waitState(page, 's => s.tutorial && s.runStats.turns === 0');
-  assert.strictEqual(adRequests, 1, '설정에서 다시 연 튜토리얼도 광고를 불러오지 않음');
+  assert.strictEqual(await adPaused(), 1, '설정에서 다시 연 튜토리얼도 광고 요청 멈춤');
   await tapCell(page, 7, 7);
   await waitState(page, 's => s.tutorial && s.tray[0] === "i21"');
   await tapCell(page, 2, 7);
   await waitState(page, 's => s.tutorial && s.tray[0] === "diag30" && s.runStats.lines === 3');
-  const adOnSkip = page.waitForRequest((r) => isAdScript(r.url()));
   await clickButton(page, 'tutSkip');
   await waitFn(page, 'mb => mb.scenes().includes("Title")');
-  await adOnSkip;
+  await waitFn(page, '() => window.adsbygoogle.pauseAdRequests === 0');
   assert.ok(!new globalThis.URL(page.url()).searchParams.has('tutorial'));
   console.log('  ✓ 첫 연습 7판(바늘 자석 포함), 목표 근처 보정과 망치 탭, 전체 연습 다시 보기, 메인 메뉴와 광고 흐름');
   await ctx.close();

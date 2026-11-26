@@ -33,18 +33,13 @@ export function closeWebTutorial() {
   history.replaceState(history.state, '', url);
 }
 
+// 애드센스 태그는 index.html head 에 있고 광고 요청은 멈춰 둔 채로 시작한다. 튜토리얼을 마치면 요청을 푼다
 function loadWebAds() {
-  if (native || webAdsStarted || !profile.tutorialDone) return;
-  const template = document.querySelector<HTMLTemplateElement>('#web-ads');
-  const source = template?.content.querySelector('script');
-  if (!source) return;
+  const queue = (window as unknown as { adsbygoogle?: { pauseAdRequests?: number } }).adsbygoogle;
+  if (native || webAdsStarted || !profile.tutorialDone || !queue) return;
   closeWebTutorial();
-  const script = document.createElement('script');
-  script.src = source.src;
-  script.async = source.async;
-  script.crossOrigin = source.crossOrigin;
   webAdsStarted = true;
-  document.head.append(script);
+  queue.pauseAdRequests = 0;
 }
 
 let adsReady: Promise<boolean> | null = null;
