@@ -726,6 +726,11 @@ export class MagnetGame {
     });
     stats.attracts += pairs.length;
     await Promise.all(pairs.map((it) => this.explode(it.bx, it.by, 'SUPER BOMB', stats)));
+    // 얼음이 대신 깨져 살아남은 자석도 연출이 끝나면 제 칸으로 돌아간다.
+    for (const { a, b } of pairs) {
+      a.ox = a.oy = a.flash = 0;
+      b.ox = b.oy = b.flash = 0;
+    }
   }
 
   // (cx, cy) 중심 3x3 폭발
@@ -893,7 +898,6 @@ export class MagnetGame {
   // 얼음 한 겹을 벗긴다 (블록은 남는다)
   private thaw(b: Block, x: number, y: number) {
     b.ice = 0;
-    b.flash = 1;
     this.runStats.ice++;
     this.fx.play('shatter');
     this.fx.burst(x + 0.5, y + 0.5, ICE_BITS, 14, 0.7);

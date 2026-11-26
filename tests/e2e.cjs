@@ -1719,6 +1719,34 @@ async function compassAndScience(browser) {
   assert.strictEqual(s.board[3][3], 's');
   assert.strictEqual(s.board[5][3], '0', '더 가까운 (4,6) 일반 S 대신 2칸 위 전자석을 향해 0 방향');
 
+  // 얼음 전자석과 바늘이 대각선으로 붙어 터져도 살아남은 전자석은 자기 칸으로 돌아간다.
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, '..3.....', '...##...', EMPTY, EMPTY, EMPTY, EMPTY]);
+  await page.evaluate(() => {
+    const row = window.__mbScene.g.board[3];
+    row[3].ice = row[4].ice = 1;
+  });
+  await hook(page, 'giveCard', 'electro');
+  await page.waitForTimeout(300);
+  await clickCard(page, 0);
+  await waitState(page, 's => s.select');
+  await tapCell(page, 3, 3);
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.runStats.bombs, 1);
+  assert.strictEqual(s.board[2][2], '.');
+  assert.strictEqual(s.board[3][3], 's');
+  const iceCoil = await page.evaluate(() => {
+    const scene = window.__mbScene;
+    const [coil, neighbor] = scene.g.board[3].slice(3, 5);
+    return {
+      strong: coil.strong, offset: [coil.ox, coil.oy], ice: [coil.ice, neighbor.ice],
+      flash: [coil.flash, neighbor.flash],
+    };
+  });
+  assert.deepStrictEqual(iceCoil, { strong: true, offset: [0, 0], ice: [0, 0], flash: [0, 0] },
+    '얼음만 깨지고 코일은 제 칸 중심에 남으며 섬광은 사라짐');
+
   // 4-3) 핵분열 (fission): 이어진 같은 색 덩어리만 연쇄 파괴 + 덩어리 크기·카드 레벨 점수
   for (const [lv, expected] of [[1, 200], [4, 260]]) {
     await hook(page, 'setProfile', { cardLv: { fission: lv }, cardXp: { fission: 20 } });
