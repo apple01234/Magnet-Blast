@@ -113,22 +113,17 @@ function laserArea(x: number, y: number): BoardCell[] {
 }
 
 type PoleCell = { fixed: Pole | null; strong?: boolean; dying?: boolean } | null;
-// 나침반: (x, y) 의 바늘이 가리킬 방향. N 끝은 가장 가까운 고정 극을 향한다(S 는 끌고, N 은 밀어서 반대쪽).
-// 거리가 같은 자석이 여럿이면 힘을 더하고, 서로 상쇄되거나 판에 고정 극이 없으면 cur 그대로.
-// 전자석(strong)이 COMPASS.strongReach 칸 안에 있으면 그쪽만 본다. src = 따라간 자석(여럿이면 첫째)
-// reach: 이 칸 수(대각선 포함)보다 먼 고정 극은 보지 않는다 (자유 회전 모드)
-export function compassDir(board: PoleCell[][], x: number, y: number, cur: number, reach = Infinity): { d: number; src: BoardCell | null } {
-  let best = Infinity, strongNear = false;
+// 전자석: (x, y) 의 바늘이 가리킬 방향. COMPASS.strongReach 칸 안에 전자석(strong)이 있으면 N 끝이 가장 가까운 것을 향한다.
+// 거리가 같은 전자석이 여럿이면 힘을 더하고, 서로 상쇄되거나 가까운 전자석이 없으면 cur 그대로. src = 따라간 전자석(여럿이면 첫째)
+// 1.8.2: 보통 고정 극(N/S)은 바늘을 돌리지 않는다. 바늘은 무작위로 돌아 멈춘 방향으로만 반응한다
+export function compassDir(board: PoleCell[][], x: number, y: number, cur: number): { d: number; src: BoardCell | null } {
+  let best = Infinity;
   const near: [number, number, Pole][] = [];
   for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
     const b = board[yy][xx];
-    if (!b || !b.fixed || b.dying || (xx === x && yy === y)) continue;
-    const cheb = Math.max(Math.abs(xx - x), Math.abs(yy - y));
-    const strong = !!b.strong && cheb <= COMPASS.strongReach;
-    if (strongNear && !strong) continue;
-    if (!strong && cheb > reach) continue;
+    if (!b || !b.fixed || !b.strong || b.dying || (xx === x && yy === y)) continue;
+    if (Math.max(Math.abs(xx - x), Math.abs(yy - y)) > COMPASS.strongReach) continue;
     const dist = (xx - x) ** 2 + (yy - y) ** 2;
-    if (strong && !strongNear) { strongNear = true; best = Infinity; near.length = 0; }
     if (dist < best) { best = dist; near.length = 0; }
     if (dist === best) near.push([xx, yy, b.fixed]);
   }
@@ -190,6 +185,7 @@ export class MagnetGame {
   private snap: Snapshot | null = null;
   private uid = 0;
   private spinning = 0; // 지금 돌고 있는 자석 룰렛 수
+  spinTo: number | null = null; // 튜토리얼: 다음 룰렛에서 바늘이 멈출 방향을 정해 둔다
   private queue: (() => Promise<void>)[] = []; // 진행 중인 턴 뒤에 이어서 처리할 턴
   private specialQ: { special: Special; x: number; y: number; color: number }[] = []; // 부서진 특수 블록 (연쇄 중간에 차례로 연다)
   private rng: () => number = mulberry32(Date.now());
@@ -233,7 +229,7 @@ export class MagnetGame {
     this.reliefDrought = CARD_BAG.length - 1;
     this.score = 0; this.combo = 0; this.mult = 1; this.multTurns = 0;
     this.busy = false; this.over = false; this.selectMode = null; this.uid = 0; this.revived = false;
-    this.spinning = 0; this.queue = []; this.specialQ = [];
+    this.spinning = 0; this.spinTo = null; this.queue = []; this.specialQ = [];
     this.fever = 0; this.feverMs = 0; this.frozenMs = 0;
     this.timeLeft = mode === 'time' ? TIME_ATTACK.ms : 0; this.timeUp = false;
     this.best = best;
@@ -349,7 +345,7 @@ export class MagnetGame {
       if (this.rand() >= p) continue;
       // 바늘은 같은 블록의 고정 극 옆에 두지 않는다 (놓자마자 제 블록끼리 붙어 터지지 않게)
       const touches = (f: (o: PieceCell) => boolean) => cells.some((o) => o !== c && f(o) && Math.abs(o.x - c.x) <= 1 && Math.abs(o.y - c.y) <= 1);
-      if (this.rand() >= (this.freeSpin() ? FIXED_SHARE_PLAY : FIXED_SHARE)) { const dir = this.randInt(8); if (!touches((o) => !!o.fixed)) c.d = dir; continue; }
+      if (this.rand() >= (this.mode === 'stage' || this.mode === 'tutorial' ? FIXED_SHARE : FIXED_SHARE_PLAY)) { const dir = this.randInt(8); if (!touches((o) => !!o.fixed)) c.d = dir; continue; }
       if (!touches((o) => !!o.fixed || o.d != null)) c.fixed = pole;
     }
     // 가끔 한 칸이 특수 블록이 된다 (자석 성질은 없앤다)
@@ -582,17 +578,13 @@ export class MagnetGame {
   }
   private someBlock(f: (b: Block) => boolean) { return this.board.some((r) => r.some((b) => !!b && f(b))); }
 
-  // 자유 회전 (1.8.1): 스테이지·튜토리얼 밖에서는 바늘이 무작위로 돌고, 가까운 고정 극만 따라간다
-  freeSpin() { return this.mode !== 'stage' && this.mode !== 'tutorial'; }
-  compassReach() { return this.freeSpin() ? COMPASS.reach : Infinity; }
-
   // 룰렛: 바늘이 두세 바퀴 돌다가 8방향 중 하나에 멈춘다 (판 난수라 일일 도전은 모두 같은 결과)
   async spin(blocks: Block[]) {
     if (!blocks.length) return;
     this.evlog.push('spin');
     const TAU = Math.PI * 2;
     const items = blocks.map((b) => {
-      const from = b.mag!.angle, d = this.randInt(8);
+      const from = b.mag!.angle, d = this.spinTo ?? this.randInt(8);
       const to = d * Math.PI / 4 + TAU * (Math.floor(from / TAU) + 2 + this.randInt(2));
       return { b, from, to, d, ms: 300 + this.rand() * 200 };
     });
@@ -609,6 +601,7 @@ export class MagnetGame {
     });
     this.spinning--;
     for (const it of items) { it.b.mag!.d = it.d; it.b.mag!.angle = it.d * Math.PI / 4; }
+    this.spinTo = null;
   }
 
   allMagnets() {
@@ -617,13 +610,13 @@ export class MagnetGame {
     return out;
   }
 
-  // 나침반 정렬 (1.8.0): 판의 바늘 자석이 모두 가장 가까운 고정 극을 따라 짧은 쪽으로 돈다. 결과는 늘 같다
+  // 전자석 정렬: 전자석 둘레의 바늘이 그쪽을 따라 짧은 쪽으로 돈다. 결과는 늘 같다
   async align() {
     const items: { b: Block; from: number; to: number; d: number }[] = [];
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const b = this.board[y][x];
       if (!b?.mag || b.dying) continue;
-      const { d } = compassDir(this.board, x, y, b.mag.d, this.compassReach());
+      const { d } = compassDir(this.board, x, y, b.mag.d);
       const from = b.mag.angle;
       let delta = (d * Math.PI / 4 - from) % (Math.PI * 2);
       if (delta > Math.PI) delta -= Math.PI * 2;
@@ -667,14 +660,13 @@ export class MagnetGame {
       else board[y][x] = null;
     }
     const needles: { x: number; y: number; d: number; src: BoardCell | null; mine: boolean; turned: boolean }[] = [];
-    const reach = this.compassReach();
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const b = board[y][x];
       if (!b?.mag) continue;
-      const { d, src } = compassDir(board, x, y, b.mag.d, reach);
+      const { d, src } = compassDir(board, x, y, b.mag.d);
       const mine = placed.has(b);
-      // 자유 회전: 무작위로 돌 바늘(놓은 블록, 줄이 지워지면 판 전체) 중 따라갈 극이 없는 것은 방향을 알 수 없다 → 표시·폭발 예상에서 뺀다
-      if (this.freeSpin() && !src && (mine || cleared.size)) { b.mag = null; continue; }
+      // 무작위로 돌 바늘(놓은 블록, 줄이 지워지면 판 전체) 중 따라갈 전자석이 없는 것은 방향을 알 수 없다 → 표시·폭발 예상에서 뺀다
+      if (!src && (mine || cleared.size)) { b.mag = null; continue; }
       if (!mine && d === b.mag.d) continue;
       needles.push({ x, y, d, src, mine, turned: d !== b.mag.d });
       b.mag = { d, angle: d * Math.PI / 4 };
@@ -1014,7 +1006,7 @@ export class MagnetGame {
     this.runStats.maxCombo = Math.max(this.runStats.maxCombo, this.combo);
     if (this.combo >= 2) { this.fx.banner(t('g.combo', { n: this.combo }), 'combo'); this.fx.buzz(); }
     this.fx.statsChanged();
-    if (this.freeSpin()) await this.spin(this.allMagnets().filter((b) => !b.dying));
+    await this.spin(this.allMagnets().filter((b) => !b.dying));
     await this.align();
     return true;
   }
@@ -1091,10 +1083,10 @@ export class MagnetGame {
       await landed;
       const had = !this.boardEmpty();
       const stats: TurnStats = { clears: 0, attracts: 0, oob: 0, chain: 0 };
-      // 놓아서 줄이 완성되면 바늘이 돌기 전에 줄부터 지운다. 그 뒤 바늘이 모두 가장 가까운 자석을 따라 정렬
-      // 자유 회전: 줄을 못 지웠으면 놓은 블록의 바늘만 무작위로 돈다 (지웠으면 clearFullLines 에서 판 전체가 돈다)
+      // 놓아서 줄이 완성되면 바늘이 돌기 전에 줄부터 지운다 (지웠으면 clearFullLines 에서 판 전체가 돈다)
+      // 줄을 못 지웠으면 놓은 블록의 바늘만 무작위로 돈다
       const alive = new Set(this.board.flat());
-      if (!(await this.clearFullLines(stats)) && this.freeSpin()) await this.spin(placed.filter((b) => b.mag && alive.has(b)));
+      if (!(await this.clearFullLines(stats))) await this.spin(placed.filter((b) => b.mag && alive.has(b)));
       await this.cascade(stats);
       this.awardCards(stats);
       if (had) this.checkAllClear();
@@ -1445,7 +1437,7 @@ export class MagnetGame {
       fx.cardOutcome?.(t('g.jokerMag'));
       const conv = cells.map(([x, y]) => this.board[y][x]!);
       for (const b of conv) b.mag = { d: 0, angle: 0 };
-      await this.align();
+      await this.spin(conv);
       await this.cascade();
     } else if (buff === 1) {
       fx.banner(t('g.jokerBoom'), 'combo');
@@ -1501,14 +1493,9 @@ export class MagnetGame {
       const b = this.board[y][x];
       if (b && b.mag && mags.includes(b)) fx.burst(x + 0.5, y + 0.5, [0x9fc3ff, 0xffffff], 6, 0.6);
     }
-    const from = mags.map((b) => b.mag!.angle);
-    this.spinning++;
-    await fx.tween(320, (p) => mags.forEach((b, k) => { b.mag!.angle = from[k] + Math.PI * easeOut(p); }));
-    this.spinning--;
-    for (const b of mags) { b.mag!.d = (b.mag!.d + 4) % 8; b.mag!.angle = b.mag!.d * Math.PI / 4; b.flash = 0; }
-    const stats: TurnStats = { clears: 0, attracts: 0, oob: 0, chain: 0 };
-    await this.resolveMagnets(stats, false);
-    await this.cascade(stats);
+    await this.spin(mags);
+    for (const b of mags) b.flash = 0;
+    await this.cascade();
   }
 
   // 소용돌이: 고른 칸 둘레 5x5 의 블록이 모두 가운데 쪽으로 한 칸씩 끌려온다 (가까운 블록부터, 빈 칸으로만)
@@ -1659,14 +1646,11 @@ export class MagnetGame {
         if (!anchor) return { valid: false, cells: [] };
         const cells = this.magnetizeCells(x, y);
         const sim = this.board.map((r) => r.map((b) => (b && !b.dying ? cloneBlock(b) : null)));
-        for (const [cx, cy] of cells) sim[cy][cx]!.mag = { d: 0, angle: 0 };
+        // 새 바늘은 무작위로 돈다: 전자석을 따라갈 바늘만 방향을 알 수 있다
         const moves: CardMove[] = [];
-        for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
-          const b = sim[yy][xx];
-          if (!b?.mag) continue;
-          const { d, src } = compassDir(sim, xx, yy, b.mag.d, this.compassReach());
-          b.mag = { d, angle: d * Math.PI / 4 };
-          if (src && cells.some(([cx, cy]) => cx === xx && cy === yy)) moves.push({ from: [xx, yy], to: src });
+        for (const [cx, cy] of cells) {
+          const { d, src } = compassDir(sim, cx, cy, 0);
+          if (src) { sim[cy][cx]!.mag = { d, angle: d * Math.PI / 4 }; moves.push({ from: [cx, cy], to: src }); }
         }
         return { valid: true, anchor, cells, moves, bombs: this.attractPairsOn(sim).flat() };
       }
@@ -1678,7 +1662,7 @@ export class MagnetGame {
         const near = this.boardCells((b) => !!b.mag).filter(([xx, yy]) => !(xx === x && yy === y) && Math.max(Math.abs(xx - x), Math.abs(yy - y)) <= COMPASS.strongReach);
         for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
           const b = sim[yy][xx];
-          if (b?.mag) { const { d } = compassDir(sim, xx, yy, b.mag.d, this.compassReach()); b.mag = { d, angle: d * Math.PI / 4 }; }
+          if (b?.mag) { const { d } = compassDir(sim, xx, yy, b.mag.d); b.mag = { d, angle: d * Math.PI / 4 }; }
         }
         return { valid: true, anchor, cells: [anchor, ...near], moves: near.map((from) => ({ from, to: anchor })), bombs: this.attractPairsOn(sim).flat() };
       }
@@ -1732,6 +1716,7 @@ export class MagnetGame {
       this.fx.buzz(true);
       this.fx.shake(10);
       await this.clearLines(lines.filter((l) => l.axis === 'row').map((l) => l.idx), lines.filter((l) => l.axis === 'col').map((l) => l.idx), { scoring: 'flat' });
+      await this.spin(this.allMagnets().filter((b) => !b.dying));
       await this.cascade();
     });
   }
@@ -1766,6 +1751,7 @@ export class MagnetGame {
         this.fx.buzz(true);
         this.fx.shake(10);
         await this.clearLines([y], [x], { scoring: 'flat' });
+        await this.spin(this.allMagnets().filter((b) => !b.dying));
       } else if (type === 'vortex') {
         await this.vortex(x, y);
         return;
@@ -1815,6 +1801,7 @@ export class MagnetGame {
     });
     await fx.tween(220, (p) => { for (const b of made) { b.flash = 1 - p; b.scale = 1 + 0.15 * Math.sin(p * Math.PI); } });
     for (const b of made) { b.flash = 0; b.scale = 1; }
+    await this.spin(made);
   }
 
   // 전자석: 코일에 전류가 흐르면 강한 자석이 된다. 고른 블록이 강한 S 극이 되고, 둘레 2칸 안의 바늘은 모두 이쪽을 본다

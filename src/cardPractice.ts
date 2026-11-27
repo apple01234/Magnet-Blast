@@ -77,7 +77,7 @@ export function openCardPractice(scene: Phaser.Scene, initial: CardType, onClose
     if (type === 'copy') rows[3] = '.a.n....';
     if (type === 'magnet' || type === 'storm' || type === 'joker') rows[2] = '.a2c..s.';
     if (type === 'joker' && outcome === 4) rows[3] = '.a.Xa...';
-    // 과학 카드: 자화 = S극 옆 블록이 바늘이 되어 붙는다 / 전자석 = 둘레 2칸 바늘이 모두 고른 칸을 본다
+    // 과학 카드: 자화 = 둘레 블록이 바늘이 되어 돈다 / 전자석 = 둘레 2칸 바늘이 모두 고른 칸을 본다
     if (type === 'magnetize') rows[2] = '...cs.b.';
     if (type === 'electro') { rows[2] = '.a2c..b.'; rows[5] = 'd.4c..d.'; }
     const layers = Array<string>(N).fill('........');
