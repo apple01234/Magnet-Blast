@@ -365,7 +365,7 @@ export const zh: Dict = {
   'stage.hint.lines': '填满空格凑成整行，消除 3 行就过关！',
   'stage.hint.bomb': '红色 N 挨着蓝色 S 就会爆炸。',
   'stage.hint.push': '同极相斥，把方块推出棋盘！',
-  'stage.hint.needle': "指针转完后会对准 2 格内最近的磁铁，别的指针也算磁铁。",
+  'stage.hint.needle': "指针转完后会对准 2 格内的 N 或 S。指针之间只有停下的尖端相对时才会反应。",
   'stage.hint.cards': '开局自带卡牌。炸弹能清掉一整行！',
   'stage.hint.allClear': '清空所有格子。十字卡能消掉一行和一列。',
   // 1.4.0

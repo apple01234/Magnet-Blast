@@ -365,7 +365,7 @@ export const ja: Dict = {
   'stage.hint.lines': 'すき間を埋めて列をそろえよう。3列消せばクリア！',
   'stage.hint.bomb': '赤いNの隣に青いSを置くとドカン！',
   'stage.hint.push': '同じ極は反発する。場外へ押し出そう！',
-  'stage.hint.needle': "針は回ったあと、2マス以内のいちばん近い磁石に向く。ほかの針も磁石だよ。",
+  'stage.hint.needle': "針は回ったあと、2マス以内のN・Sに向く。針どうしは止まった先が合ったときだけ反応するよ。",
   'stage.hint.cards': 'カードを持ってスタート。爆弾は1列まるごと消す！',
   'stage.hint.allClear': '全マスを空にしよう。十字カードは縦横1列ずつ消す。',
   // 1.4.0

@@ -365,7 +365,7 @@ export const id: Dict = {
   'stage.hint.lines': 'Isi celah untuk melengkapi baris. Hapus 3 baris!',
   'stage.hint.bomb': 'Taruh N merah di samping S biru, lalu meledak.',
   'stage.hint.push': 'Kutub sama saling dorong. Lempar blok keluar papan!',
-  'stage.hint.needle': "Jarum berputar, lalu menghadap magnet terdekat dalam 2 kotak, termasuk jarum lain.",
+  'stage.hint.needle': "Jarum berputar, lalu menghadap N atau S dalam 2 kotak. Dua jarum hanya bereaksi jika ujungnya bertemu.",
   'stage.hint.cards': 'Kamu mulai dengan kartu. Bom menghapus satu baris penuh!',
   'stage.hint.allClear': 'Kosongkan semua petak. Kartu silang menghapus satu baris dan kolom.',
   // 1.4.0

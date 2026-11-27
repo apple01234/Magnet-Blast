@@ -365,7 +365,7 @@ export const es: Dict = {
   'stage.hint.lines': 'Rellena los huecos para completar filas. ¡Limpia 3 líneas!',
   'stage.hint.bomb': 'Pon una N roja junto a una S azul y explota.',
   'stage.hint.push': 'Los polos iguales se empujan. ¡Saca bloques del borde!',
-  'stage.hint.needle': "Las agujas giran y luego miran al imán más cercano a 2 casillas, incluso otra aguja.",
+  'stage.hint.needle': "Las agujas giran y luego miran a una N o S a 2 casillas. Entre agujas solo reaccionan si sus puntas se tocan.",
   'stage.hint.cards': 'Empiezas con cartas. ¡La bomba borra una línea entera!',
   'stage.hint.allClear': 'Vacía todas las casillas. La cruz borra una fila y una columna.',
   // 1.4.0

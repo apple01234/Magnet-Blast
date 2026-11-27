@@ -364,7 +364,7 @@ export const en = {
   'stage.hint.lines': 'Fill the gaps to finish rows. Clear 3 lines!',
   'stage.hint.bomb': 'Put a red N next to a blue S and it blows up.',
   'stage.hint.push': 'Same poles shove apart. Push blocks off the edge!',
-  'stage.hint.needle': "Needles spin, then turn to the nearest magnet within 2 cells, even another needle.",
+  'stage.hint.needle': "Needles spin, then turn to an N or S within 2 cells. Two needles react only if their tips meet.",
   'stage.hint.cards': 'You start with cards. A bomb wipes a whole line!',
   'stage.hint.allClear': 'Empty every cell. The cross card clears a row and a column.',
   // 1.4.0

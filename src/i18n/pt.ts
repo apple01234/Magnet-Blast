@@ -366,7 +366,7 @@ export const pt: Dict = {
   'stage.hint.lines': 'Preencha os buracos para fechar linhas. Limpe 3!',
   'stage.hint.bomb': 'Coloque um N vermelho ao lado de um S azul e bum.',
   'stage.hint.push': 'Polos iguais se empurram. Jogue blocos para fora!',
-  'stage.hint.needle': "As agulhas giram e depois apontam para o ímã mais próximo a 2 casas, até outra agulha.",
+  'stage.hint.needle': "As agulhas giram e depois apontam para um N ou S a 2 casas. Duas agulhas só reagem se as pontas se tocarem.",
   'stage.hint.cards': 'Você começa com cartas. A bomba apaga uma linha inteira!',
   'stage.hint.allClear': 'Esvazie todas as casas. A cruz apaga uma linha e uma coluna.',
   // 1.4.0

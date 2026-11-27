@@ -365,7 +365,7 @@ export const fr: Dict = {
   'stage.hint.lines': 'Comble les trous pour finir les lignes. Efface-en 3 !',
   'stage.hint.bomb': 'Un N rouge contre un S bleu, et ça explose.',
   'stage.hint.push': 'Les pôles identiques se repoussent. Pousse les blocs dehors !',
-  'stage.hint.needle': "Les aiguilles tournent puis visent l’aimant le plus proche à 2 cases, même une autre aiguille.",
+  'stage.hint.needle': "Les aiguilles tournent puis visent un N ou un S à 2 cases. Deux aiguilles ne réagissent que si leurs pointes se touchent.",
   'stage.hint.cards': 'Tu commences avec des cartes. La bombe efface une ligne entière !',
   'stage.hint.allClear': 'Vide toutes les cases. La croix efface une ligne et une colonne.',
   // 1.4.0

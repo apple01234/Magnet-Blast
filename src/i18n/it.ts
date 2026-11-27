@@ -366,7 +366,7 @@ export const it: Dict = {
   'stage.hint.lines': 'Riempi i vuoti per completare le righe. Eliminane 3!',
   'stage.hint.bomb': 'Metti una N rossa accanto a una S blu: BOOM!',
   'stage.hint.push': 'I poli uguali si respingono. Spingi i blocchi fuori dalla griglia!',
-  'stage.hint.needle': "Gli aghi girano e poi puntano al magnete più vicino entro 2 caselle, anche un altro ago.",
+  'stage.hint.needle': "Gli aghi girano e poi puntano a una N o S entro 2 caselle. Due aghi reagiscono solo se le punte si toccano.",
   'stage.hint.cards': 'Inizi con delle carte. Una bomba elimina un’intera linea!',
   'stage.hint.allClear': 'Svuota tutte le caselle. La Croce elimina una riga e una colonna.',
 

@@ -473,7 +473,7 @@ function chapterStages(): StageDef[] {
       '.8......',
       '....8...',
     ] }),
-    T(63, 26, 'lines', 10, [5, 9], { mag: 0.4, shape: 'floor', chain: 4 }),
+    T(63, 26, 'lines', 9, [5, 9], { mag: 0.4, shape: 'floor', chain: 4 }),
     T(64, 24, 'defuse', 3, [5, 9], { mag: 0.1, shape: 'stairs', fuse: [4, 9], cards: ['freeze'] }),
     T(65, 30, 'bombs', 3, [5, 9], { mag: 0.55, shape: 'scatter', chain: 4 }),
     T(66, 32, 'marks', 9, [5, 9], { mag: 0.15, shape: 'pillars', chain: 3, marks: 10 }),

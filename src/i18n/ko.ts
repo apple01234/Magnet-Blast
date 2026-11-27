@@ -365,7 +365,7 @@ export const ko: Dict = {
   'stage.hint.lines': '빈칸을 채워 줄을 완성하세요. 3줄을 지우면 성공!',
   'stage.hint.bomb': '빨간 N 옆에 파란 S를 붙이면 펑 터져요.',
   'stage.hint.push': '같은 극끼리는 밀어내요. 판 밖으로 날려 보세요!',
-  'stage.hint.needle': "바늘은 돌다가 2칸 안의 가장 가까운 자석을 따라가요. 다른 바늘도 자석이에요.",
+  'stage.hint.needle': "바늘은 돌다가 2칸 안의 N·S를 따라가요. 바늘끼리는 멈춘 끝이 맞닿을 때만 반응해요.",
   'stage.hint.cards': '카드를 들고 시작해요. 폭탄 카드는 한 줄을 통째로 지워요!',
   'stage.hint.allClear': '칸을 전부 비우세요. 십자 카드는 가로·세로 한 줄씩 지워요.',
   // 1.4.0

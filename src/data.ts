@@ -69,10 +69,11 @@ export const THAW_PTS = 40;
 export const STORM_MAKE = 3; // 자기 폭풍: 판에 바늘 자석이 없으면 일반 블록 몇 개를 바늘 자석으로 바꾸는지
 export const VORTEX_R = 2; // 소용돌이: 고른 칸 둘레 (2R+1)x(2R+1) 칸을 끌어당긴다
 export const LASER_BLOCK = 15; // 레이저: 대각선 두 줄에서 부순 블록 하나당 점수
-// 바늘 자석 (1.8.5, 모든 모드): 놓은 블록의 바늘은 무작위로 돌고, 줄이 지워지면 판의 바늘이 모두 다시 돈다.
-// 그 뒤 reach 칸(대각선 포함) 안의 가장 가까운 자성체(고정 극·다른 바늘)를 나침반처럼 따라 정렬한다. 바늘끼리도 서로 끌고 민다.
-// 전자석 카드의 강한 S 극은 strongReach 칸 안이면 먼저 따른다. ms = 정렬 시간, passes = 바늘끼리 자리 잡기를 되풀이하는 횟수
-export const COMPASS = { strongReach: 2, reach: 2, ms: 260, passes: 4 };
+// 바늘 자석 (1.8.6, 모든 모드): 놓은 블록의 바늘은 무작위로 돌고, 줄이 지워지면 판의 바늘이 모두 다시 돈다.
+// 그 뒤 reach 칸(대각선 포함) 안에 고정 극(N/S)이 있으면 가장 가까운 것을 나침반처럼 따라 정렬하고, 없으면 멈춘 방향 그대로다.
+// 바늘끼리는 서로 돌리지 않고, 멈춘 방향의 끝이 맞닿을 때만 끌거나(폭탄) 민다.
+// 전자석 카드의 강한 S 극은 strongReach 칸 안이면 먼저 따른다. ms = 정렬 시간
+export const COMPASS = { strongReach: 2, reach: 2, ms: 260 };
 // 핵분열 연쇄 반응: 이어진 같은 색 덩어리 n 개를 부수면 블록당 base + step·(n − 1) 점 (최대 max)
 export const FISSION = { base: 20, step: 5, max: 100, waveMs: 90 };
 export const MAGNETIZE_R = 1; // 자화: 고른 칸 둘레 (2R+1)x(2R+1)
