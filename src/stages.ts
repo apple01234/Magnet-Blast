@@ -238,7 +238,7 @@ export const STAGES: StageDef[] = [
   // 26~30
   S(26, 36, 'score', 8000, [6, 10]),
   S(27, 42, 'lines', 12, [5, 10], { mag: 0.3 }),
-  S(28, 20, 'allClear', 1, [11, 15], { mag: 0, special: 0, cards: ['reroll'], board: [
+  S(28, 24, 'allClear', 1, [11, 15], { mag: 0, special: 0, cards: ['reroll', 'cross'], board: [
     '........',
     '........',
     '........',
@@ -388,7 +388,7 @@ function chapterStages(): StageDef[] {
     T(32, 24, 'lines', 7, [5, 9], { mag: 0.2, shape: 'floor', ice: 5, drop: { ice: 0.12 } }),
     T(33, 24, 'color', 5, [5, 9], { mag: 0.15, color: 4, shape: 'floor', rows: 2, hint: 'stage.hint.color' }),
     T(34, 22, 'ice', 8, [5, 9], { mag: 0.1, shape: 'stairs', ice: 8 }),
-    T(35, 22, 'marks', 6, [4, 8], { mag: 0, shape: 'floor', rows: 2, marks: 6, hint: 'stage.hint.marks' }),
+    T(35, 26, 'marks', 5, [4, 8], { mag: 0, shape: 'floor', rows: 2, marks: 6, cards: ['cross'], hint: 'stage.hint.marks' }),
     T(36, 30, 'combo', 3, [5, 9], { mag: 0.1, shape: 'floor', rows: 2, ice: 4, drop: { ice: 0.1 } }),
     T(37, 28, 'ice', 12, [6, 10], { mag: 0.15, shape: 'floor', rows: 4, ice: 6, drop: { ice: 0.2 }, cards: ['thaw'] }),
     T(38, 26, 'color', 8, [5, 9], { mag: 0.15, color: 0, shape: 'floor', rows: 2, ice: 4, drop: { ice: 0.1 } }),
@@ -431,7 +431,7 @@ function chapterStages(): StageDef[] {
     T(55, 32, 'color', 12, [6, 10], { mag: 0.15, color: 1, shape: 'valley', paint: 2, special: 0.12, drop: { paint: 0.5 } }),
     T(56, 32, 'bombs', 5, [5, 9], { mag: 0.55, shape: 'pillars', stone: 2 }),
     T(57, 38, 'score', 7500, [6, 10], { mag: 0.25, shape: 'floor', ice: 3, stone: 2 }),
-    T(58, 32, 'stones', 8, [6, 10], { mag: 0.5, shape: 'floor', rows: 4, stone: 8, cards: ['bomb', 'hammer'] }),
+    T(58, 32, 'stones', 6, [6, 10], { mag: 0.5, shape: 'floor', rows: 4, stone: 8, cards: ['bomb', 'hammer'] }),
     T(59, 36, 'lines', 13, [6, 10], { mag: 0.2, shape: 'floor', ice: 4, paint: 2, special: 0.1, drop: { ice: 0.1, paint: 0.3 } }),
     T(60, 38, 'boss', 18, [6, 10], { mag: 0.4, shape: 'floor', stone: 2, hint: 'stage.hint.boss', boss: { id: 'golem', every: 4, acts: ['stone'] } }),
     // 챕터 4 · 사슬 공장 (61~80): 사슬, 시한폭탄
@@ -511,7 +511,7 @@ function chapterStages(): StageDef[] {
     T(88, 36, 'bombs', 5, [6, 10], { mag: 0.5, shape: 'center', stone: 2, chain: 2 }),
     T(89, 44, 'score', 9500, [6, 10], { mag: 0.3, shape: 'floor', ice: 3, stone: 2 }),
     T(90, 42, 'lines', 17, [6, 10], { mag: 0.25, shape: 'floor', ice: 4, stone: 2, bolt: 2, special: 0.1, drop: { bolt: 0.3 } }),
-    T(91, 32, 'stones', 8, [6, 10], { mag: 0.4, shape: 'scatter', stone: 8, bolt: 2, special: 0.1, drop: { bolt: 0.3 } }),
+    T(91, 32, 'stones', 6, [6, 10], { mag: 0.4, shape: 'scatter', stone: 8, bolt: 2, special: 0.1, drop: { bolt: 0.3 } }),
     T(92, 36, 'marks', 16, [6, 10], { mag: 0.15, shape: 'floor', rows: 2, marks: 16, ice: 4 }),
     T(93, 15, 'defuse', 6, [4, 7], { mag: 0.1, shape: 'floor', rows: 3, fuse: [6, 7], ice: 3, chain: 2, cards: ['freeze'] }),
     T(94, 36, 'ice', 18, [6, 10], { mag: 0.15, shape: 'stairs', ice: 10, drop: { ice: 0.2 } }),
@@ -520,7 +520,7 @@ function chapterStages(): StageDef[] {
     T(97, 44, 'score', 13000, [6, 10], { mag: 0.3, shape: 'scatter', stone: 3, ice: 3 }),
     T(98, 40, 'combo', 4, [6, 10], { mag: 0.1, shape: 'floor', rows: 2, ice: 4 }),
     T(99, 16, 'defuse', 7, [4, 7], { mag: 0.1, shape: 'floor', fuse: [7, 7], stone: 2, chain: 2, cards: ['freeze'] }),
-    T(100, 46, 'boss', 26, [6, 10], { mag: 0.3, shape: 'floor', ice: 2, stone: 2, chain: 2, cards: ['freeze', 'thaw'], hint: 'stage.hint.boss',
+    T(100, 46, 'boss', 22, [6, 10], { mag: 0.3, shape: 'floor', ice: 2, stone: 2, chain: 2, cards: ['freeze', 'thaw'], hint: 'stage.hint.boss',
       boss: { id: 'tyrant', every: 3, acts: ['stone', 'ice', 'chain', 'timer', 'flip'] } }),
   ];
 }
