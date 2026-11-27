@@ -182,7 +182,7 @@ export const it: Dict = {
   'tut.3t': 'I poli uguali si respingono',
   'tut.3b': 'Metti una N accanto a un’altra N: si spingono via.\nSpingi un blocco fuori per ottenere punti extra.',
   'tut.4t': 'Gli aghi magnetici girano',
-  'tut.4b': "L’ago gira quando posi il blocco e si ferma a caso.\nPosalo accanto alla S. Se la punta rossa guarda la S, esplode!",
+  'tut.4b': "L’ago gira quando posi il blocco, poi si orienta verso i magneti entro 2 caselle.\nLa punta rossa guarda la S. Posalo accanto alla S.",
   'tut.5t': 'Carte',
   'tut.5b': 'Completa delle linee per ottenere carte.\nTocca il martello, poi un blocco.',
   'tut.6t': 'Ci siamo!',
@@ -366,7 +366,7 @@ export const it: Dict = {
   'stage.hint.lines': 'Riempi i vuoti per completare le righe. Eliminane 3!',
   'stage.hint.bomb': 'Metti una N rossa accanto a una S blu: BOOM!',
   'stage.hint.push': 'I poli uguali si respingono. Spingi i blocchi fuori dalla griglia!',
-  'stage.hint.needle': 'Gli aghi girano quando posi i blocchi. Guarda dove si fermano.',
+  'stage.hint.needle': "Gli aghi girano e poi puntano al magnete più vicino entro 2 caselle, anche un altro ago.",
   'stage.hint.cards': 'Inizi con delle carte. Una bomba elimina un’intera linea!',
   'stage.hint.allClear': 'Svuota tutte le caselle. La Croce elimina una riga e una colonna.',
 

@@ -239,11 +239,12 @@ async function desktop(browser) {
 
   // 4) 척력 + 도미노 + 판 밖 파괴
   await hook(page, 'restart');
-  await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '....26##', EMPTY, EMPTY, EMPTY, EMPTY]);
+  // 1.8.5: 맞선 바늘은 서로를 따라 정렬해 붙으므로, 척력은 같은 고정 극으로 본다
+  await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '....nn##', EMPTY, EMPTY, EMPTY, EMPTY]);
   await hook(page, 'resolve');
   await idle(page);
   s = await state(page);
-  assert.strictEqual(s.board[3], '...2..6#');
+  assert.strictEqual(s.board[3], '...n..n#');
   assert.ok(s.score >= 150);
   assert.ok(s.runStats.shatter >= 1);
   console.log('  ✓ 척력 → 도미노 밀어내기 → 판 밖 파괴');
@@ -273,12 +274,12 @@ async function desktop(browser) {
 
   // 5) 대각선 척력
   await hook(page, 'restart');
-  await hook(page, 'setBoard', [EMPTY, EMPTY, '..3.....', '...7....', EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'setBoard', [EMPTY, EMPTY, '..n.....', '...n....', EMPTY, EMPTY, EMPTY, EMPTY]);
   await hook(page, 'resolve');
   await idle(page);
   s = await state(page);
-  assert.strictEqual(s.board[1][1], '3');
-  assert.strictEqual(s.board[4][4], '7');
+  assert.strictEqual(s.board[1][1], 'n');
+  assert.strictEqual(s.board[4][4], 'n');
   console.log('  ✓ 대각선(8방향) 척력');
 
   // 5-1) N/S 고정 극 블록
@@ -312,7 +313,7 @@ async function desktop(browser) {
 
   // 7) 자력 전환 카드
   await hook(page, 'restart');
-  // 1.8.2: 고정 극은 바늘을 돌리지 않는다
+  // 1.8.5: 바늘은 2칸 안의 고정 극을 나침반처럼 따른다
   await hook(page, 'setBoard', [EMPTY, '.0......', EMPTY, '...n....', EMPTY, '.....4..', EMPTY, EMPTY]);
   await hook(page, 'giveCard', 'magnet');
   await page.waitForTimeout(550);
@@ -321,10 +322,10 @@ async function desktop(browser) {
   s = await state(page);
   assert.strictEqual(s.hand.length, 0);
   assert.strictEqual(s.board[3][3], 's');
-  // 바늘은 뒤집힌 극을 따라 돌지 않고 방향 그대로
-  assert.strictEqual(s.board[1][1], '0');
-  assert.strictEqual(s.board[5][5], '4');
-  assert.ok(!s.log.includes('align'));
+  // 나침반: 뒤집혀 S 가 된 극을 두 바늘이 모두 바라본다
+  assert.strictEqual(s.board[1][1], '3');
+  assert.strictEqual(s.board[5][5], '7');
+  assert.ok(s.log.includes('align'));
   console.log('  ✓ 자력 전환 카드');
 
   // 8) 조커 카드 4종 버프
@@ -1608,38 +1609,52 @@ async function compassAndScience(browser) {
   await hook(page, 'start', 'normal');
   await waitState(page, 's => s.tray.length === 3');
 
-  // 1) 고정 극은 바늘을 돌리지 않는다 (1.8.2): 판의 바늘은 S 옆이어도 방향 그대로, 바늘끼리도 서로 끌지 않는다
+  // 1) 나침반 (1.8.5): 판의 바늘은 2칸 안의 가장 가까운 자성체를 따른다. 3칸 이상 떨어진 극은 보지 않는다
   await hook(page, 'restart');
-  await hook(page, 'setBoard', [EMPTY, EMPTY, '..s0s...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'setBoard', [EMPTY, EMPTY, '...0.s..', EMPTY, EMPTY, EMPTY, '0..s....', EMPTY]);
   await hook(page, 'resolve');
   await idle(page);
   let s = await state(page);
-  assert.strictEqual(s.board[2][3], '0', '양옆에 S 극이 붙어 있어도 바늘은 돌지 않음');
-  assert.ok(!s.log.includes('align'));
+  assert.strictEqual(s.board[2][3], '2', '2칸 옆 S 를 향해 동쪽(2)');
+  assert.strictEqual(s.board[6][0], '0', '3칸 떨어진 S 는 따르지 않음');
+  assert.ok(s.log.includes('align'));
+
+  // 1-1) 바늘끼리: 바늘의 빨간 끝 쪽은 N극, 꼬리 쪽은 S극으로 보인다. 2칸 떨어진 두 바늘은 한 줄로 서고(폭발 없음),
+  // 맞붙은 두 바늘은 N 끝이 상대의 S 꼬리를 향하도록 돌아 붙어 터진다
   await hook(page, 'restart');
-  await hook(page, 'setBoard', ['2.......', EMPTY, EMPTY, EMPTY, '....5...', EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, EMPTY, '..2.0...', EMPTY, EMPTY, EMPTY]);
   await hook(page, 'resolve');
   await idle(page);
   s = await state(page);
-  assert.strictEqual(s.board[0][0], '2');
-  assert.strictEqual(s.board[4][4], '5', '바늘끼리는 서로 끌지 않고 방향 그대로');
+  assert.strictEqual(s.board[4][2], '2');
+  assert.strictEqual(s.board[4][4], '2', '앞 바늘의 N 끝 쪽에 있는 바늘은 같은 방향으로 선다');
+  assert.strictEqual(s.runStats.bombs, 0);
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, EMPTY, '..20....', EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'resolve');
+  await idle(page);
+  s = await state(page);
+  assert.ok(s.runStats.bombs >= 1, '맞붙은 바늘끼리 끌어당겨 폭발');
+  assert.strictEqual(s.board[4][2], '.');
+  assert.strictEqual(s.board[4][3], '.');
+  console.log('  ✓ 나침반: 2칸 안 자성체를 따름, 바늘끼리 정렬·폭발');
 
-  // 1-1) 무작위 회전: 같은 판 난수면 늘 같은 결과, 난수가 다르면 놓을 때마다 방향이 달라진다 (S 바로 옆이어도)
+  // 1-2) 무작위 회전: 놓은 바늘은 돈 뒤, 2칸 안에 자성체가 있으면 늘 그쪽을, 없으면 놓을 때마다 다른 방향을 본다
   const runs = [];
   for (let k = 0; k < 2; k++) {
     await hook(page, 'restart');
     await hook(page, 'seed', 77);
-    await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '...s....', EMPTY, EMPTY, EMPTY, EMPTY]);
+    await hook(page, 'setBoard', Array(8).fill(EMPTY));
     await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ d: 0 }]]);
     await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 2, 3));
     await idle(page);
     s = await state(page);
     runs.push({ board: s.board, score: s.score });
   }
-  assert.deepStrictEqual(runs[0], runs[1]);
-  const free = new Set(), near = new Set();
+  assert.deepStrictEqual(runs[0], runs[1], '같은 판 난수면 같은 결과');
+  const free = new Set(), near = new Set(), far = new Set();
   for (let k = 0; k < 8; k++) {
-    for (const [rows, set] of [[Array(8).fill(EMPTY), free], [[EMPTY, EMPTY, EMPTY, EMPTY, '....s...', EMPTY, EMPTY, EMPTY], near]]) {
+    for (const [rows, set] of [[Array(8).fill(EMPTY), free], [[EMPTY, EMPTY, EMPTY, '....s...', EMPTY, EMPTY, EMPTY, EMPTY], near], [[EMPTY, EMPTY, EMPTY, '......s.', EMPTY, EMPTY, EMPTY, EMPTY], far]]) {
       await hook(page, 'restart');
       await hook(page, 'seed', 300 + k);
       await hook(page, 'setBoard', rows);
@@ -1647,30 +1662,33 @@ async function compassAndScience(browser) {
       await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 2, 3));
       await idle(page);
       s = await state(page);
-      assert.ok(s.log.includes('spin') && !s.log.includes('align'));
+      assert.ok(s.log.includes('spin'));
       set.add(s.board[3][2]);
     }
   }
   assert.ok(free.size >= 3, `자석 없는 판: 놓을 때마다 방향이 달라짐 ${[...free]}`);
-  assert.ok(near.size >= 3, `2칸 안의 S극도 따르지 않음 ${[...near]}`);
-  console.log(`  ✓ 무작위 회전: 고정 극을 따르지 않음, 같은 난수면 같은 결과, 놓을 때마다 달라짐 (${free.size}가지)`);
+  assert.deepStrictEqual([...near], ['2'], `2칸 옆 S 는 늘 따름 ${[...near]}`);
+  assert.ok(far.size >= 3, `4칸 떨어진 S 는 따르지 않음 ${[...far]}`);
+  console.log(`  ✓ 무작위 회전 뒤 나침반: 가까운 극은 늘 따르고, 없으면 무작위 (${free.size}가지)`);
 
-  // 2) 미리 보기: 무작위로 돌 바늘은 방향을 알 수 없으니 표시하지 않는다. 멈출 방향을 정해 두면(튜토리얼) 그 방향으로 반응
+  // 2) 미리 보기: 따라갈 자성체가 있으면 방향·폭발을 보여 주고 실제와 같다. 무작위로 멈출 바늘은 표시하지 않는다
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '....s...', EMPTY, EMPTY, EMPTY, EMPTY]);
   await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ d: 0 }]]);
-  const pred = await page.evaluate(() => window.__mbScene.g.compassPreview(window.__mbScene.g.tray[0], 3, 3));
-  assert.strictEqual(pred.needles.length, 0);
-  assert.strictEqual(pred.bombs.length, 0);
-  await page.evaluate(() => { window.__mbScene.g.spinTo = 2; });
+  let pred = await page.evaluate(() => window.__mbScene.g.compassPreview(window.__mbScene.g.tray[0], 0, 7));
+  assert.strictEqual(pred.needles.length, 0, '멀리 놓은 바늘은 방향을 모름');
+  pred = await page.evaluate(() => window.__mbScene.g.compassPreview(window.__mbScene.g.tray[0], 3, 3));
+  assert.strictEqual(pred.needles[0].d, 2);
+  assert.deepStrictEqual(pred.needles[0].src, [4, 3]);
+  assert.strictEqual(pred.bombs.length, 1);
   await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 3, 3));
   await idle(page);
   s = await state(page);
-  assert.strictEqual(s.runStats.bombs, 1, '동쪽(2)에서 멈춘 빨간 끝이 S와 맞닿아 폭발');
-  assert.strictEqual(await page.evaluate(() => window.__mbScene.g.spinTo), null, '정해 둔 방향은 한 번만');
-  console.log('  ✓ 미리 보기는 무작위 바늘을 숨김, 정해 둔 방향(튜토리얼)으로 반응');
+  assert.strictEqual(s.runStats.bombs, 1, '미리 보기대로 S와 맞닿아 폭발');
+  assert.strictEqual(await page.evaluate(() => window.__mbScene.g.spinTo), null);
+  console.log('  ✓ 나침반 미리 보기 = 실제 결과, 무작위 바늘은 숨김');
 
-  // 3) 자기 폭풍: 판의 바늘이 모두 무작위로 돈다
+  // 3) 자기 폭풍: 판의 바늘이 모두 무작위로 다시 돈다
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, '.0....4.', EMPTY, EMPTY, EMPTY, EMPTY, '.2......', EMPTY]);
   await hook(page, 'giveCard', 'storm');
@@ -1678,11 +1696,11 @@ async function compassAndScience(browser) {
   await clickCard(page, 0);
   await idle(page);
   s = await state(page);
-  assert.ok(s.log.includes('storm') && s.log.includes('spin') && !s.log.includes('align'), `폭풍 ${s.log}`);
+  assert.ok(s.log.includes('storm') && s.log.includes('spin'), `폭풍 ${s.log}`);
   console.log('  ✓ 자기 폭풍: 바늘 무작위 회전');
 
   // 4) 과학 카드 4종 + 레벨 강화
-  // 4-1) 자화 (magnetize): 3x3 일반 블록이 바늘이 되어 무작위로 돈다
+  // 4-1) 자화 (magnetize): 3x3 일반 블록이 바늘이 되어 돈 뒤 가까운 자성체(S·서로)를 따라 정렬한다
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, EMPTY, '..#s....', '..##....', EMPTY, EMPTY, EMPTY, EMPTY]);
   await hook(page, 'giveCard', 'magnetize');
@@ -1691,13 +1709,13 @@ async function compassAndScience(browser) {
   await waitState(page, 's => s.select');
   const magPrev = await page.evaluate(() => window.__mbScene.g.previewCard('magnetize', [2, 3]));
   assert.strictEqual(magPrev.cells.length, 3);
-  assert.strictEqual(magPrev.moves.length, 0, '새 바늘 방향은 미리 알 수 없음');
+  assert.ok(magPrev.moves.length >= 1, '자화 미리 보기에 S 를 따를 바늘 표시');
   await tapCell(page, 2, 3);
   await idle(page);
   s = await state(page);
-  assert.ok(s.log.includes('magnetize') && s.log.includes('spin'), `자화 ${s.log}`);
+  assert.ok(s.log.includes('magnetize') && s.log.includes('spin') && s.log.includes('align'), `자화 ${s.log}`);
 
-  // 4-2) 전자석 (electro): 둘레 2칸 바늘이 전자석(강한 S극)을 본다. 더 가까운 일반 S극은 바늘을 돌리지 않는다
+  // 4-2) 전자석 (electro): 둘레 2칸 바늘이 더 가까운 일반 극보다 전자석(강한 S극)을 먼저 본다
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '...#....', EMPTY, '...4....', '....s...', EMPTY]);
   await hook(page, 'giveCard', 'electro');
@@ -1710,7 +1728,7 @@ async function compassAndScience(browser) {
   await idle(page);
   s = await state(page);
   assert.strictEqual(s.board[3][3], 's');
-  assert.strictEqual(s.board[5][3], '0', '(4,6) 일반 S 가 아니라 2칸 위 전자석을 향해 0 방향');
+  assert.strictEqual(s.board[5][3], '0', '더 가까운 (4,6) 일반 S 대신 2칸 위 전자석을 향해 0 방향');
 
   // 얼음 전자석과 바늘이 대각선으로 붙어 터져도 살아남은 전자석은 자기 칸으로 돌아간다.
   await hook(page, 'restart');
@@ -1815,7 +1833,7 @@ async function compassAndScience(browser) {
     const e6 = await cardLevels(browser);
     console.log('피버·특수 블록·타임어택·미션');
     const e7 = await funFeatures(browser);
-    console.log('바늘 무작위 회전·과학 카드 4종');
+    console.log('바늘 회전·나침반·과학 카드 4종');
     const e8 = await compassAndScience(browser);
     assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3, ...e5, ...cardFx, ...e6, ...e7, ...e8], [], '런타임 예외·콘솔 에러 0건');
     console.log('  ✓ 런타임 예외·콘솔 에러 0건\n\nE2E 통과');

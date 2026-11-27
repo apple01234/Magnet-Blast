@@ -181,7 +181,7 @@ export const es: Dict = {
   'tut.3t': 'Polos iguales se empujan',
   'tut.3b': 'N junto a N: se empujan una casilla.\nSi sacas un bloque del tablero, puntos extra.',
   'tut.4t': 'Las agujas giran',
-  'tut.4b': "La aguja gira al soltarla y para al azar.\nSuéltala junto a la S. Si la punta roja mira a la S, ¡explotan!",
+  'tut.4b': "La aguja gira al soltarla y luego se orienta hacia los imanes a 2 casillas.\nLa punta roja apunta a la S. Suéltala junto a la S.",
   'tut.5t': 'Cartas',
   'tut.5b': 'Limpiar líneas te da cartas.\nToca el martillo y luego un bloque.',
   'tut.6t': '¡Listo!',
@@ -365,7 +365,7 @@ export const es: Dict = {
   'stage.hint.lines': 'Rellena los huecos para completar filas. ¡Limpia 3 líneas!',
   'stage.hint.bomb': 'Pon una N roja junto a una S azul y explota.',
   'stage.hint.push': 'Los polos iguales se empujan. ¡Saca bloques del borde!',
-  'stage.hint.needle': 'Los imanes de aguja giran al soltarlos. Mira dónde paran.',
+  'stage.hint.needle': "Las agujas giran y luego miran al imán más cercano a 2 casillas, incluso otra aguja.",
   'stage.hint.cards': 'Empiezas con cartas. ¡La bomba borra una línea entera!',
   'stage.hint.allClear': 'Vacía todas las casillas. La cruz borra una fila y una columna.',
   // 1.4.0

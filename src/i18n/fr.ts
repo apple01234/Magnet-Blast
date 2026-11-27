@@ -181,7 +181,7 @@ export const fr: Dict = {
   'tut.3t': 'Les mêmes pôles se repoussent',
   'tut.3b': 'Un N à côté d’un N : ils se poussent d’une case.\nUn bloc éjecté du plateau rapporte un bonus.',
   'tut.4t': 'Les aiguilles tournent',
-  'tut.4b': "L’aiguille tourne quand tu la poses et s’arrête au hasard.\nPose-la à côté du S. Si la pointe rouge vise le S, ça explose !",
+  'tut.4b': "L’aiguille tourne quand tu la poses, puis s’oriente vers les aimants à 2 cases.\nLa pointe rouge vise le S. Pose-la à côté du S.",
   'tut.5t': 'Les cartes',
   'tut.5b': 'Effacer des lignes rapporte des cartes.\nTouche le marteau, puis un bloc.',
   'tut.6t': "C'est tout !",
@@ -365,7 +365,7 @@ export const fr: Dict = {
   'stage.hint.lines': 'Comble les trous pour finir les lignes. Efface-en 3 !',
   'stage.hint.bomb': 'Un N rouge contre un S bleu, et ça explose.',
   'stage.hint.push': 'Les pôles identiques se repoussent. Pousse les blocs dehors !',
-  'stage.hint.needle': 'Les aimants à aiguille tournent une fois posés. Regarde où ils s’arrêtent.',
+  'stage.hint.needle': "Les aiguilles tournent puis visent l’aimant le plus proche à 2 cases, même une autre aiguille.",
   'stage.hint.cards': 'Tu commences avec des cartes. La bombe efface une ligne entière !',
   'stage.hint.allClear': 'Vide toutes les cases. La croix efface une ligne et une colonne.',
   // 1.4.0

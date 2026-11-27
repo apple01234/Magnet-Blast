@@ -112,30 +112,42 @@ function laserArea(x: number, y: number): BoardCell[] {
   return out.sort((a, b) => Math.abs(a[0] - x) - Math.abs(b[0] - x));
 }
 
-type PoleCell = { fixed: Pole | null; strong?: boolean; dying?: boolean } | null;
-// 전자석: (x, y) 의 바늘이 가리킬 방향. COMPASS.strongReach 칸 안에 전자석(strong)이 있으면 N 끝이 가장 가까운 것을 향한다.
-// 거리가 같은 전자석이 여럿이면 힘을 더하고, 서로 상쇄되거나 가까운 전자석이 없으면 cur 그대로. src = 따라간 전자석(여럿이면 첫째)
-// 1.8.2: 보통 고정 극(N/S)은 바늘을 돌리지 않는다. 바늘은 무작위로 돌아 멈춘 방향으로만 반응한다
-export function compassDir(board: PoleCell[][], x: number, y: number, cur: number): { d: number; src: BoardCell | null } {
-  let best = Infinity;
+type PoleCell = { fixed: Pole | null; strong?: boolean; dying?: boolean; mag?: { d: number } | null } | null;
+// 나침반 (1.8.5): (x, y) 의 바늘이 가리킬 방향. COMPASS.reach 칸(대각선 포함) 안의 가장 가까운 자성체를 따른다.
+// 자성체 = 고정 극(N/S) + 다른 바늘. 바늘은 빨간 끝(N)이 향한 쪽에서는 N극, 꼬리 쪽에서는 S극으로 보이고 바로 옆(직각)에서는 극이 없다.
+// N 끝은 S 를 향하고 N 에서는 반대쪽을 본다. 거리가 같으면 힘을 더하고, 상쇄되거나 가까운 자성체가 없으면 cur 그대로.
+// 전자석(strong)이 COMPASS.strongReach 칸 안에 있으면 그쪽만 본다. src = 따라간 자성체(여럿이면 첫째), pole = 그 자성체가 이쪽에 보이는 극
+export function compassDir(board: PoleCell[][], x: number, y: number, cur: number): { d: number; src: BoardCell | null; pole: Pole | null } {
+  let best = Infinity, strongNear = false;
   const near: [number, number, Pole][] = [];
   for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
     const b = board[yy][xx];
-    if (!b || !b.fixed || !b.strong || b.dying || (xx === x && yy === y)) continue;
-    if (Math.max(Math.abs(xx - x), Math.abs(yy - y)) > COMPASS.strongReach) continue;
+    if (!b || b.dying || (xx === x && yy === y)) continue;
+    let pole = b.fixed;
+    if (!pole && b.mag) {
+      const [ux, uy] = DIRS[b.mag.d], dot = (x - xx) * ux + (y - yy) * uy;
+      pole = dot > 0 ? 'N' : dot < 0 ? 'S' : null;
+    }
+    if (!pole) continue;
+    const cheb = Math.max(Math.abs(xx - x), Math.abs(yy - y));
+    const strong = !!b.strong && !!b.fixed && cheb <= COMPASS.strongReach;
+    if (strongNear && !strong) continue;
+    if (!strong && cheb > COMPASS.reach) continue;
     const dist = (xx - x) ** 2 + (yy - y) ** 2;
+    if (strong && !strongNear) { strongNear = true; best = Infinity; near.length = 0; }
     if (dist < best) { best = dist; near.length = 0; }
-    if (dist === best) near.push([xx, yy, b.fixed]);
+    if (dist === best) near.push([xx, yy, pole]);
   }
-  if (!near.length) return { d: cur, src: null };
+  if (!near.length) return { d: cur, src: null, pole: null };
   let vx = 0, vy = 0;
   for (const [xx, yy, pole] of near) {
     const len = Math.sqrt(best), k = pole === 'S' ? 1 : -1;
     vx += k * (xx - x) / len; vy += k * (yy - y) / len;
   }
-  if (Math.hypot(vx, vy) < 1e-6) return { d: cur, src: [near[0][0], near[0][1]] };
+  const src: BoardCell = [near[0][0], near[0][1]];
+  if (Math.hypot(vx, vy) < 1e-6) return { d: cur, src, pole: near[0][2] };
   const d = ((Math.round(Math.atan2(vx, -vy) / (Math.PI / 4)) % 8) + 8) % 8;
-  return { d, src: [near[0][0], near[0][1]] };
+  return { d, src, pole: near[0][2] };
 }
 
 function vortexArea(cx: number, cy: number, radius = VORTEX_R): BoardCell[] {
@@ -610,18 +622,28 @@ export class MagnetGame {
     return out;
   }
 
-  // 전자석 정렬: 전자석 둘레의 바늘이 그쪽을 따라 짧은 쪽으로 돈다. 결과는 늘 같다
+  // 나침반 정렬: 바늘이 2칸 안의 자성체(고정 극·다른 바늘)를 따라 짧은 쪽으로 돈다. 바늘끼리 서로 영향을 주므로
+  // 위에서부터 차례로 몇 번 되풀이해 자리를 잡는다(같은 판이면 결과도 늘 같다)
   async align() {
+    const start = new Map<Block, { from: number; d0: number }>();
+    for (const row of this.board) for (const b of row) if (b?.mag && !b.dying) start.set(b, { from: b.mag.angle, d0: b.mag.d });
+    for (let pass = 0; pass < COMPASS.passes; pass++) {
+      let changed = false;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const b = this.board[y][x];
+        if (!b?.mag || b.dying) continue;
+        const { d } = compassDir(this.board, x, y, b.mag.d);
+        if (d !== b.mag.d) { b.mag.d = d; changed = true; }
+      }
+      if (!changed) break;
+    }
     const items: { b: Block; from: number; to: number; d: number }[] = [];
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const b = this.board[y][x];
-      if (!b?.mag || b.dying) continue;
-      const { d } = compassDir(this.board, x, y, b.mag.d);
-      const from = b.mag.angle;
+    for (const [b, { from, d0 }] of start) {
+      const d = b.mag!.d;
       let delta = (d * Math.PI / 4 - from) % (Math.PI * 2);
       if (delta > Math.PI) delta -= Math.PI * 2;
       if (delta < -Math.PI) delta += Math.PI * 2;
-      if (b.mag.d === d && Math.abs(delta) < 1e-3) continue;
+      if (d0 === d && Math.abs(delta) < 1e-3) continue;
       items.push({ b, from, to: from + delta, d });
     }
     if (!items.length) return;
@@ -659,17 +681,30 @@ export class MagnetGame {
       if (b.ice > 0) b.ice--;
       else board[y][x] = null;
     }
-    const needles: { x: number; y: number; d: number; src: BoardCell | null; mine: boolean; turned: boolean }[] = [];
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const b = board[y][x];
-      if (!b?.mag) continue;
-      const { d, src } = compassDir(board, x, y, b.mag.d);
-      const mine = placed.has(b);
-      // 무작위로 돌 바늘(놓은 블록, 줄이 지워지면 판 전체) 중 따라갈 전자석이 없는 것은 방향을 알 수 없다 → 표시·폭발 예상에서 뺀다
-      if (!src && (mine || cleared.size)) { b.mag = null; continue; }
-      if (!mine && d === b.mag.d) continue;
-      needles.push({ x, y, d, src, mine, turned: d !== b.mag.d });
-      b.mag = { d, angle: d * Math.PI / 4 };
+    // 무작위로 돌 바늘(놓은 블록, 줄이 지워지면 판 전체)은 방향을 모른다: 따라갈 자성체가 2칸 안에 있을 때만 방향이 정해진다.
+    // 끝내 방향을 모르는 바늘은 표시·폭발 예상과 다른 바늘의 자성체에서 뺀다
+    const cells: [number, number, Block][] = [];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const b = board[y][x]; if (b?.mag) cells.push([x, y, b]); }
+    const orig = new Map(cells.map(([, , b]) => [b, b.mag!.d]));
+    for (const [, , b] of cells) if (placed.has(b) || cleared.size) b.mag = null;
+    const srcOf = new Map<Block, { src: BoardCell; pole: Pole | null }>();
+    for (let pass = 0; pass < COMPASS.passes; pass++) {
+      let changed = false;
+      for (const [x, y, b] of cells) {
+        const { d, src, pole } = compassDir(board, x, y, b.mag?.d ?? 0);
+        if (src) srcOf.set(b, { src, pole });
+        if (!b.mag && !src) continue;
+        if (b.mag?.d !== d) { b.mag = { d, angle: d * Math.PI / 4 }; changed = true; }
+      }
+      if (!changed) break;
+    }
+    const needles: { x: number; y: number; d: number; src: BoardCell | null; pole: Pole | null; mine: boolean; turned: boolean }[] = [];
+    for (const [x, y, b] of cells) {
+      if (!b.mag) continue;
+      const mine = placed.has(b), turned = b.mag.d !== orig.get(b);
+      if (!mine && !turned) continue;
+      const via = srcOf.get(b);
+      needles.push({ x, y, d: b.mag.d, src: via?.src ?? null, pole: via?.pole ?? null, mine, turned });
     }
     return { needles, bombs: this.attractPairsOn(board) };
   }

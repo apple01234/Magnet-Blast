@@ -1643,7 +1643,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       if (nd.src) {
         const to = mid(nd.src[0], nd.src[1]);
         const len = Math.hypot(to.x - at.x, to.y - at.y), ux = (to.x - at.x) / len, uy = (to.y - at.y) / len;
-        const color = g.board[nd.src[1]][nd.src[0]]?.fixed === 'N' ? C.red : C.blue;
+        const color = nd.pole === 'N' ? C.red : C.blue;
         const shift = (this.clock / 30) % 16;
         for (let t0 = CS * 0.32 + shift; t0 < len - CS * 0.32; t0 += 16) {
           const t1 = Math.min(t0 + 8, len - CS * 0.32);

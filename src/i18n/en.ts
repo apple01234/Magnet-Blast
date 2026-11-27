@@ -180,7 +180,7 @@ export const en = {
   'tut.3t': 'Same poles push',
   'tut.3b': 'Put an N next to an N and they shove apart.\nKnock a block off the board for bonus points.',
   'tut.4t': 'Needle magnets spin',
-  'tut.4b': "A needle spins when you drop it and stops at random.\nPlace it next to the S. If the red tip faces the S, they snap.",
+  'tut.4b': "A needle spins when you drop it, then turns to magnets within 2 cells.\nThe red tip points to the S. Place it next to the S.",
   'tut.5t': 'Cards',
   'tut.5b': 'Clearing lines earns cards.\nTap the hammer, then tap a block.',
   'tut.6t': "That's it!",
@@ -364,7 +364,7 @@ export const en = {
   'stage.hint.lines': 'Fill the gaps to finish rows. Clear 3 lines!',
   'stage.hint.bomb': 'Put a red N next to a blue S and it blows up.',
   'stage.hint.push': 'Same poles shove apart. Push blocks off the edge!',
-  'stage.hint.needle': 'Needle magnets spin when dropped. Watch where they stop.',
+  'stage.hint.needle': "Needles spin, then turn to the nearest magnet within 2 cells, even another needle.",
   'stage.hint.cards': 'You start with cards. A bomb wipes a whole line!',
   'stage.hint.allClear': 'Empty every cell. The cross card clears a row and a column.',
   // 1.4.0

@@ -181,7 +181,7 @@ export const id: Dict = {
   'tut.3t': 'Kutub sama saling dorong',
   'tut.3b': 'N di sebelah N bakal saling dorong satu kotak.\nBlok yang keluar papan dapat bonus.',
   'tut.4t': 'Jarum magnet berputar',
-  'tut.4b': "Jarum muter waktu ditaruh, lalu berhenti secara acak.\nTaruh di sebelah S. Kalau ujung merah menghadap S, meledak!",
+  'tut.4b': "Jarum muter waktu ditaruh, lalu menghadap magnet dalam 2 kotak.\nUjung merah menunjuk S. Taruh di sebelah S.",
   'tut.5t': 'Kartu',
   'tut.5b': 'Hapus baris buat dapat kartu.\nTap palu, lalu tap bloknya.',
   'tut.6t': 'Udah!',
@@ -365,7 +365,7 @@ export const id: Dict = {
   'stage.hint.lines': 'Isi celah untuk melengkapi baris. Hapus 3 baris!',
   'stage.hint.bomb': 'Taruh N merah di samping S biru, lalu meledak.',
   'stage.hint.push': 'Kutub sama saling dorong. Lempar blok keluar papan!',
-  'stage.hint.needle': 'Magnet jarum berputar saat ditaruh. Lihat ke mana ia berhenti.',
+  'stage.hint.needle': "Jarum berputar, lalu menghadap magnet terdekat dalam 2 kotak, termasuk jarum lain.",
   'stage.hint.cards': 'Kamu mulai dengan kartu. Bom menghapus satu baris penuh!',
   'stage.hint.allClear': 'Kosongkan semua petak. Kartu silang menghapus satu baris dan kolom.',
   // 1.4.0

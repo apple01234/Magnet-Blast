@@ -182,7 +182,7 @@ export const pt: Dict = {
   'tut.3t': 'Polos iguais se empurram',
   'tut.3b': 'N do lado de N: os dois se empurram uma casa.\nBloco que cai pra fora vale bônus.',
   'tut.4t': 'Agulhas giram',
-  'tut.4b': "A agulha gira quando você solta e para ao acaso.\nSolte ao lado do S. Se a ponta vermelha apontar para o S, explode!",
+  'tut.4b': "A agulha gira quando você solta e depois se vira para ímãs a até 2 casas.\nA ponta vermelha aponta para o S. Solte ao lado do S.",
   'tut.5t': 'Cartas',
   'tut.5b': 'Limpar linhas dá cartas.\nToque no martelo e depois num bloco.',
   'tut.6t': 'Pronto!',
@@ -366,7 +366,7 @@ export const pt: Dict = {
   'stage.hint.lines': 'Preencha os buracos para fechar linhas. Limpe 3!',
   'stage.hint.bomb': 'Coloque um N vermelho ao lado de um S azul e bum.',
   'stage.hint.push': 'Polos iguais se empurram. Jogue blocos para fora!',
-  'stage.hint.needle': 'Ímãs de agulha giram ao cair. Veja onde param.',
+  'stage.hint.needle': "As agulhas giram e depois apontam para o ímã mais próximo a 2 casas, até outra agulha.",
   'stage.hint.cards': 'Você começa com cartas. A bomba apaga uma linha inteira!',
   'stage.hint.allClear': 'Esvazie todas as casas. A cruz apaga uma linha e uma coluna.',
   // 1.4.0
