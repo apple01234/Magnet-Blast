@@ -179,7 +179,7 @@ export class TitleScene extends Phaser.Scene {
       root.add(text(this, x, 1186, label, 18, C.text, { font: BODY, bold: true, maxW: 128 }));
     });
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
-    root.add(text(this, 40, 1256, 'v1.8.3', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    root.add(text(this, 40, 1256, 'v1.8.4', 16, C.dim, { origin: [0, 0.5], font: BODY }));
     if (!profile.langChosen) showLanguage();
     else if (isMenuTourActive()) refreshGuide();
     else if (profile.tutorialDone && loginPending()) this.time.delayedCall(reduced() ? 0 : 350, () => openLogin(this, redraw));
