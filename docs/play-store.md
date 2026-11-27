@@ -1,6 +1,6 @@
 # Google Play 등록 정보 모음 · 등록 방법
 
-패키지 `com.magnetblast.game` · 버전 1.6.1 (versionCode 28) · 무료 + 광고 + 인앱 구매
+패키지 `com.magnetblast.game` · 버전 1.8.1 (versionCode 41) · 무료 + 광고 + 인앱 구매
 
 ## 0. 준비물 (파일 위치)
 

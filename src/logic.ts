@@ -1,7 +1,7 @@
 // 마그넷 블라스트 규칙 + 턴 진행 (렌더링과 분리).
 // 연출은 Fx 인터페이스로 요청만 하고, 화면 쪽(GameScene)이 그린다. 좌표는 모두 '칸' 단위.
 import {
-  N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, SCORE, CHAIN_STEP, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
+  N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, FIXED_SHARE_PLAY, SCORE, CHAIN_STEP, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
   CARD_INFO, CARD_TYPES, CARD_PROGRESSION, CARD_RARITY, cardDropChance, cardRarityWeights, CARD_BAG, SHAPES, SHAPE_LIST, RANKED_SHAPES, SHAPE_LIST_V1, DEAL, CLUTCH, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, JOKER_CLEAR_CHANCE, perkTier, keepChance, type CardType, type JokerOutcome,
   FEVER, SPECIAL, TIME_ATTACK, STORM_MAKE, VORTEX_R, LASER_BLOCK, HAZARD, ZEN, SITUATIONAL, FREEZE, THAW_PTS, COMPASS, FISSION, MAGNETIZE_R,
 } from './data';
@@ -116,14 +116,17 @@ type PoleCell = { fixed: Pole | null; strong?: boolean; dying?: boolean } | null
 // 나침반: (x, y) 의 바늘이 가리킬 방향. N 끝은 가장 가까운 고정 극을 향한다(S 는 끌고, N 은 밀어서 반대쪽).
 // 거리가 같은 자석이 여럿이면 힘을 더하고, 서로 상쇄되거나 판에 고정 극이 없으면 cur 그대로.
 // 전자석(strong)이 COMPASS.strongReach 칸 안에 있으면 그쪽만 본다. src = 따라간 자석(여럿이면 첫째)
-export function compassDir(board: PoleCell[][], x: number, y: number, cur: number): { d: number; src: BoardCell | null } {
+// reach: 이 칸 수(대각선 포함)보다 먼 고정 극은 보지 않는다 (자유 회전 모드)
+export function compassDir(board: PoleCell[][], x: number, y: number, cur: number, reach = Infinity): { d: number; src: BoardCell | null } {
   let best = Infinity, strongNear = false;
   const near: [number, number, Pole][] = [];
   for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
     const b = board[yy][xx];
     if (!b || !b.fixed || b.dying || (xx === x && yy === y)) continue;
-    const strong = !!b.strong && Math.max(Math.abs(xx - x), Math.abs(yy - y)) <= COMPASS.strongReach;
+    const cheb = Math.max(Math.abs(xx - x), Math.abs(yy - y));
+    const strong = !!b.strong && cheb <= COMPASS.strongReach;
     if (strongNear && !strong) continue;
+    if (!strong && cheb > reach) continue;
     const dist = (xx - x) ** 2 + (yy - y) ** 2;
     if (strong && !strongNear) { strongNear = true; best = Infinity; near.length = 0; }
     if (dist < best) { best = dist; near.length = 0; }
@@ -346,7 +349,7 @@ export class MagnetGame {
       if (this.rand() >= p) continue;
       // 바늘은 같은 블록의 고정 극 옆에 두지 않는다 (놓자마자 제 블록끼리 붙어 터지지 않게)
       const touches = (f: (o: PieceCell) => boolean) => cells.some((o) => o !== c && f(o) && Math.abs(o.x - c.x) <= 1 && Math.abs(o.y - c.y) <= 1);
-      if (this.rand() >= FIXED_SHARE) { const dir = this.randInt(8); if (!touches((o) => !!o.fixed)) c.d = dir; continue; }
+      if (this.rand() >= (this.freeSpin() ? FIXED_SHARE_PLAY : FIXED_SHARE)) { const dir = this.randInt(8); if (!touches((o) => !!o.fixed)) c.d = dir; continue; }
       if (!touches((o) => !!o.fixed || o.d != null)) c.fixed = pole;
     }
     // 가끔 한 칸이 특수 블록이 된다 (자석 성질은 없앤다)
@@ -579,6 +582,35 @@ export class MagnetGame {
   }
   private someBlock(f: (b: Block) => boolean) { return this.board.some((r) => r.some((b) => !!b && f(b))); }
 
+  // 자유 회전 (1.8.1): 스테이지·튜토리얼 밖에서는 바늘이 무작위로 돌고, 가까운 고정 극만 따라간다
+  freeSpin() { return this.mode !== 'stage' && this.mode !== 'tutorial'; }
+  compassReach() { return this.freeSpin() ? COMPASS.reach : Infinity; }
+
+  // 룰렛: 바늘이 두세 바퀴 돌다가 8방향 중 하나에 멈춘다 (판 난수라 일일 도전은 모두 같은 결과)
+  async spin(blocks: Block[]) {
+    if (!blocks.length) return;
+    this.evlog.push('spin');
+    const TAU = Math.PI * 2;
+    const items = blocks.map((b) => {
+      const from = b.mag!.angle, d = this.randInt(8);
+      const to = d * Math.PI / 4 + TAU * (Math.floor(from / TAU) + 2 + this.randInt(2));
+      return { b, from, to, d, ms: 300 + this.rand() * 200 };
+    });
+    const total = Math.max(...items.map((it) => it.ms));
+    const lead = items.reduce((a, b) => (b.ms > a.ms ? b : a));
+    let lastStep: number | null = null;
+    this.spinning++;
+    await this.fx.tween(total, (p) => {
+      const t = p * total;
+      for (const it of items) it.b.mag!.angle = it.from + (it.to - it.from) * easeOut(Math.min(1, t / it.ms));
+      // 룰렛 틱: 가장 오래 도는 바늘이 45°를 넘을 때마다
+      const step = Math.floor(lead.b.mag!.angle / (Math.PI / 4));
+      if (step !== lastStep) { lastStep = step; this.fx.play('tick'); }
+    });
+    this.spinning--;
+    for (const it of items) { it.b.mag!.d = it.d; it.b.mag!.angle = it.d * Math.PI / 4; }
+  }
+
   allMagnets() {
     const out: Block[] = [];
     for (const row of this.board) for (const b of row) if (b && b.mag) out.push(b);
@@ -591,7 +623,7 @@ export class MagnetGame {
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const b = this.board[y][x];
       if (!b?.mag || b.dying) continue;
-      const { d } = compassDir(this.board, x, y, b.mag.d);
+      const { d } = compassDir(this.board, x, y, b.mag.d, this.compassReach());
       const from = b.mag.angle;
       let delta = (d * Math.PI / 4 - from) % (Math.PI * 2);
       if (delta > Math.PI) delta -= Math.PI * 2;
@@ -635,11 +667,14 @@ export class MagnetGame {
       else board[y][x] = null;
     }
     const needles: { x: number; y: number; d: number; src: BoardCell | null; mine: boolean; turned: boolean }[] = [];
+    const reach = this.compassReach();
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const b = board[y][x];
       if (!b?.mag) continue;
-      const { d, src } = compassDir(board, x, y, b.mag.d);
+      const { d, src } = compassDir(board, x, y, b.mag.d, reach);
       const mine = placed.has(b);
+      // 자유 회전: 무작위로 돌 바늘(놓은 블록, 줄이 지워지면 판 전체) 중 따라갈 극이 없는 것은 방향을 알 수 없다 → 표시·폭발 예상에서 뺀다
+      if (this.freeSpin() && !src && (mine || cleared.size)) { b.mag = null; continue; }
       if (!mine && d === b.mag.d) continue;
       needles.push({ x, y, d, src, mine, turned: d !== b.mag.d });
       b.mag = { d, angle: d * Math.PI / 4 };
@@ -979,6 +1014,7 @@ export class MagnetGame {
     this.runStats.maxCombo = Math.max(this.runStats.maxCombo, this.combo);
     if (this.combo >= 2) { this.fx.banner(t('g.combo', { n: this.combo }), 'combo'); this.fx.buzz(); }
     this.fx.statsChanged();
+    if (this.freeSpin()) await this.spin(this.allMagnets().filter((b) => !b.dying));
     await this.align();
     return true;
   }
@@ -1056,7 +1092,9 @@ export class MagnetGame {
       const had = !this.boardEmpty();
       const stats: TurnStats = { clears: 0, attracts: 0, oob: 0, chain: 0 };
       // 놓아서 줄이 완성되면 바늘이 돌기 전에 줄부터 지운다. 그 뒤 바늘이 모두 가장 가까운 자석을 따라 정렬
-      await this.clearFullLines(stats);
+      // 자유 회전: 줄을 못 지웠으면 놓은 블록의 바늘만 무작위로 돈다 (지웠으면 clearFullLines 에서 판 전체가 돈다)
+      const alive = new Set(this.board.flat());
+      if (!(await this.clearFullLines(stats)) && this.freeSpin()) await this.spin(placed.filter((b) => b.mag && alive.has(b)));
       await this.cascade(stats);
       this.awardCards(stats);
       if (had) this.checkAllClear();
@@ -1626,7 +1664,7 @@ export class MagnetGame {
         for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
           const b = sim[yy][xx];
           if (!b?.mag) continue;
-          const { d, src } = compassDir(sim, xx, yy, b.mag.d);
+          const { d, src } = compassDir(sim, xx, yy, b.mag.d, this.compassReach());
           b.mag = { d, angle: d * Math.PI / 4 };
           if (src && cells.some(([cx, cy]) => cx === xx && cy === yy)) moves.push({ from: [xx, yy], to: src });
         }
@@ -1640,7 +1678,7 @@ export class MagnetGame {
         const near = this.boardCells((b) => !!b.mag).filter(([xx, yy]) => !(xx === x && yy === y) && Math.max(Math.abs(xx - x), Math.abs(yy - y)) <= COMPASS.strongReach);
         for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
           const b = sim[yy][xx];
-          if (b?.mag) { const { d } = compassDir(sim, xx, yy, b.mag.d); b.mag = { d, angle: d * Math.PI / 4 }; }
+          if (b?.mag) { const { d } = compassDir(sim, xx, yy, b.mag.d, this.compassReach()); b.mag = { d, angle: d * Math.PI / 4 }; }
         }
         return { valid: true, anchor, cells: [anchor, ...near], moves: near.map((from) => ({ from, to: anchor })), bombs: this.attractPairsOn(sim).flat() };
       }

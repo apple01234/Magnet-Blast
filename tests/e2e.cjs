@@ -96,9 +96,10 @@ async function desktop(browser) {
     g.score = 0;
     return { fixed, rot, bad };
   });
-  assert.ok(mix.fixed > mix.rot * 1.3, `고정 극 ${mix.fixed} vs 회전 자석 ${mix.rot}`);
+  // 1.8.1: 일반 모드는 바늘 자석이 더 자주 나온다 (특수 칸의 30% → 50%, 고정 극 옆에는 바늘을 두지 않아 실제로는 비슷하거나 조금 많음)
+  assert.ok(mix.rot > mix.fixed * 0.9 && mix.rot < mix.fixed * 1.8, `고정 극 ${mix.fixed} vs 바늘 자석 ${mix.rot}`);
   assert.strictEqual(mix.bad, 0, '블록 안 고정 극 규칙');
-  console.log(`  ✓ 고정 극 비율 > 회전 자석 (${mix.fixed} : ${mix.rot})`);
+  console.log(`  ✓ 바늘 자석 비율 상향 (고정 극 ${mix.fixed} : 바늘 ${mix.rot})`);
 
   const cards = await page.evaluate(() => {
     const scene = window.__mbScene, g = scene.g;
@@ -311,7 +312,8 @@ async function desktop(browser) {
 
   // 7) 자력 전환 카드
   await hook(page, 'restart');
-  await hook(page, 'setBoard', ['0.......', EMPTY, EMPTY, '...n....', EMPTY, EMPTY, EMPTY, '.......4']);
+  // 1.8.1: 일반 모드의 바늘은 고정 극이 2칸 안에 있을 때만 따라간다
+  await hook(page, 'setBoard', [EMPTY, '.0......', EMPTY, '...n....', EMPTY, '.....4..', EMPTY, EMPTY]);
   await hook(page, 'giveCard', 'magnet');
   await page.waitForTimeout(550);
   await clickCard(page, 0);
@@ -320,8 +322,8 @@ async function desktop(browser) {
   assert.strictEqual(s.hand.length, 0);
   assert.strictEqual(s.board[3][3], 's');
   // 나침반: 뒤집혀 S 가 된 극을 두 바늘이 모두 바라본다
-  assert.strictEqual(s.board[0][0], '3');
-  assert.strictEqual(s.board[7][7], '7');
+  assert.strictEqual(s.board[1][1], '3');
+  assert.strictEqual(s.board[5][5], '7');
   assert.ok(s.log.includes('align'));
   console.log('  ✓ 자력 전환 카드');
 
@@ -1567,9 +1569,9 @@ async function funFeatures(browser) {
   await waitFn(page, "mb => mb.scenes().includes('Missions')");
   const mtx = await hook(page, 'texts');
   assert.ok(mtx.includes("Today's Missions") && mtx.filter((x) => x === '0/' + ms[0].goal.toLocaleString('en-US')).length >= 1, mtx.join('|'));
-  // 'games' 미션은 2판 해 둔 것으로
+  // 'games' 미션은 2판 해 둔 것으로, 'stage'(스테이지 성공) 미션은 이 판에서 채울 수 없으니 다 채운 것으로
   const p0 = await hook(page, 'profile');
-  await hook(page, 'setProfile', { missions: { ...p0.missions, progress: ids.map((id) => (id === 'games' ? 2 : 0)) } });
+  await hook(page, 'setProfile', { missions: { ...p0.missions, progress: ms.map((m) => (m.id === 'games' ? 2 : m.id === 'stage' ? m.goal : 0)) } });
   const mode = ids.includes('daily') ? 'daily' : ids.includes('time') || ids.includes('timeLines') ? 'time' : 'normal';
   await hook(page, 'start', mode);
   await waitState(page, `s => s.mode === "${mode}" && s.tray.length === 3`);
@@ -1629,22 +1631,38 @@ async function compassAndScience(browser) {
   await idle(page);
   assert.strictEqual((await state(page)).board[2][3], '1', '동거리 북·동 S 합산 → NE(1)');
 
+  // 상쇄·무인력은 판에 이미 있는 바늘로 본다 (1.8.1: 놓은 바늘은 먼저 무작위로 돌기 때문)
   await hook(page, 'restart');
-  await hook(page, 'setBoard', [EMPTY, EMPTY, '.s...s..', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
-  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ d: 0 }]]);
-  await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 3, 2));
+  await hook(page, 'setBoard', [EMPTY, EMPTY, '.s.0.s..', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'resolve');
   await idle(page);
   assert.strictEqual((await state(page)).board[2][3], '0', '정반대 동거리 S 상쇄 → 현재 방향 유지');
 
   await hook(page, 'restart');
-  await hook(page, 'setBoard', ['2.......', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
-  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ d: 5 }]]);
-  await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 4, 4));
+  await hook(page, 'setBoard', ['2.......', EMPTY, EMPTY, EMPTY, '....5...', EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'resolve');
   await idle(page);
   let s = await state(page);
   assert.strictEqual(s.board[0][0], '2');
   assert.strictEqual(s.board[4][4], '5', '바늘끼리는 서로 끌지 않고 방향 그대로');
   console.log('  ✓ 나침반 규칙: 반복성, 동거리 합산·상쇄, 바늘끼리 무인력');
+
+  // 1-1) 자유 회전 (1.8.1): 놓은 바늘은 무작위로 돌고, 2칸 안에 고정 극이 있을 때만 그 극을 따른다
+  const free = new Set(), far = new Set();
+  for (let k = 0; k < 8; k++) {
+    for (const [rows, set] of [[Array(8).fill(EMPTY), free], [[EMPTY, EMPTY, EMPTY, '......s.', EMPTY, EMPTY, EMPTY, EMPTY], far]]) {
+      await hook(page, 'restart');
+      await hook(page, 'seed', 300 + k);
+      await hook(page, 'setBoard', rows);
+      await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ d: 0 }]]);
+      await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 2, 3));
+      await idle(page);
+      set.add((await state(page)).board[3][2]);
+    }
+  }
+  assert.ok(free.size >= 3, `자석 없는 판: 놓을 때마다 방향이 달라짐 ${[...free]}`);
+  assert.ok(far.size >= 3, `4칸 떨어진 S극은 따르지 않음 ${[...far]}`);
+  console.log(`  ✓ 자유 회전: 놓은 바늘 무작위 (${free.size}가지), 먼 극은 무시`);
 
   // 2) 나침반 미리 보기 = 실제 결과 (줄 완성 + 얼음 고정 극 유지 포함)
   await hook(page, 'restart');

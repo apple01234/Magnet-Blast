@@ -7,7 +7,8 @@ export const COLOR_COUNT = 8;
 export const GOLD = '#ffc83d';
 // 칸이 특수 칸(회전 자석 또는 고정 극)이 될 확률 = min(0.6, 0.3 × 2^(점수/4000))
 export const MAG = { base: 0.25, max: 0.45, scoreFor2x: 6000 }; // 1.4.2 쉽게: 0.3 → 0.6 (4000점마다 2배) 에서 낮춤
-export const FIXED_SHARE = 0.7; // 특수 칸 중 N/S 고정 극이 차지하는 몫. 나머지가 회전 자석
+export const FIXED_SHARE = 0.7; // 특수 칸 중 N/S 고정 극이 차지하는 몫. 나머지가 회전 자석 (스테이지·튜토리얼: 검증한 블록 순서를 지킨다)
+export const FIXED_SHARE_PLAY = 0.5; // 1.8.1: 그 밖의 모드는 바늘 자석을 더 자주 (특수 칸의 30% → 50%)
 export const SCORE = { cell: 1, line: 100, bomb: 300, bombBlock: 20, oob: 150, gold: 50, overload: 2000, hammer: 50, colorBlock: 30, allClear: 2000, ice: 25, stone: 60, defuse: 120, bolt: 25 }; // allClear: 판을 모두 비우면
 export const CHAIN_STEP = 0.5; // 자석 연쇄 n단계 득점 배율 = 1 + 0.5·(n−1)
 export const HAND_MAX = 5;
@@ -69,7 +70,9 @@ export const STORM_MAKE = 3; // 자기 폭풍: 판에 바늘 자석이 없으면
 export const VORTEX_R = 2; // 소용돌이: 고른 칸 둘레 (2R+1)x(2R+1) 칸을 끌어당긴다
 export const LASER_BLOCK = 15; // 레이저: 대각선 두 줄에서 부순 블록 하나당 점수
 // 나침반 (1.8.0): 바늘 자석의 N 끝은 가장 가까운 고정 극을 향한다 (S 는 끌고 N 은 민다). 전자석은 strongReach 칸 안이면 먼저 따른다
-export const COMPASS = { strongReach: 2, ms: 260 };
+// 1.8.1 자유 회전 (스테이지·튜토리얼 제외): 놓은 블록의 바늘은 예전처럼 무작위로 돌고, 줄이 지워지면 판의 바늘이 모두 다시 돈다.
+// 그 뒤 고정 극이 reach 칸(대각선 포함) 안에 있는 바늘만 나침반처럼 그 극을 따라 정렬한다. 스테이지·튜토리얼은 판 전체를 보는 1.8.0 규칙
+export const COMPASS = { strongReach: 2, ms: 260, reach: 2 };
 // 핵분열 연쇄 반응: 이어진 같은 색 덩어리 n 개를 부수면 블록당 base + step·(n − 1) 점 (최대 max)
 export const FISSION = { base: 20, step: 5, max: 100, waveMs: 90 };
 export const MAGNETIZE_R = 1; // 자화: 고른 칸 둘레 (2R+1)x(2R+1)
