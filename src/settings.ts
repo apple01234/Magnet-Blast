@@ -66,6 +66,13 @@ export function openLanguage(scene: Phaser.Scene, onPicked: () => void) {
     btn.setName(`lang-${l.code}`);
     m.box.add(btn);
   });
+  // 바깥 여백을 누르면 지금 언어 그대로 닫는다 (처음 켰을 때도 다시 묻지 않는다)
+  m.onOutside(() => {
+    profile.langChosen = true;
+    save();
+    m.close();
+    onPicked();
+  });
   return m;
 }
 

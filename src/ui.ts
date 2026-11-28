@@ -204,7 +204,15 @@ export function modal(scene: Phaser.Scene, w: number, h: number, depth = 100) {
   }
   dim.setAlpha(0);
   scene.tweens.add({ targets: dim, alpha: 1, duration: 160 });
-  return { layer, box, close() { layer.destroy(); } };
+  return {
+    layer, box, close() { layer.destroy(); },
+    // 창 바깥(어두운 여백)을 누르면 onOutside. 창 안의 빈 곳을 누른 건 무시한다
+    onOutside(fn: () => void) {
+      dim.on('pointerdown', (p: Phaser.Input.Pointer) => {
+        if (Math.abs(p.worldX - vw / 2) > w / 2 || Math.abs(p.worldY - vh / 2) > h / 2) fn();
+      });
+    },
+  };
 }
 
 // 위에서 떨어지는 노란 딱지 (업적 등)

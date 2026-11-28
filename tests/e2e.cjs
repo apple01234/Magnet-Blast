@@ -598,6 +598,18 @@ async function desktop(browser) {
   await waitFn(page, "mb => mb.scenes().includes('Title')");
   await clickButton(page, 'langOpen');
   await clickButton(page, `lang-${lang0}`);
+  // 언어 창: 창 안의 빈 곳을 누르면 그대로, 바깥 여백을 누르면 언어를 바꾸지 않고 닫힌다
+  await clickButton(page, 'langOpen');
+  await waitFn(page, "mb => mb.button('lang-ko')");
+  await page.waitForTimeout(450);
+  const [l0, l1] = await page.evaluate(() => [window.__mb.button('lang-en'), window.__mb.button('lang-zh')]);
+  const unit = Math.abs(l1.x - l0.x) / 300, left = Math.min(l0.x, l1.x);
+  await page.mouse.click(left - 155 * unit, l0.y);
+  await page.waitForTimeout(200);
+  assert.ok(await hook(page, 'button', 'lang-ko'), '창 안의 빈 곳을 눌러도 언어 창은 그대로');
+  await page.mouse.click(left - 190 * unit, l0.y); // 창 왼쪽 테두리 바로 바깥 (게임 화면 안)
+  await waitFn(page, "mb => !mb.button('lang-ko')");
+  assert.strictEqual(await hook(page, 'lang'), lang0, '바깥을 눌러 닫으면 언어는 그대로');
   await hook(page, 'setSkin', 'classic');
   await hook(page, 'go', 'Title');
   await waitFn(page, "mb => mb.bgm().join() === 'bgm_classic_title'", 15000);
