@@ -260,7 +260,8 @@ export class MagnetGame {
       this.hand = [...(this.stage.cards ?? [])];
       if (this.stage.boss) this.bossIn = this.stage.boss.every;
     }
-    if (mode === 'normal') this.tray = ['i30', 'l30', 'o20'].map((key) => this.makePiece(key, { magnets: false }));
+    // 일반 모드 첫 손은 자석 없는 블록 3개 (모양은 판마다 무작위. 빈 판이라 셋 다 놓을 수 있다)
+    if (mode === 'normal') this.tray = [0, 1, 2].map(() => this.makePiece(undefined, { magnets: false }));
     else this.refillTray();
   }
 

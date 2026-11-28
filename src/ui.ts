@@ -77,6 +77,8 @@ export function fitText(t: Phaser.GameObjects.Text, maxW: number, size: number) 
 }
 export function text(scene: Phaser.Scene, x: number, y: number, str: string, size: number, color = C.text, o: TextOpts = {}) {
   const F = fontFor(o);
+  // 번지지 않은 잉크 그림자. 만들 때 함께 넣어야 글자 텍스처를 한 번 덜 올린다
+  const sd = o.shadow ? (typeof o.shadow === 'number' ? o.shadow : Math.max(2, Math.round(size * 0.06))) : 0;
   const t = scene.add.text(x, y, str, {
     fontFamily: F.family, fontSize: `${size}px`, color, align: o.align ?? 'center',
     // rtl 옵션은 쓰지 않는다: Phaser 4 에서 켜면 글자가 캔버스 밖에 그려진다. 아랍 문자 방향·연결은 브라우저가 처리
@@ -86,9 +88,8 @@ export function text(scene: Phaser.Scene, x: number, y: number, str: string, siz
     lineSpacing: o.lineSpacing ?? 0,
     resolution: 2,
     padding: { x: 4, y: 6 },
+    shadow: sd ? { offsetX: sd, offsetY: sd, color: hex(C.ink), blur: 0, stroke: true, fill: true } : undefined,
   });
-  // 번지지 않은 잉크 그림자
-  if (o.shadow) { const d = typeof o.shadow === 'number' ? o.shadow : Math.max(2, Math.round(size * 0.06)); t.setShadow(d, d, hex(C.ink), 0, true, true); }
   t.setOrigin(...(o.origin ?? [0.5, 0.5]));
   if (o.maxW) { fitText(t, o.maxW, size); t.setData('fit', [o.maxW, size]); }
   return t;
@@ -98,6 +99,20 @@ export function roundRect(g: Phaser.GameObjects.Graphics, x: number, y: number, 
   g.fillStyle(fill, alpha);
   g.fillRoundedRect(x, y, w, h, r);
   return g;
+}
+
+// 움직이지 않는 Graphics 를 한 번만 텍스처로 구워 Image 로 바꾼다. Graphics 는 그리기 명령을 매 프레임 다시 처리해서
+// 휴대폰에서 무겁다. (x, y, w, h) = 구울 영역(g 의 좌표), 화면 배율(ZOOM)만큼 크게 구워 선명하게 둔다. g 는 없어진다
+let baked = 0;
+export function bakeGraphics(scene: Phaser.Scene, g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number) {
+  const key = `baked-${++baked}`;
+  const tex = scene.textures.addDynamicTexture(key, Math.ceil(w * ZOOM), Math.ceil(h * ZOOM))!;
+  g.setScale(ZOOM);
+  tex.draw(g, -x * ZOOM, -y * ZOOM).render();
+  g.destroy();
+  const img = scene.add.image(x, y, key).setOrigin(0).setScale(1 / ZOOM);
+  img.once('destroy', () => scene.textures.remove(key));
+  return img;
 }
 
 // 잉크 테두리 상자 + 오른쪽 아래로 어긋난 그림자

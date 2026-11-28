@@ -14,7 +14,7 @@ import { ACHIEVEMENTS, checkAchievements, ctxFrom, achName, addRun } from '../ac
 import { Backdrop } from '../backdrop';
 import { openSettings } from '../settings';
 import { Tutorial } from '../tutorial';
-import { DW, C, FONT, BODY, text, button, modal, toast, inkBox, inkOn, hex, reduced, lowSpec, fmt, easeOut, setupView, type Button } from '../ui';
+import { DW, C, FONT, BODY, text, button, modal, toast, inkBox, inkOn, hex, reduced, lowSpec, fmt, easeOut, setupView, bakeGraphics, type Button } from '../ui';
 import { t, lang, type Key } from '../i18n';
 import { submitScore, type ScoreSubmission } from '../ranking';
 import { levelOf, gainCardXp } from '../cards';
@@ -386,6 +386,8 @@ export class GameScene extends Phaser.Scene implements Fx {
       bg.fillRoundedRect(this.cellX(x) + 3, this.cellY(y) + 3, CS - 6, CS - 6, 6);
     }
     for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bg.fillStyle(C.rivet).fillCircle(sx * (BS / 2 - 6), sy * (BS / 2 - 6), 3);
+    // 칸 64개짜리 판은 판마다 바뀌지 않으니 한 번 구워 둔다 (테두리 선 반 굵기·그림자까지 넉넉히)
+    const plate = bakeGraphics(this, bg, -BS / 2 - 4, -BS / 2 - 4, BS + 9 + 8, BS + 9 + 8);
     this.preview = this.add.graphics();
     this.compassFx = this.add.graphics();
     this.blockLayer = this.add.container(0, 0);
@@ -395,7 +397,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.textLayer = this.add.container(0, 0);
     this.bannerLayer = this.add.container(0, 0);
     this.cardBoardFx = this.add.graphics();
-    this.boardC.add([bg, this.preview, this.blockLayer, this.compassFx, this.flashRect, this.fxLayer, this.textLayer, this.bannerLayer, this.cardBoardFx]);
+    this.boardC.add([plate, this.preview, this.blockLayer, this.compassFx, this.flashRect, this.fxLayer, this.textLayer, this.bannerLayer, this.cardBoardFx]);
   }
 
   private buildTray() {

@@ -70,7 +70,18 @@ async function desktop(browser) {
   // 0) 시작 상태 + 자석 확률 스케일링 (25% → 최대 45%)
   let s = await state(page);
   assert.deepStrictEqual(s.board, Array(8).fill(EMPTY));
-  assert.deepStrictEqual(s.tray, ['i30', 'l30', 'o20']);
+  assert.strictEqual(s.tray.filter(Boolean).length, 3);
+  // 첫 블록 3개는 판마다 달라야 한다 (예전에는 늘 i30·l30·o20 으로 같았음)
+  const openings = new Set();
+  for (let k = 0; k < 6; k++) {
+    await hook(page, 'restart');
+    await page.waitForTimeout(5);
+    openings.add((await state(page)).tray.join(','));
+    assert.ok(await page.evaluate(() => window.__mbScene.g.tray.every((p) => p.cells.every((c) => !c.fixed && c.d == null))), '첫 손은 자석 없음');
+  }
+  assert.ok(openings.size >= 3, `시작 블록이 판마다 달라짐 ${[...openings].join(' / ')}`);
+  await hook(page, 'restart');
+  s = await state(page);
   assert.ok(await page.evaluate(() => window.__mbScene.g.tray.every((p) => p.cells.every((c) => !c.fixed && c.d == null))));
   assert.ok(s.hand.length === 0 && s.score === 0);
   assert.ok(Math.abs(s.magnetChance - 0.25) < 1e-9);
