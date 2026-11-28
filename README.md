@@ -181,7 +181,7 @@ npm run cap:sync   # 빌드해서 android/ios 에 복사
 - 앱 ID `com.magnetblast.game` (`capacitor.config.ts`, `android/app/build.gradle`). 한 번 올리면 못 바꿉니다
 - 개인정보 처리방침: `public/privacy.html` → https://magnet-blast-pi.vercel.app/privacy.html (연락처 copycats0324@gmail.com). 이 주소가 `src/config.ts` 의 `PRIVACY_URL` 에 들어 있어 설정 창에 버튼이 있고, 스토어 등록 화면에도 같은 주소를 넣습니다
 - 유럽 사용자 동의: AdMob 콘솔 → 개인정보 보호 및 메시지에서 GDPR 메시지를 만들어 두면 앱이 첫 실행 때 동의 창을 띄웁니다 (코드는 이미 들어 있음). iOS 추적 허용 창도 같은 곳에서 켭니다
-- 웹 광고: 웹사이트는 Google 애드센스(`ca-pub-5263248284705534`, AdMob 과 다른 계정)를 씁니다. 애드센스 코드는 사이트 확인이 되도록 `index.html`의 head 에 그대로 두되, 바로 앞에서 `pauseAdRequests = 1` 로 광고 요청을 멈춰 두었다가 튜토리얼과 메뉴 안내를 마치거나 건너뛰면 풀어 줍니다(`src/monetization.ts`). 앱 빌드(`npm run build:app`, `cap:sync`가 씀)에서는 `vite.config.ts`가 이 태그를 지웁니다(앱 WebView 에 애드센스를 넣는 것은 정책 위반). 앱용 파일을 만들 때 `npm run build` 대신 꼭 `cap:sync` 를 쓰세요. 사이트 확인용 메타 태그와 `public/ads.txt` 가 들어 있습니다. 광고 위치는 애드센스 콘솔의 자동 광고 설정을 따르고, 유럽 동의 창은 애드센스 → 개인정보 보호 및 메시지에서 만듭니다
+- 웹 광고: 웹사이트는 Google 애드센스(`ca-pub-5675573589406258`, 앱 AdMob 과 같은 계정. 2026-11-28 에 5263248284705534 에서 바꿈)를 씁니다. 애드센스 코드는 사이트 확인이 되도록 `index.html`의 head 에 그대로 두되, 바로 앞에서 `pauseAdRequests = 1` 로 광고 요청을 멈춰 두었다가 튜토리얼과 메뉴 안내를 마치거나 건너뛰면 풀어 줍니다(`src/monetization.ts`). 앱 빌드(`npm run build:app`, `cap:sync`가 씀)에서는 `vite.config.ts`가 이 태그를 지웁니다(앱 WebView 에 애드센스를 넣는 것은 정책 위반). 앱용 파일을 만들 때 `npm run build` 대신 꼭 `cap:sync` 를 쓰세요. 사이트 확인용 메타 태그와 `public/ads.txt` 가 들어 있습니다. 광고 위치는 애드센스 콘솔의 자동 광고 설정을 따르고, 유럽 동의 창은 애드센스 → 개인정보 보호 및 메시지에서 만듭니다
 
 ## 코드
 
