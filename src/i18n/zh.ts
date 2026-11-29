@@ -298,6 +298,8 @@ export const zh: Dict = {
   'skin.pixel': '8位像素',
   'skin.tidal': '深海玻璃',
   'skin.ink': '水墨',
+  'skin.sakura': '樱花学园',
+  'skin.holo': '全息偶像',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': '燃起来了',
   'ach.fever_first.d': '首次触发狂热',
@@ -493,6 +495,8 @@ export const zh: Dict = {
   'ach.weekly1.d': '完成一局每周挑战',
   'ach.zen_long.n': '内心平静',
   'ach.zen_long.d': '禅模式一局放下 150 个方块',
+  'ach.skin6.n': '衣橱收藏家',
+  'ach.skin6.d': '拥有6款皮肤',
   'ach.titleHint': '点击已解锁的成就，即可佩戴为称号',
   'ach.titleNow': '称号：{n}',
   'ach.titleTag': '称号',

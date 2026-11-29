@@ -1,5 +1,5 @@
 // 블록 스킨. 색 순서는 스킨끼리 같아야 한다 (컬러 폭탄이 색 번호로 판정함)
-export type SkinStyle = 'tile' | 'neon' | 'candy' | 'metal' | 'gem' | 'phonk' | 'magical' | 'pixel' | 'ink' | 'tidal';
+export type SkinStyle = 'tile' | 'neon' | 'candy' | 'metal' | 'gem' | 'phonk' | 'magical' | 'pixel' | 'ink' | 'tidal' | 'sakura' | 'holo';
 // 화면 테마: 스킨을 바꾸면 배경·보드·패널·버튼 색도 같이 바뀐다
 export interface Theme {
   paper: number; paper2: number; card: number; ink: number; // 배경, 진한 배경, 패널, 테두리·그림자
@@ -63,6 +63,16 @@ export const SKINS: Skin[] = [
     colors: ['#c8372d', '#de7a2c', '#e2b23a', '#4f9a5a', '#3a6ea8', '#7a4f9a', '#d0628f', '#2f9a92'],
     theme: { paper: 0xf2e9d4, paper2: 0xe2d4b6, card: 0xfbf6ea, ink: 0x1a1714, text: '#1a1714', dim: '#7d7262', light: '#fbf6ea', plate: 0x3a332c, cellA: 0xe9dec4, cellB: 0xe3d7bb, rivet: 0xc8372d, red: 0xc8372d, blue: 0x2f4f7a, yellow: 0xd9a63a, green: 0x4f8a5a, grid: 0x1a1714 },
     voice: { wave: 'triangle', pitch: 0.9, rate: 0.95, bell: true, pentatonic: true } },
+  // 벚꽃 학원 (1.9.0): 분홍 교실 칠판빛 보드, 흰 테두리 에나멜 배지 블록과 벚꽃. 파스텔 곡을 빌려 쓴다
+  { id: 'sakura', price: 1800, style: 'sakura', music: 'pastel',
+    colors: ['#e8475f', '#f28a3c', '#f2c230', '#5cb874', '#4a8fe0', '#9467d6', '#ec6fb4', '#2fb5a6'],
+    theme: { paper: 0xfbecef, paper2: 0xf2d6de, card: 0xfff8fa, ink: 0x4a2838, text: '#4a2838', dim: '#9c7282', light: '#fff8fa', plate: 0x3e5a4c, cellA: 0x4a6a59, cellB: 0x456454, rivet: 0xf6b8cc, red: 0xe8475f, blue: 0x4a7fd0, yellow: 0xf2c230, green: 0x4fae6c, grid: 0xc9577e },
+    voice: { wave: 'sine', pitch: 1.25, rate: 1.08, bell: true, pentatonic: true } },
+  // 홀로그램 아이돌 (1.9.0): 밤의 무대, 무지갯빛 필름 블록과 반짝이·하트. 네온 곡을 빌려 쓴다
+  { id: 'holo', price: 2200, style: 'holo', music: 'neon',
+    colors: ['#ff3346', '#ff9330', '#ffd84a', '#3fe08f', '#3fa2ff', '#9a66ff', '#ff62e6', '#2fe3d0'],
+    theme: { paper: 0x16112b, paper2: 0x2b2152, card: 0x241a47, ink: 0x07040f, text: '#fdf0ff', dim: '#b0a2d8', light: '#fdf0ff', plate: 0x0c0920, cellA: 0x1b1638, cellB: 0x181332, rivet: 0xff8fe0, red: 0xff4f7b, blue: 0x5a8dff, yellow: 0xffd84a, green: 0x3fd08a, grid: 0x9a7cff },
+    voice: { wave: 'triangle', pitch: 1.2, rate: 1.1, bell: true } },
 ];
 
 export const skinById = (id: string) => SKINS.find((s) => s.id === id) || SKINS[0];

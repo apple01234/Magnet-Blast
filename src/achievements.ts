@@ -25,6 +25,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'daily1', reward: 50, test: (c) => c.dailyDone },
   { id: 'daily7', reward: 300, test: (c) => c.streak >= 7 },
   { id: 'skin', reward: 50, test: (c) => c.skins >= 2 },
+  { id: 'skin6', reward: 300, test: (c) => c.skins >= 6 },
   { id: 'fever_first', reward: 30, test: (c) => c.totals.fevers >= 1 },
   { id: 'chest10', reward: 80, test: (c) => c.totals.chests >= 10 },
   { id: 'prism5', reward: 100, test: (c) => c.totals.prisms >= 5 },

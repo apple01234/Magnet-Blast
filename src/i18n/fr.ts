@@ -298,6 +298,8 @@ export const fr: Dict = {
   'skin.pixel': 'Pixel 8 bits',
   'skin.tidal': 'Verre abyssal',
   'skin.ink': 'Encre de Chine',
+  'skin.sakura': 'Académie Sakura',
+  'skin.holo': 'Idole hologramme',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'Ça chauffe',
   'ach.fever_first.d': 'Déclenche la fièvre pour la 1re fois',
@@ -493,6 +495,8 @@ export const fr: Dict = {
   'ach.weekly1.d': 'Termine un défi hebdo',
   'ach.zen_long.n': 'Paix intérieure',
   'ach.zen_long.d': 'Pose 150 blocs en une partie Zen',
+  'ach.skin6.n': 'Garde-robe',
+  'ach.skin6.d': 'Possède 6 skins',
   'ach.titleHint': 'Touche un badge débloqué pour le porter comme titre',
   'ach.titleNow': 'Titre : {n}',
   'ach.titleTag': 'TITRE',

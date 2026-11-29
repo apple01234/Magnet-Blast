@@ -299,6 +299,8 @@ export const hi: Dict = {
   'skin.pixel': '8-बिट पिक्सेल',
   'skin.tidal': 'गहरे सागर का काँच',
   'skin.ink': 'स्याही चित्र',
+  'skin.sakura': 'साकुरा अकादमी',
+  'skin.holo': 'होलोग्राम आइडल',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'आग लगा दी',
   'ach.fever_first.d': 'पहली बार फ़ीवर चालू करो',
@@ -494,6 +496,8 @@ export const hi: Dict = {
   'ach.weekly1.d': 'एक वीकली चैलेंज पूरा करो',
   'ach.zen_long.n': 'मन की शांति',
   'ach.zen_long.d': 'एक ज़ेन गेम में 150 ब्लॉक रखो',
+  'ach.skin6.n': 'अलमारी',
+  'ach.skin6.d': '6 स्किन पाओ',
   'ach.titleHint': 'खुली उपलब्धि पर टैप करो, उसे टाइटल बना लो',
   'ach.titleNow': 'टाइटल: {n}',
   'ach.titleTag': 'टाइटल',

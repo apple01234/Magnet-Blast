@@ -1528,16 +1528,19 @@ export class MagnetGame {
     fx.pulse(0x26a345, 0.45);
     fx.ring(cx + 0.5, cy + 0.5, VORTEX_R + 0.8, 0x7dffb0);
     fx.ring(cx + 0.5, cy + 0.5, 1.1, 0xffffff);
-    const moved: [Block, number, number][] = [];
-    for (const { from: [x, y], to: [nx, ny] } of this.vortexMoves(cx, cy)) {
-      const b = this.board[y][x]!;
-      this.board[ny][nx] = b;
-      this.board[y][x] = null;
-      moved.push([b, x - nx, y - ny]);
-    }
-    await fx.tween(320, (p) => {
-      const e = easeOut(p);
-      for (const [b, dx, dy] of moved) { b.ox = dx * (1 - e); b.oy = dy * (1 - e); b.rot = Math.sin(p * Math.PI) * 0.7; }
+    // 여러 칸을 움직이므로 모두 들어낸 뒤 한꺼번에 놓는다
+    const moves = this.vortexMoves(cx, cy);
+    const moved: [Block, number, number][] = moves.map(({ from: [x, y], to: [nx, ny] }) => [this.board[y][x]!, x - nx, y - ny]);
+    for (const { from: [x, y] } of moves) this.board[y][x] = null;
+    moves.forEach(({ to: [nx, ny] }, i) => { this.board[ny][nx] = moved[i][0]; });
+    // 소용돌이처럼 휘어 들어온다: 남은 거리 벡터를 조금씩 돌린다
+    await fx.tween(420, (p) => {
+      const e = easeOut(p), a = (1 - e) * 0.9;
+      for (const [b, dx, dy] of moved) {
+        b.ox = (dx * Math.cos(a) - dy * Math.sin(a)) * (1 - e);
+        b.oy = (dx * Math.sin(a) + dy * Math.cos(a)) * (1 - e);
+        b.rot = Math.sin(p * Math.PI) * 1.1;
+      }
     });
     for (const [b] of moved) { b.ox = b.oy = 0; b.rot = 0; }
     if (moved.length) { fx.play('land'); fx.shake(5); fx.burst(cx + 0.5, cy + 0.5, [0x7dffb0, 0xffffff, 0x26a345], 30, 1); }
@@ -1638,17 +1641,36 @@ export class MagnetGame {
     return moves;
   }
 
+  // 1.9.0: 한 칸만 당기던 것은 막히면 거의 안 움직여서, 빈칸이 없을 때까지 여러 번 당긴다.
+  // 대각선이 막히면 가로·세로로 돌아서라도 가운데에 가까워진다. 가운데 칸도 채운다. 돌·사슬은 그대로
   private vortexMoves(cx: number, cy: number): CardMove[] {
     const occupied = this.board.map((row) => row.slice());
+    const from = new Map<Block, BoardCell>();
+    const cheb = (x: number, y: number) => Math.max(Math.abs(x - cx), Math.abs(y - cy));
+    const manh = (x: number, y: number) => Math.abs(x - cx) + Math.abs(y - cy);
+    const area: BoardCell[] = [[cx, cy], ...vortexArea(cx, cy)];
+    for (let pass = 0; pass < VORTEX_R * 3; pass++) {
+      let moved = false;
+      for (const [x, y] of area) {
+        const b = occupied[y][x];
+        if (!b || b.dying || b.chain || b.stone || (x === cx && y === cy)) continue;
+        const sx = Math.sign(cx - x), sy = Math.sign(cy - y);
+        const steps: BoardCell[] = [[x + sx, y + sy]];
+        if (sx && sy) steps.push(...(Math.abs(cx - x) >= Math.abs(cy - y) ? [[x + sx, y], [x, y + sy]] : [[x, y + sy], [x + sx, y]]) as BoardCell[]);
+        const step = steps.find(([nx, ny]) => !occupied[ny][nx]
+          && (cheb(nx, ny) < cheb(x, y) || (cheb(nx, ny) === cheb(x, y) && manh(nx, ny) < manh(x, y))));
+        if (!step) continue;
+        if (!from.has(b)) from.set(b, [x, y]);
+        occupied[step[1]][step[0]] = b;
+        occupied[y][x] = null;
+        moved = true;
+      }
+      if (!moved) break;
+    }
     const moves: CardMove[] = [];
-    for (const [x, y] of vortexArea(cx, cy)) {
-      const b = occupied[y][x];
-      if (!b || b.dying || b.chain) continue;
-      const nx = x + Math.sign(cx - x), ny = y + Math.sign(cy - y);
-      if (occupied[ny][nx]) continue;
-      occupied[ny][nx] = b;
-      occupied[y][x] = null;
-      moves.push({ from: [x, y], to: [nx, ny] });
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const b = occupied[y][x], src = b && from.get(b);
+      if (src && (src[0] !== x || src[1] !== y)) moves.push({ from: src, to: [x, y] });
     }
     return moves;
   }

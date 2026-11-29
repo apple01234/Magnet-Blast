@@ -298,6 +298,8 @@ export const ja: Dict = {
   'skin.pixel': '8ビットドット',
   'skin.tidal': '深海ガラス',
   'skin.ink': '水墨',
+  'skin.sakura': '桜の学園',
+  'skin.holo': 'ホログラムアイドル',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': '燃えてきた',
   'ach.fever_first.d': '初めてフィーバー発動',
@@ -493,6 +495,8 @@ export const ja: Dict = {
   'ach.weekly1.d': '週間チャレンジを1回完走',
   'ach.zen_long.n': '無我の境地',
   'ach.zen_long.d': 'のんびり1回でブロック150個',
+  'ach.skin6.n': 'クローゼット',
+  'ach.skin6.d': 'スキンを6個集める',
   'ach.titleHint': '解除した実績をタップすると称号にできる',
   'ach.titleNow': '称号: {n}',
   'ach.titleTag': '称号',

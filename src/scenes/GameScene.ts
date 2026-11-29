@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import { MagnetGame, GOLD_HEX, HOLD, type Fx, type Block, type Piece, type BannerKind, type SoundName, type Mode, type Move, type CardPreview, type BoardCell } from '../logic';
 import { N, CARD_INFO, DAILY_PIECES, FEVER, HINT_COST } from '../data';
 import { skinById, hexToInt } from '../skins';
-import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
+import { ensureCellAtlas, cellFrame, CELL_IN_TEX } from '../textures';
 import { profile, save, addCoins, dailyToday, type PendingScore } from '../save';
 import { audio } from '../audio';
 import { ads } from '../monetization';
@@ -120,6 +120,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   private clock = 0;
   paused = false;
   private skinId = 'classic';
+  private cells = 'cells-classic'; // 판·트레이 블록 아틀라스 (textures.ts ensureCellAtlas)
   private committed = MagnetGameStatsZero();
   private runStart = 0; // 순위표 제출용: 판 시작 시각과 일일 도전 날짜
   private runDay = '';
@@ -165,7 +166,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.drag = null; this.cardDrag = null; this.paused = false; this.overModal = null;
     this.holdView = null; this.holdRef = null; this.hint = null; this.marks = []; this.bossShown = '';
     this.skinId = profile.skin;
-    ensureSkin(this, this.skinId);
+    this.cells = ensureCellAtlas(this, this.skinId);
     this.g = new MagnetGame(this);
     this.g.cardLevel = (type) => this.mode === 'tutorial' ? 1 : levelOf(type);
     this.backdrop = new Backdrop(this);
@@ -1379,22 +1380,22 @@ export class GameScene extends Phaser.Scene implements Fx {
   // 그리기
   // 블록 한 칸 뷰 (기본 이미지 + 자석 바늘 + 고정 극 + 섬광)
   private makeBlockView(): BlockView {
-    const base = this.add.image(0, 0, 'flash');
-    const needle = this.add.image(0, 0, 'needle');
-    const pole = this.add.image(0, 0, 'pole-N');
+    const base = this.add.image(0, 0, this.cells, 'flash');
+    const needle = this.add.image(0, 0, this.cells, 'needle');
+    const pole = this.add.image(0, 0, this.cells, 'pole-N');
     const special = this.add.image(0, -4, 'gi-locked-chest').setDisplaySize(CELL_IN_TEX * 0.6, CELL_IN_TEX * 0.6).setTint(0x1f1d1a).setVisible(false);
-    const flash = this.add.image(0, 0, 'flash').setAlpha(0);
+    const flash = this.add.image(0, 0, this.cells, 'flash').setAlpha(0);
     const c = this.add.container(0, 0, [base, needle, pole, special, flash]);
     return { c, base, needle, pole, special, flash, key: '', seen: true };
   }
 
   private syncBlock(v: BlockView, b: BlockLook) {
-    const key = b.stone ? 'blk-stone' : blockKey(this.skinId, b.color, b.gold);
-    if (v.key !== key) { v.base.setTexture(key); v.key = key; }
+    const key = cellFrame(b);
+    if (v.key !== key) { v.base.setFrame(key); v.key = key; }
     v.needle.setVisible(!!b.mag);
     if (b.mag) v.needle.setRotation(b.mag.angle);
     v.pole.setVisible(!!b.fixed);
-    if (b.fixed && v.pole.texture.key !== `pole-${b.fixed}`) v.pole.setTexture(`pole-${b.fixed}`);
+    if (b.fixed && v.pole.frame.name !== `pole-${b.fixed}`) v.pole.setFrame(`pole-${b.fixed}`);
     v.special.setVisible(!!b.special);
     let glow = 0;
     if (b.special) {
@@ -1404,11 +1405,11 @@ export class GameScene extends Phaser.Scene implements Fx {
     }
     // 색약 무늬: 무늬만 봐도 같은 색인지 알 수 있게 오른쪽 위 구석에
     const pat = profile.settings.colorblind && !b.gold && !b.stone && !b.special;
-    if (pat && !v.pat) { v.pat = this.add.image(CELL_IN_TEX * 0.26, -CELL_IN_TEX * 0.26, 'pat-0').setDisplaySize(CELL_IN_TEX * 0.34, CELL_IN_TEX * 0.34); v.c.addAt(v.pat, 1); }
-    if (v.pat) { v.pat.setVisible(pat); if (pat && v.pat.texture.key !== `pat-${b.color}`) v.pat.setTexture(`pat-${b.color}`); }
-    if (b.chain && !v.chain) { v.chain = this.add.image(0, 0, 'ov-chain'); v.c.addAt(v.chain, v.c.length - 1); }
+    if (pat && !v.pat) { v.pat = this.add.image(CELL_IN_TEX * 0.26, -CELL_IN_TEX * 0.26, this.cells, 'pat-0').setDisplaySize(CELL_IN_TEX * 0.34, CELL_IN_TEX * 0.34); v.c.addAt(v.pat, 1); }
+    if (v.pat) { v.pat.setVisible(pat); if (pat && v.pat.frame.name !== `pat-${b.color}`) v.pat.setFrame(`pat-${b.color}`); }
+    if (b.chain && !v.chain) { v.chain = this.add.image(0, 0, this.cells, 'ov-chain'); v.c.addAt(v.chain, v.c.length - 1); }
     v.chain?.setVisible(!!b.chain);
-    if (b.ice && !v.ice) { v.ice = this.add.image(0, 0, 'ov-ice'); v.c.addAt(v.ice, v.c.length - 1); }
+    if (b.ice && !v.ice) { v.ice = this.add.image(0, 0, this.cells, 'ov-ice'); v.c.addAt(v.ice, v.c.length - 1); }
     v.ice?.setVisible(!!b.ice);
     // 전자석: 오른쪽 아래 코일 표시 + 은은하게 빛남
     if (b.strong && !v.coil) { v.coil = this.add.image(CELL_IN_TEX * 0.27, CELL_IN_TEX * 0.27, 'gi-tesla-coil').setDisplaySize(CELL_IN_TEX * 0.36, CELL_IN_TEX * 0.36).setTint(0xffe066); v.c.addAt(v.coil, v.c.length - 1); }
@@ -1416,7 +1417,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (b.strong) glow = Math.max(glow, reduced() || lowSpec() ? 0.18 : 0.14 + 0.12 * Math.sin(this.clock / 180));
     const fuse = b.fuse ?? 0;
     if (fuse && !v.fuse) {
-      v.fuse = this.add.container(-CELL_IN_TEX * 0.22, CELL_IN_TEX * 0.2, [this.add.image(0, 0, 'ov-fuse').setScale(0.62), text(this, 0, 3, '', 30, '#faf4e6', { stroke: '#1f1d1a', strokeW: 6 })]);
+      v.fuse = this.add.container(-CELL_IN_TEX * 0.22, CELL_IN_TEX * 0.2, [this.add.image(0, 0, this.cells, 'ov-fuse').setScale(0.62), text(this, 0, 3, '', 30, '#faf4e6', { stroke: '#1f1d1a', strokeW: 6 })]);
       v.c.addAt(v.fuse, v.c.length - 1);
     }
     if (v.fuse) {
@@ -1434,7 +1435,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     const c = this.add.container(0, 0);
     const k = s / CELL_IN_TEX;
     if (shadow) for (const cell of p.cells) {
-      c.add(this.add.image((cell.x - p.w / 2 + 0.5) * s + s * 0.12, (cell.y - p.h / 2 + 0.5) * s + s * 0.28, 'shadow').setScale(k * 0.95));
+      c.add(this.add.image((cell.x - p.w / 2 + 0.5) * s + s * 0.12, (cell.y - p.h / 2 + 0.5) * s + s * 0.28, this.cells, 'shadow').setScale(k * 0.95));
     }
     for (const cell of p.cells) {
       const v = this.makeBlockView();
@@ -1566,15 +1567,6 @@ export class GameScene extends Phaser.Scene implements Fx {
     const cell = point && this.boardCell(point.x, point.y);
     const piece = this.drag?.piece ?? selection?.piece;
     const target = this.drag ? this.dropCell(this.drag) : cell && piece && this.tapDrop(piece, cell);
-    if (!this.drag && selection && g.canPlaceNow()) {
-      const first = selection.piece.cells[0];
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-        if (!g.fits(selection.piece, x, y)) continue;
-        const left = this.cellX(x + first.x) + 5, top = this.cellY(y + first.y) + 5;
-        pv.fillStyle(C.yellow, 0.15).fillRoundedRect(left, top, CS - 10, CS - 10, 7);
-        pv.lineStyle(3, C.yellow, 0.7).strokeRoundedRect(left, top, CS - 10, CS - 10, 7);
-      }
-    }
     if (target && piece) {
       const { gx, gy } = target;
       const ok = g.canPlaceNow() && g.fits(piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(gx, gy));
@@ -1687,7 +1679,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (!this.g.marksTotal && !this.marks.length) return;
     if (!this.marks.length) {
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-        const img = this.add.image(this.cellX(x) + CS / 2, this.cellY(y) + CS / 2, 'mark').setDisplaySize(CS, CS).setVisible(false);
+        const img = this.add.image(this.cellX(x) + CS / 2, this.cellY(y) + CS / 2, this.cells, 'mark').setDisplaySize(CS, CS).setVisible(false);
         this.marks.push(img);
         this.markLayer.add(img);
       }

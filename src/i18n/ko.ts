@@ -298,6 +298,8 @@ export const ko: Dict = {
   'skin.pixel': '8비트 도트',
   'skin.tidal': '심해 유리',
   'skin.ink': '수묵 동양풍',
+  'skin.sakura': '벚꽃 학원',
+  'skin.holo': '홀로그램 아이돌',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': '불타오르네',
   'ach.fever_first.d': '피버 첫 발동',
@@ -493,6 +495,8 @@ export const ko: Dict = {
   'ach.weekly1.d': '주간 도전 한 판 끝내기',
   'ach.zen_long.n': '마음의 평화',
   'ach.zen_long.d': '무한 모드 한 판에 블록 150개',
+  'ach.skin6.n': '옷장 정리',
+  'ach.skin6.d': '스킨 6개 모으기',
   'ach.titleHint': '딴 업적을 누르면 칭호로 달 수 있어요',
   'ach.titleNow': '칭호: {n}',
   'ach.titleTag': '칭호',

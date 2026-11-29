@@ -6,7 +6,7 @@ import { audio } from './audio';
 import { ads } from './monetization';
 import { button, C, drawTapRipple, DW, guideHand, reduced } from './ui';
 import type { PieceCell, Pole } from './logic';
-import { blockKey } from './textures';
+import { ensureCellAtlas } from './textures';
 import { t, lang } from './i18n';
 
 type Area = readonly [x: number, y: number, width: number, height: number];
@@ -187,10 +187,10 @@ export class Tutorial {
       if (tile.added) {
         bg.fillStyle(C.yellow).fillRoundedRect(tx - size / 2, ty - size / 2, size, size, 4);
       }
-      const block = s.add.container(tx, ty);
-      block.add(s.add.image(0, 0, blockKey(profile.skin, tile.color, false)).setDisplaySize(dim, dim));
-      if (tile.pole) block.add(s.add.image(0, 0, `pole-${tile.pole}`).setDisplaySize(dim, dim));
-      if (tile.angle !== null) block.add(s.add.image(0, 0, 'needle').setDisplaySize(dim, dim).setRotation(tile.angle));
+      const block = s.add.container(tx, ty), cells = ensureCellAtlas(s, profile.skin);
+      block.add(s.add.image(0, 0, cells, String(tile.color)).setDisplaySize(dim, dim));
+      if (tile.pole) block.add(s.add.image(0, 0, cells, `pole-${tile.pole}`).setDisplaySize(dim, dim));
+      if (tile.angle !== null) block.add(s.add.image(0, 0, cells, 'needle').setDisplaySize(dim, dim).setRotation(tile.angle));
       panel.add(block);
       if (frame.spun && tile.angle !== null) this.drawSpin(bg, tx, ty, size);
       if (tile.added) this.entering.push({ block, y: ty, size });

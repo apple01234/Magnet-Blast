@@ -298,6 +298,8 @@ export const bn: Dict = {
   'skin.pixel': '৮-বিট পিক্সেল',
   'skin.tidal': 'গভীর সাগরের কাচ',
   'skin.ink': 'কালির ছবি',
+  'skin.sakura': 'সাকুরা একাডেমি',
+  'skin.holo': 'হলোগ্রাম আইডল',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'আগুন লেগেছে',
   'ach.fever_first.d': 'প্রথমবার ফিভার চালু করো',
@@ -493,6 +495,8 @@ export const bn: Dict = {
   'ach.weekly1.d': 'একটা সাপ্তাহিক খেলা শেষ করো',
   'ach.zen_long.n': 'মনের শান্তি',
   'ach.zen_long.d': 'এক জেন খেলায় ১৫০টা ব্লক বসাও',
+  'ach.skin6.n': 'আলমারি',
+  'ach.skin6.d': '৬টি স্কিন সংগ্রহ করো',
   'ach.titleHint': 'খোলা ব্যাজে ট্যাপ করে উপাধি হিসেবে পরো',
   'ach.titleNow': 'উপাধি: {n}',
   'ach.titleTag': 'উপাধি',

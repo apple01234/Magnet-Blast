@@ -297,6 +297,8 @@ export const en = {
   'skin.pixel': '8-Bit Pixel',
   'skin.tidal': 'Tidal Glass',
   'skin.ink': 'Ink Wash',
+  'skin.sakura': 'Sakura Academy',
+  'skin.holo': 'Hologram Idol',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'Feeling Hot',
   'ach.fever_first.d': 'Trigger Fever for the first time',
@@ -492,6 +494,8 @@ export const en = {
   'ach.weekly1.d': 'Finish a weekly run',
   'ach.zen_long.n': 'Inner Peace',
   'ach.zen_long.d': 'Place 150 blocks in one Zen run',
+  'ach.skin6.n': 'Wardrobe',
+  'ach.skin6.d': 'Own 6 skins',
   'ach.titleHint': 'Tap an unlocked badge to wear it as your title',
   'ach.titleNow': 'Title: {n}',
   'ach.titleTag': 'TITLE',
