@@ -49,7 +49,7 @@ const prefersReduced = typeof window !== 'undefined' && !!window.matchMedia && w
 function fresh(): Profile {
   return {
     v: 1, best: 0, coins: 0, skins: ['classic'], skin: 'classic',
-    settings: { bgm: 0.6, sfx: 0.8, vibrate: true, reduceMotion: prefersReduced, lang: 'en', lefty: false, colorblind: false, lowSpec: false },
+    settings: { bgm: 0.85, sfx: 0.74, vibrate: true, reduceMotion: prefersReduced, lang: 'en', lefty: false, colorblind: false, lowSpec: false },
     achievements: {},
     totals: { games: 0, lines: 0, bombs: 0, shatter: 0, cards: 0, overloads: 0, fevers: 0, chests: 0, prisms: 0, allClears: 0,
       ice: 0, stones: 0, defused: 0, bosses: 0, maxCombo: 0, maxChain: 0, bestHit: 0, playMs: 0 },

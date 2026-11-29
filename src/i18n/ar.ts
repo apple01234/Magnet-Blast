@@ -299,6 +299,8 @@ export const ar: Dict = {
   'skin.pixel': 'بكسل 8 بت',
   'skin.tidal': 'زجاج الأعماق',
   'skin.ink': 'رسم بالحبر',
+  'skin.sakura': 'أكاديمية الساكورا',
+  'skin.holo': 'نجمة الهولوغرام',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'اشتعلت!',
   'ach.fever_first.d': 'فعّل الحُمّى لأول مرة',
@@ -494,6 +496,8 @@ export const ar: Dict = {
   'ach.weekly1.d': 'أنهِ جولة أسبوعية',
   'ach.zen_long.n': 'سلام داخلي',
   'ach.zen_long.d': 'ضع 150 قطعة في جولة زِن واحدة',
+  'ach.skin6.n': 'خزانة الأزياء',
+  'ach.skin6.d': 'امتلك 6 مظاهر',
   'ach.titleHint': 'المس شارة مفتوحة لتلبسها كلقب',
   'ach.titleNow': 'اللقب: {n}',
   'ach.titleTag': 'لقب',

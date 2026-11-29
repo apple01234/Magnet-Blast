@@ -298,6 +298,8 @@ export const id: Dict = {
   'skin.pixel': 'Piksel 8-bit',
   'skin.tidal': 'Kaca Laut Dalam',
   'skin.ink': 'Lukisan Tinta',
+  'skin.sakura': 'Akademi Sakura',
+  'skin.holo': 'Idola Hologram',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'Mulai Panas',
   'ach.fever_first.d': 'Picu Demam pertama kali',
@@ -493,6 +495,8 @@ export const id: Dict = {
   'ach.weekly1.d': 'Selesaikan satu tantangan mingguan',
   'ach.zen_long.n': 'Damai di Hati',
   'ach.zen_long.d': 'Taruh 150 blok dalam satu ronde Zen',
+  'ach.skin6.n': 'Lemari Baju',
+  'ach.skin6.d': 'Punya 6 skin',
   'ach.titleHint': 'Ketuk lencana yang terbuka untuk dipakai sebagai gelar',
   'ach.titleNow': 'Gelar: {n}',
   'ach.titleTag': 'GELAR',

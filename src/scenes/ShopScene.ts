@@ -39,7 +39,7 @@ export class ShopScene extends Phaser.Scene {
 
   private drawGrid() {
     this.grid.removeAll(true);
-    // 값 순서로 세 칸씩 놓고, 남는 마지막 스킨(가장 비싼 퐁크)은 가로로 넓은 특별 카드
+    // 값 순서로 세 칸씩 놓고, 하나 남으면 마지막 스킨(가장 비싼 퐁크)은 가로로 넓은 특별 카드
     const list = SKINS.filter((skin) => !skin.hidden).sort((a, b) => a.price - b.price);
     list.forEach((skin, i) => {
       const last = i === list.length - 1 && i % 3 === 0;
@@ -69,10 +69,12 @@ export class ShopScene extends Phaser.Scene {
       if (mag) c.add(this.add.image(px + cx * s, by, 'needle').setScale(k).setRotation(0.8));
     }
     const tx = wide ? 160 : 0;
-    c.add(text(this, tx, wide ? -62 : 22, t(`skin.${skin.id}` as Key), wide ? 40 : 24, th.text, { maxW: wide ? 280 : 192 }));
-    if (skin.langMusic) c.add(text(this, tx, -18, t('shop.langSong'), 20, th.dim, { font: BODY, bold: true, maxW: 280 }));
+    // 좁은 카드에서는 '내 언어로 부르는 노래'를 이름 아래 작게 (스킨이 3의 배수면 퐁크도 좁은 카드가 된다)
+    const song = skin.langMusic && !wide;
+    c.add(text(this, tx, wide ? -62 : song ? 12 : 22, t(`skin.${skin.id}` as Key), wide ? 40 : song ? 22 : 24, th.text, { maxW: wide ? 280 : 192 }));
+    if (skin.langMusic) c.add(text(this, tx, wide ? -18 : 36, t('shop.langSong'), wide ? 20 : 14, th.dim, { font: BODY, bold: true, maxW: wide ? 280 : 196 }));
     const label = equipped ? t('shop.inUse') : owned ? t('shop.use') : skin.price.toLocaleString('en-US');
-    const btn = button(this, tx, wide ? 48 : 70, wide ? 220 : 184, wide ? 50 : 48, label, () => this.onSkin(skin), {
+    const btn = button(this, tx, wide ? 48 : song ? 74 : 70, wide ? 220 : 184, wide ? 50 : 48, label, () => this.onSkin(skin), {
       color: equipped ? C.card : owned ? C.green : C.red, size: 22,
       icon: !owned ? 'gi-two-coins' : undefined, sound: null,
     });

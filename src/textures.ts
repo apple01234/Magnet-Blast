@@ -176,6 +176,90 @@ function drawInk(ctx: CanvasRenderingContext2D, s: number, h: number, base: stri
   }
 }
 
+// 다섯 장 꽃잎 (끝이 살짝 갈라진 벚꽃잎)
+function sakuraFlower(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, petal: string, heart: string) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = petal;
+  for (let i = 0; i < 5; i++) {
+    ctx.save(); ctx.rotate((i / 5) * Math.PI * 2);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-r * 0.62, -r * 0.3, -r * 0.5, -r * 0.98, -r * 0.14, -r);
+    ctx.lineTo(0, -r * 0.84);
+    ctx.lineTo(r * 0.14, -r);
+    ctx.bezierCurveTo(r * 0.5, -r * 0.98, r * 0.62, -r * 0.3, 0, 0);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = heart; ctx.beginPath(); ctx.arc(0, 0, r * 0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// 벚꽃 학원: 둥근 에나멜 배지 + 흰 테두리 + 왼쪽 위 벚꽃 한 송이, 오른쪽 아래로 날리는 꽃잎
+function drawSakura(ctx: CanvasRenderingContext2D, s: number, h: number, base: string, gold: boolean) {
+  const r = s * 0.22, bh = h * 2 - s * 0.05;
+  ctx.fillStyle = shade(base, -0.42); rrect(ctx, -h, -h + s * 0.06, h * 2, bh, r); ctx.fill();
+  const g = ctx.createLinearGradient(0, -h, 0, h);
+  g.addColorStop(0, shade(base, 0.38)); g.addColorStop(0.55, base); g.addColorStop(1, shade(base, -0.12));
+  ctx.fillStyle = g; rrect(ctx, -h, -h, h * 2, bh, r); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,247,250,0.95)'; ctx.lineWidth = s * 0.045;
+  rrect(ctx, -h + s * 0.07, -h + s * 0.07, h * 2 - s * 0.14, bh - s * 0.14, r * 0.7); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.32)';
+  ctx.beginPath(); ctx.ellipse(h * 0.12, -h * 0.58, h * 0.55, h * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+  if (gold) {
+    sakuraFlower(ctx, 0, -s * 0.01, s * 0.3, '#fff6f9', '#e05a8a');
+    return;
+  }
+  sakuraFlower(ctx, -h * 0.5, -h * 0.47, s * 0.14, 'rgba(255,250,252,0.96)', shade(base, -0.3));
+  ctx.fillStyle = 'rgba(255,240,246,0.8)';
+  for (const [x, y, a] of [[h * 0.5, h * 0.38, 0.6], [h * 0.18, h * 0.62, -0.4]]) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    ctx.beginPath(); ctx.ellipse(0, 0, s * 0.06, s * 0.032, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// 홀로그램 아이돌: 짙은 바탕 위 무지갯빛 필름 + 사선 광택 줄 + 네 갈래 반짝이와 하트
+function drawHolo(ctx: CanvasRenderingContext2D, s: number, h: number, base: string, gold: boolean) {
+  const r = s * 0.12, bh = h * 2 - s * 0.05;
+  const body = () => rrect(ctx, -h, -h, h * 2, bh, r);
+  ctx.fillStyle = '#0b0918'; rrect(ctx, -h, -h + s * 0.06, h * 2, bh, r); ctx.fill();
+  const g = ctx.createLinearGradient(-h, -h, h, h);
+  g.addColorStop(0, shade(base, 0.45)); g.addColorStop(0.5, base); g.addColorStop(1, shade(base, -0.3));
+  ctx.fillStyle = g; body(); ctx.fill();
+  ctx.save(); body(); ctx.clip();
+  // 무지갯빛 필름: 옅은 색 띠가 사선으로 지나간다
+  const film = ctx.createLinearGradient(-h, h, h, -h);
+  ['rgba(120,255,240,0.34)', 'rgba(255,120,230,0.08)', 'rgba(255,240,140,0.3)', 'rgba(140,160,255,0.08)', 'rgba(200,170,255,0.2)']
+    .forEach((c, i, a) => film.addColorStop(i / (a.length - 1), c));
+  ctx.fillStyle = film; ctx.fillRect(-h, -h, h * 2, bh);
+  ctx.fillStyle = 'rgba(255,255,255,0.34)';
+  for (const o of [-0.55, 0.05]) {
+    ctx.beginPath(); ctx.moveTo(-h + h * 2 * o, h); ctx.lineTo(-h + h * 2 * (o + 0.14), h);
+    ctx.lineTo(h * 2 * (o + 0.14), -h); ctx.lineTo(h * 2 * o, -h); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = s * 0.03; body(); ctx.stroke();
+  ctx.strokeStyle = rgba(base, 0.55, 0.9); ctx.lineWidth = s * 0.02;
+  rrect(ctx, -h + s * 0.06, -h + s * 0.06, h * 2 - s * 0.12, bh - s * 0.12, r * 0.6); ctx.stroke();
+  if (gold) {
+    ctx.shadowColor = '#fff2a8'; ctx.shadowBlur = s * 0.12;
+    spark4(ctx, 0, -s * 0.01, s * 0.3); ctx.fillStyle = '#fffbe6'; ctx.fill();
+    ctx.shadowBlur = 0;
+    return;
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  spark4(ctx, -h * 0.52, -h * 0.5, s * 0.11); ctx.fill();
+  spark4(ctx, -h * 0.18, -h * 0.66, s * 0.045); ctx.fill();
+  // 오른쪽 아래 작은 하트
+  const hx = h * 0.5, hy = h * 0.45, k = s * 0.055;
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath(); ctx.moveTo(hx, hy + k * 0.9);
+  ctx.bezierCurveTo(hx - k * 1.6, hy - k * 0.2, hx - k * 0.6, hy - k * 1.4, hx, hy - k * 0.4);
+  ctx.bezierCurveTo(hx + k * 0.6, hy - k * 1.4, hx + k * 1.6, hy - k * 0.2, hx, hy + k * 0.9);
+  ctx.fill();
+}
+
 // 블록 한 칸 (중심 기준, 한 변 s)
 function drawBlock(ctx: CanvasRenderingContext2D, s: number, base: string, style: Skin['style'], gold: boolean) {
   const h = s / 2 - s * 0.05;
@@ -255,6 +339,10 @@ function drawBlock(ctx: CanvasRenderingContext2D, s: number, base: string, style
     }
   } else if (style === 'ink') {
     drawInk(ctx, s, h, base, gold);
+  } else if (style === 'sakura') {
+    drawSakura(ctx, s, h, base, gold);
+  } else if (style === 'holo') {
+    drawHolo(ctx, s, h, base, gold);
   } else if (style === 'phonk') {
     // 퐁크: 굵은 검정 외곽선 + 바깥에만 살짝 어긋난 청록·빨강(VHS 색 번짐) + 크롬 광택 + 사선 하이라이트.
     // 색면을 넓게 두어 색 구분이 먼저 보이게 한다
@@ -284,7 +372,7 @@ function drawBlock(ctx: CanvasRenderingContext2D, s: number, base: string, style
     ctx.strokeStyle = 'rgba(255,250,235,0.8)'; ctx.lineWidth = s * 0.05; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-h + s * 0.16, -h + s * 0.32); ctx.lineTo(-h + s * 0.16, -h + s * 0.16); ctx.lineTo(-h + s * 0.34, -h + s * 0.16); ctx.stroke();
   }
-  if (gold && style !== 'magical' && style !== 'pixel' && style !== 'ink') {
+  if (gold && style !== 'magical' && style !== 'pixel' && style !== 'ink' && style !== 'sakura' && style !== 'holo') {
     ctx.fillStyle = style === 'neon' ? GOLD : '#1f1d1a';
     ctx.font = `900 ${s * 0.5}px system-ui, sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -319,6 +407,39 @@ export function ensurePaper(scene: Phaser.Scene, color: number) {
   });
   return key;
 }
+// 1.9.0 게임 판 전용 아틀라스: 블록 9장 + 바늘·극·얼음·사슬·돌 등을 한 장(1024x384)에 모은다.
+// maxTextures 1 이라 칸마다 텍스처가 바뀌면 그때마다 그리기가 끊긴다. 한 장이면 판 전체가 몇 번에 그려진다
+const ATLAS_PARTS = ['blk-stone', 'needle', 'pole-N', 'pole-S', 'flash', 'shadow', 'ov-ice', 'ov-chain', 'ov-fuse', 'mark'];
+export function ensureCellAtlas(scene: Phaser.Scene, skinId: string) {
+  const skin = skinById(skinId), key = `cells-${skin.id}`;
+  ensureSkin(scene, skin.id);
+  if (scene.textures.exists(key)) return key;
+  const parts = [...skin.colors.map((_, i) => [`blk-${skin.id}-${i}`, String(i)]), [`blk-${skin.id}-gold`, 'gold'], ...ATLAS_PARTS.map((k) => [k, k])];
+  const tex = scene.textures.createCanvas(key, TEX * 8, TEX * 3)!;
+  const ctx = tex.getContext();
+  const put = (src: string, name: string, x: number, y: number, size: number) => {
+    ctx.drawImage(scene.textures.get(src).getSourceImage() as CanvasImageSource, x, y, size, size);
+    tex.add(name, 0, x, y, size, size);
+  };
+  parts.forEach(([src, name], i) => put(src, name, (i % 8) * TEX, Math.floor(i / 8) * TEX, TEX));
+  // 색약 무늬 8장(64px)은 남은 칸 두 개에 넷씩
+  for (let i = 0; i < 8; i++) {
+    const slot = parts.length + (i >> 2), j = i & 3;
+    put(`pat-${i}`, `pat-${i}`, (slot % 8) * TEX + (j & 1) * 64, Math.floor(slot / 8) * TEX + (j >> 1) * 64, 64);
+  }
+  tex.refresh();
+  return key;
+}
+// 배경 모눈 한 칸 (40px, 위·왼쪽 1px 선). 투명도는 TileSprite 쪽에서 준다
+export function ensureGridTile(scene: Phaser.Scene, color: number) {
+  const key = `grid-${color.toString(16)}`;
+  canvasTex(scene, key, 40, 40, (ctx) => {
+    ctx.fillStyle = '#' + color.toString(16).padStart(6, '0');
+    ctx.fillRect(0, 0, 40, 1); ctx.fillRect(0, 0, 1, 40);
+  });
+  return key;
+}
+export const cellFrame = (b: { color: number; gold: boolean; stone?: boolean }) => b.stone ? 'blk-stone' : b.gold ? 'gold' : String(b.color);
 export const blockKey = (skinId: string, color: number, gold: boolean) => `blk-${skinById(skinId).id}-${gold ? 'gold' : color}`;
 
 // 튜토리얼 안내 손가락. 검지 끝(HAND_TIP)이 누를 곳에 닿는다.

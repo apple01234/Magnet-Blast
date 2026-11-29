@@ -298,6 +298,8 @@ export const ur: Dict = {
   'skin.pixel': '8 بٹ پکسل',
   'skin.tidal': 'سمندری گہرائی کا شیشہ',
   'skin.ink': 'سیاہی کی مصوری',
+  'skin.sakura': 'ساکورا اکیڈمی',
+  'skin.holo': 'ہولوگرام آئیڈل',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'آگ لگ گئی',
   'ach.fever_first.d': 'پہلی بار فیور چلاؤ',
@@ -493,6 +495,8 @@ export const ur: Dict = {
   'ach.weekly1.d': 'ایک ہفتہ وار باری مکمل کریں',
   'ach.zen_long.n': 'اندرونی سکون',
   'ach.zen_long.d': 'ایک زین باری میں 150 بلاک رکھیں',
+  'ach.skin6.n': 'الماری',
+  'ach.skin6.d': '6 اسکن جمع کرو',
   'ach.titleHint': 'کھلے بیج پر ٹیپ کریں اور اسے لقب بنائیں',
   'ach.titleNow': 'لقب: {n}',
   'ach.titleTag': 'لقب',

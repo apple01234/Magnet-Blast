@@ -298,6 +298,8 @@ export const ru: Dict = {
   'skin.pixel': '8-бит пиксели',
   'skin.tidal': 'Глубинное стекло',
   'skin.ink': 'Тушь',
+  'skin.sakura': 'Академия сакуры',
+  'skin.holo': 'Голограмма-айдол',
   // 업적·오늘의 미션 확장
   'ach.fever_first.n': 'Жара пошла',
   'ach.fever_first.d': 'Впервые включи лихорадку',
@@ -493,6 +495,8 @@ export const ru: Dict = {
   'ach.weekly1.d': 'Заверши вызов недели',
   'ach.zen_long.n': 'Внутренний покой',
   'ach.zen_long.d': '150 блоков за одну игру в Дзен',
+  'ach.skin6.n': 'Гардероб',
+  'ach.skin6.d': 'Собери 6 скинов',
   'ach.titleHint': 'Тапни открытую ачивку, чтобы носить её как титул',
   'ach.titleNow': 'Титул: {n}',
   'ach.titleTag': 'ТИТУЛ',

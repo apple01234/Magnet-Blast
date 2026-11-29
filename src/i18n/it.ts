@@ -299,6 +299,8 @@ export const it: Dict = {
   'skin.pixel': 'Pixel 8 bit',
   'skin.tidal': 'Vetro abissale',
   'skin.ink': 'Inchiostro',
+  'skin.sakura': 'Accademia Sakura',
+  'skin.holo': 'Idol ologramma',
 
   'ach.fever_first.n': 'Sale la febbre',
   'ach.fever_first.d': 'Attiva la febbre per la prima volta',
@@ -494,6 +496,8 @@ export const it: Dict = {
   'ach.weekly1.d': 'Completa una partita della sfida settimanale',
   'ach.zen_long.n': 'Pace interiore',
   'ach.zen_long.d': 'Posiziona 150 blocchi in una partita Zen',
+  'ach.skin6.n': 'Guardaroba',
+  'ach.skin6.d': 'Possiedi 6 skin',
   'ach.titleHint': 'Tocca un distintivo sbloccato per usarlo come titolo',
   'ach.titleNow': 'Titolo: {n}',
   'ach.titleTag': 'TITOLO',

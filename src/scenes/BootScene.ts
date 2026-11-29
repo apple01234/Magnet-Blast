@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { SAMPLE_KEYS, bgmKey } from '../audio';
 import { makeBaseTextures, ensureSkin } from '../textures';
 import { profile } from '../save';
+import { SKINS } from '../skins';
 import { applyTheme } from '../ui';
 import { setLang } from '../i18n';
 import { webTutorialRequested } from '../monetization';
@@ -25,6 +26,9 @@ export class BootScene extends Phaser.Scene {
     for (const k of K_ICONS) this.load.image(`k-${k}`, `${base}icons/k-${k}.png`);
     for (const k of GI_ICONS) this.load.svg(`gi-${k}`, `${base}icons/gi-${k}.svg`, { width: 128, height: 128 });
     for (const k of SAMPLE_KEYS) this.load.audio(k, `${base}audio/${k}.mp3`);
+    for (const { audioSprite } of SKINS) {
+      if (audioSprite) this.load.audioSprite(audioSprite, `${base}audio/${audioSprite}.json`, [`${base}audio/${audioSprite}.mp3`]);
+    }
     // 배경음악은 지금 스킨 것만 먼저 받는다. 다른 스킨 곡은 스킨을 바꿀 때 받는다
     for (const k of new Set([bgmKey(profile.skin, 'title'), bgmKey(profile.skin, 'game')])) this.load.audio(k, `${base}audio/${k}.mp3`);
   }

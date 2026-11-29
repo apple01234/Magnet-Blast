@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { profile, dailyToday, isMenuTourActive } from '../save';
 import { audio } from '../audio';
 import { ads, iap, closeWebTutorial, openWebTutorial } from '../monetization';
-import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
+import { ensureCellAtlas, CELL_IN_TEX } from '../textures';
 import { Backdrop } from '../backdrop';
 import { openSettings, openLanguage } from '../settings';
 import { ACHIEVEMENTS } from '../achievements';
@@ -52,7 +52,7 @@ export class TitleScene extends Phaser.Scene {
     this.sys.settings.data = {};
     if (data.menuTour) startMenuTour();
     closeWebTutorial();
-    ensureSkin(this, profile.skin);
+    const cells = ensureCellAtlas(this, profile.skin);
     this.backdrop = new Backdrop(this);
     this.deco = [];
     const decoLayer = this.add.container(0, 0);
@@ -101,8 +101,8 @@ export class TitleScene extends Phaser.Scene {
     // 천천히 떨어지는 블록들
     for (let i = 0; i < 9; i++) {
       const c = this.add.container(Math.random() * DW, Math.random() * this.vh);
-      c.add(this.add.image(0, 0, blockKey(profile.skin, i % 8, false)).setScale(60 / CELL_IN_TEX));
-      if (i % 3 === 0) c.add(this.add.image(0, 0, 'needle').setScale(60 / CELL_IN_TEX).setRotation(Math.random() * 6));
+      c.add(this.add.image(0, 0, cells, String(i % 8)).setScale(60 / CELL_IN_TEX));
+      if (i % 3 === 0) c.add(this.add.image(0, 0, cells, 'needle').setScale(60 / CELL_IN_TEX).setRotation(Math.random() * 6));
       c.setAlpha(0.22).setRotation(Math.random() * 6);
       decoLayer.add(c);
       this.deco.push({ img: c, vy: 18 + Math.random() * 30, vr: (Math.random() - 0.5) * 0.4 });
@@ -179,7 +179,7 @@ export class TitleScene extends Phaser.Scene {
       root.add(text(this, x, 1186, label, 18, C.text, { font: BODY, bold: true, maxW: 128 }));
     });
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
-    root.add(text(this, 40, 1256, 'v1.8.9', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    root.add(text(this, 40, 1256, 'v1.9.1', 16, C.dim, { origin: [0, 0.5], font: BODY }));
     if (!profile.langChosen) showLanguage();
     else if (isMenuTourActive()) refreshGuide();
     else if (profile.tutorialDone && loginPending()) this.time.delayedCall(reduced() ? 0 : 350, () => openLogin(this, redraw));
