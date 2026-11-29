@@ -16,9 +16,8 @@ export type SampleKey = typeof SAMPLE_KEYS[number];
 export type BgmKind = 'title' | 'game';
 export const bgmKey = (skinId: string, kind: BgmKind) => {
   const skin = skinById(skinId);
-  const src = skin.music ? skinById(skin.music) : skin; // 전용 곡이 없는 스킨은 빌려 온 스킨의 곡
   const locale = lang();
-  return `bgm_${src.id}_${src.langMusic ? (locale.musicCode ?? locale.code) : kind}`;
+  return `bgm_${skin.id}_${skin.langMusic ? (locale.musicCode ?? locale.code) : kind}`;
 };
 const bgmUrl = (key: string) => `assets/audio/${key}.mp3`;
 // 스킨마다 음색이 다르다. 합성음은 파형·음 높이·음계를, 샘플은 재생 속도를 바꾼다
@@ -91,6 +90,10 @@ const synth = (() => {
     if (v.underwater && vol > 0.06) toneRaw('sine', f0 * 0.65, f0 * 1.3, dur * 0.65, vol * 0.5, delay + 0.025);
     // 퐁크 스킨: 808 카우벨처럼 5도 남짓 위의 사각파를 겹친다
     if (v.cowbell && vol > 0.06) toneRaw('square', f0 * 1.48, f1 * 1.48, dur * 0.85, vol * 0.5, delay);
+    if (v.overtone && vol > 0.06) {
+      const { wave, ratio, durationScale, gain } = v.overtone;
+      toneRaw(wave, f0 * ratio, f1 * ratio, dur * durationScale, vol * gain, delay);
+    }
     toneRaw(type, f0, f1, dur, vol, delay);
   }
   function toneRaw(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay: number) {
@@ -245,7 +248,9 @@ export const audio = {
   states: () => [(game?.sound as Phaser.Sound.WebAudioSoundManager | undefined)?.context?.state ?? null, synth.context()?.state ?? null],
   sample(key: SampleKey, vol = 1, rate = 1) {
     if (!game || profile.settings.sfx <= 0 || game.sound.locked) return;
-    if (!game.cache.audio.exists(key)) return;
+    const { audioSprite, voice: v } = skinById(profile.skin);
+    const spriteReady = audioSprite && game.cache.audio.exists(audioSprite) && game.cache.json.exists(audioSprite);
+    if (!spriteReady && !game.cache.audio.exists(key)) return;
     // 컨텍스트가 멈춘 동안 틀면 시작 시각이 멈춘 채로 쌓였다가, 다시 켜질 때 한꺼번에 터진다
     const sm = game.sound as Phaser.Sound.WebAudioSoundManager;
     if (sm.context?.state !== 'running') return;
@@ -253,8 +258,8 @@ export const audio = {
     const now = performance.now();
     if (now - (lastSample.get(key) ?? -1e9) < 40) return;
     lastSample.set(key, now);
-    const v = voice();
     const config = { volume: vol * profile.settings.sfx, rate: rate * v.rate };
+    if (spriteReady) { sm.playAudioSprite(audioSprite, key, config); return; }
     if (!v.underwater) { sm.play(key, config); return; }
     if (!underwaterFilter) {
       underwaterFilter = sm.context.createBiquadFilter();

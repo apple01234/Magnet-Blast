@@ -19,6 +19,10 @@
 [심해 유리 전용 음악] 이 게임을 위해 합성한 오리지널 연주곡
 - 타이틀·게임 음악 → audio/bgm_tidal_title.mp3, audio/bgm_tidal_game.mp3
 
+[벚꽃 학원·홀로그램 아이돌 전용 소리] 이 게임을 위해 합성한 오리지널 음악 및 효과음
+- 타이틀·게임 음악 → audio/bgm_sakura_*.mp3, audio/bgm_holo_*.mp3
+- 스킨별 효과음 17종 → audio/sfx_sakura.*, audio/sfx_holo.*
+
 [그래픽] CC0 1.0
 - Particle Pack — Kenney  → fx/*.png (128px로 축소, 휘도를 알파로 변환)
   https://opengameart.org/content/particle-pack-80-sprites

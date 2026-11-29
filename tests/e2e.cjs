@@ -681,6 +681,65 @@ async function desktop(browser) {
   return errors;
 }
 
+async function skinAudio(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage(), errors = [];
+  watchErrors(page, errors);
+  await openGame(page);
+  await clickButton(page, 'shop');
+  await hook(page, 'setProfile', { coins: 4000 });
+  // 재생 키뿐 아니라 실제 Web Audio 가 효과음 파일의 해당 구간을 시작했는지 확인한다.
+  await page.evaluate(() => {
+    window.skinSamples = [];
+    const original = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const [, offset, duration] = args;
+      if (this.buffer && offset > 0 && duration > 0) {
+        const start = Math.round((offset + 0.012) * this.buffer.sampleRate);
+        const signature = Array.from(this.buffer.getChannelData(0).subarray(start, start + 12));
+        window.skinSamples.push({ offset, duration, signature });
+      }
+      return original.apply(this, args);
+    };
+  });
+  const sample = (marker) => page.evaluate(({ start, end }) => window.skinSamples.findLast((s) =>
+    Math.abs(s.offset - start) < 0.00001 && Math.abs(s.duration - (end - start)) < 0.00001), marker);
+  const drag = async (slot, x) => {
+    await mouseDrag(page, await hook(page, 'slot', slot), await hook(page, 'dropPoint', slot, x, 0));
+    await idle(page);
+  };
+  const drops = [];
+  for (const skin of ['sakura', 'holo']) {
+    const markers = require(`../public/assets/audio/sfx_${skin}.json`).spritemap;
+    await page.evaluate(() => { window.skinSamples.length = 0; });
+    await clickButton(page, `skin-${skin}`);
+    assert.strictEqual((await hook(page, 'profile')).skin, skin);
+    await waitFn(page, `mb => mb.bgm().join() === 'bgm_${skin}_title'`, 15000);
+    assert.ok(await sample(markers.ui_buy), `${skin} 구매 효과음`);
+    await hook(page, 'go', 'Game', { mode: 'normal' });
+    await waitFn(page, `mb => mb.ready() && mb.bgm().join() === 'bgm_${skin}_game'`, 15000);
+    await hook(page, 'setTray', ['dot0', 'dot0', 'dot0']);
+    await drag(0, 0);
+    const drop = await sample(markers.drop);
+    assert.ok(drop?.signature.some((n) => n !== 0), `${skin} 블록 배치 효과음`);
+    drops.push(drop.signature);
+    const { settings } = await hook(page, 'profile');
+    await hook(page, 'setProfile', { settings: { ...settings, sfx: 0 } });
+    await page.evaluate(() => { window.skinSamples.length = 0; });
+    await drag(1, 1);
+    assert.strictEqual((await state(page)).runStats.turns, 2, `${skin} 음소거 상태에서 블록 배치`);
+    assert.strictEqual(await sample(markers.drop), undefined, `${skin} 효과음 음소거`);
+    await hook(page, 'setProfile', { settings });
+    await hook(page, 'go', 'Title');
+    await waitFn(page, `mb => mb.bgm().join() === 'bgm_${skin}_title'`, 15000);
+    await clickButton(page, 'shop');
+  }
+  assert.notDeepStrictEqual(drops[0], drops[1], '두 스킨의 배치 효과음은 서로 다른 파형');
+  console.log('  ✓ 벚꽃 학원·홀로그램 아이돌 전용곡, 구매·블록 배치 효과음, 효과음 음소거');
+  await ctx.close();
+  return errors;
+}
+
 // 튜토리얼: 언어 선택 후 글 없이 배치하고, 망치를 실제 효과 범위에 끌어 놓는다.
 async function tutorial(browser) {
   const errors = [];
@@ -1846,6 +1905,7 @@ async function compassAndScience(browser) {
   browser.newContext = async (o) => { const c = await newContext(o); await fake.attach(c); return c; };
   let failed = false;
   try {
+    const skinSounds = await skinAudio(browser);
     console.log('데스크톱');
     const e1 = await desktop(browser);
     console.log('튜토리얼');
@@ -1864,7 +1924,7 @@ async function compassAndScience(browser) {
     const e7 = await funFeatures(browser);
     console.log('바늘 회전·나침반·과학 카드 4종');
     const e8 = await compassAndScience(browser);
-    assert.deepStrictEqual([...e1, ...e2, ...e4, ...e3, ...e5, ...cardFx, ...e6, ...e7, ...e8], [], '런타임 예외·콘솔 에러 0건');
+    assert.deepStrictEqual([...skinSounds, ...e1, ...e2, ...e4, ...e3, ...e5, ...cardFx, ...e6, ...e7, ...e8], [], '런타임 예외·콘솔 에러 0건');
     console.log('  ✓ 런타임 예외·콘솔 에러 0건\n\nE2E 통과');
   } catch (err) {
     failed = true;
