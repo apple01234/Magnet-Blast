@@ -64,6 +64,8 @@ async function desktop(browser) {
   const page = await ctx.newPage();
   watchErrors(page, errors);
   await openGame(page);
+  const { bgm, sfx } = (await hook(page, 'profile')).settings;
+  assert.deepStrictEqual([bgm, sfx], [0.85, 0.74], '새 프로필의 기본 음악·효과음 볼륨');
   await clickButton(page, 'play');
   await waitState(page, 's => s.mode === "normal" && s.tray.length === 3');
 
@@ -545,9 +547,18 @@ async function desktop(browser) {
   await clickButton(page, 'skin-tidal');
   const tidalBuyer = await hook(page, 'profile');
   assert.ok(tidalBuyer.skin === 'tidal' && tidalBuyer.skins.includes('tidal') && tidalBuyer.coins === 0);
+  await waitFn(page, "mb => mb.bgm().join() === 'bgm_tidal_title'", 15000);
+  await hook(page, 'go', 'Game', { mode: 'normal' });
+  await waitFn(page, "mb => mb.bgm().join() === 'bgm_tidal_game'", 15000);
+  await hook(page, 'setSkin', 'gem');
+  await hook(page, 'go', 'Title');
+  await waitFn(page, "mb => mb.bgm().join() === 'bgm_gem_title'", 15000);
+  await hook(page, 'go', 'Game', { mode: 'normal' });
+  await waitFn(page, "mb => mb.bgm().join() === 'bgm_gem_game'", 15000);
   await hook(page, 'setProfile', { skin: 'pixel', skins: ['classic', 'pixel'], coins: 17 });
   await page.reload();
   await waitFn(page, "mb => mb.scenes().includes('Title') && mb.theme().id === 'tidal'");
+  await waitFn(page, "mb => mb.bgm().join() === 'bgm_tidal_title'", 15000);
   await hook(page, 'go', 'Shop');
   await clickButton(page, 'skin-classic');
   await clickButton(page, 'skin-tidal');
@@ -557,7 +568,7 @@ async function desktop(browser) {
   assert.deepEqual(pixelOwner.skins, ['classic', 'pixel']);
   await hook(page, 'setProfile', beforeTidal);
   await hook(page, 'setSkin', 'classic');
-  console.log('  ✓ 8비트 임시 숨김, 기존 소유권 유지 및 심해 유리 장착·신규 구매');
+  console.log('  ✓ 8비트 임시 숨김, 심해 유리 구매·기존 소유권, 심해 유리와 보석 전용곡 재생');
 
   // 14) 화면을 오가도 배경음악은 한 곡만
   for (const [k, d] of [['Title'], ['Game', { mode: 'normal' }], ['Title'], ['Shop'], ['Game', { mode: 'daily' }], ['Title']]) {

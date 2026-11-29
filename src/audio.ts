@@ -87,6 +87,8 @@ const synth = (() => {
     f0 *= v.pitch; f1 *= v.pitch;
     // 보석 스킨: 배음이 어긋난 맑은 종소리를 살짝 겹친다
     if (v.bell && vol > 0.06) toneRaw('sine', f0 * 2.76, f1 * 2.76, dur * 1.6, vol * 0.3, delay);
+    // 심해 유리: 늦게 올라오는 짧은 기포음
+    if (v.underwater && vol > 0.06) toneRaw('sine', f0 * 0.65, f0 * 1.3, dur * 0.65, vol * 0.5, delay + 0.025);
     // 퐁크 스킨: 808 카우벨처럼 5도 남짓 위의 사각파를 겹친다
     if (v.cowbell && vol > 0.06) toneRaw('square', f0 * 1.48, f1 * 1.48, dur * 0.85, vol * 0.5, delay);
     toneRaw(type, f0, f1, dur, vol, delay);
@@ -166,6 +168,7 @@ let kindNow: BgmKind | null = null;
 const fetching = new Set<string>();
 let lastBoom = 0;
 const lastSample = new Map<string, number>();
+let underwaterFilter: BiquadFilterNode | null = null;
 
 // 아직 안 받은 곡은 내려받아 디코드한다. 씬 로더를 쓰지 않아서 씬이 바뀌어도 끊기지 않는다
 function fetchBgm(key: string) {
@@ -244,12 +247,27 @@ export const audio = {
     if (!game || profile.settings.sfx <= 0 || game.sound.locked) return;
     if (!game.cache.audio.exists(key)) return;
     // 컨텍스트가 멈춘 동안 틀면 시작 시각이 멈춘 채로 쌓였다가, 다시 켜질 때 한꺼번에 터진다
-    if ((game.sound as Phaser.Sound.WebAudioSoundManager).context?.state !== 'running') return;
+    const sm = game.sound as Phaser.Sound.WebAudioSoundManager;
+    if (sm.context?.state !== 'running') return;
     // 같은 샘플이 0.04초 안에 또 오면 건너뛴다: 한 프레임에 여러 번 겹치면 소리만 커지고 깨진다
     const now = performance.now();
     if (now - (lastSample.get(key) ?? -1e9) < 40) return;
     lastSample.set(key, now);
-    game.sound.play(key, { volume: vol * profile.settings.sfx, rate: rate * voice().rate });
+    const v = voice();
+    const config = { volume: vol * profile.settings.sfx, rate: rate * v.rate };
+    if (!v.underwater) { sm.play(key, config); return; }
+    if (!underwaterFilter) {
+      underwaterFilter = sm.context.createBiquadFilter();
+      underwaterFilter.type = 'lowpass';
+      underwaterFilter.frequency.value = 1150;
+      underwaterFilter.connect(sm.destination);
+    }
+    const snd = sm.add(key) as Phaser.Sound.WebAudioSound;
+    const output = snd.pannerNode ?? snd.spatialNode ?? snd.volumeNode;
+    output.disconnect(sm.destination);
+    output.connect(underwaterFilter);
+    snd.once(Phaser.Sound.Events.COMPLETE, () => snd.destroy());
+    if (!snd.play(config)) snd.destroy();
   },
   // 게임 로직이 요청하는 소리
   play(name: SoundName, a = 0, b = 0) {

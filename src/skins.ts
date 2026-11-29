@@ -8,8 +8,8 @@ export interface Theme {
   red: number; blue: number; yellow: number; green: number;
   grid: number; // 배경 모눈 색
 }
-// 효과음 음색: 합성음 파형, 음 높이 배수, 샘플 재생 속도, 단조 음계, 종소리 배음, 808 카우벨 배음, 찌그러뜨린 소리, 5음 음계(궁상각치우)
-export interface Voice { wave: OscillatorType; pitch: number; rate: number; minor?: boolean; bell?: boolean; cowbell?: boolean; drive?: boolean; pentatonic?: boolean }
+// 효과음 음색: 합성음 파형과 음 높이, 샘플 재생 속도, 스킨별 음계와 배음
+export interface Voice { wave: OscillatorType; pitch: number; rate: number; minor?: boolean; bell?: boolean; cowbell?: boolean; drive?: boolean; pentatonic?: boolean; underwater?: boolean }
 // langMusic: 타이틀·게임 모두 지금 언어의 노래를 튼다 (bgm_<스킨>_<언어>.mp3)
 // music: 전용 곡이 없는 스킨은 이 스킨의 곡을 빌려 쓴다
 export interface Skin { id: string; price: number; style: SkinStyle; colors: string[]; theme: Theme; voice: Voice; langMusic?: boolean; music?: string; hidden?: boolean } // 이름은 i18n 의 skin.<id>
@@ -54,10 +54,10 @@ export const SKINS: Skin[] = [
     colors: ['#e43b44', '#f77622', '#fee761', '#63c74d', '#3e8ed0', '#9a4fd6', '#f56fc6', '#2ce8c5'],
     theme: { paper: 0x1a1c2c, paper2: 0x333c57, card: 0x29304f, ink: 0x000000, text: '#f4f4f4', dim: '#94b0c2', light: '#f4f4f4', plate: 0x0b0c16, cellA: 0x1d2036, cellB: 0x181a2e, rivet: 0x38b764, red: 0xe43b44, blue: 0x3b5dc9, yellow: 0xffcd75, green: 0x38b764, grid: 0x41a6f6 },
     voice: { wave: 'square', pitch: 1.1, rate: 1.1 } },
-  { id: 'tidal', price: 1000, style: 'tidal', music: 'gem',
+  { id: 'tidal', price: 1000, style: 'tidal',
     colors: ['#f96e75', '#ffa456', '#f8d36b', '#79db92', '#6daaff', '#b28af3', '#f78dcc', '#39d7cc'],
     theme: { paper: 0x0e3543, paper2: 0x184c5a, card: 0x195362, ink: 0x061f29, text: '#e4fff7', dim: '#a2d5d7', light: '#e4fff7', plate: 0x091f2d, cellA: 0x123542, cellB: 0x10303e, rivet: 0x88dfd4, red: 0xffa199, blue: 0x82baff, yellow: 0xffd67d, green: 0x69e6b9, grid: 0x82d8d7 },
-    voice: { wave: 'sine', pitch: 1.18, rate: 0.97, bell: true } },
+    voice: { wave: 'triangle', pitch: 0.8, rate: 0.88, minor: true, underwater: true } },
   // 수묵 동양풍: 한지 바탕, 먹 테두리, 번진 물감 블록과 붉은 낙관. 5음 음계의 뜯는 소리
   { id: 'ink', price: 2000, style: 'ink',
     colors: ['#c8372d', '#de7a2c', '#e2b23a', '#4f9a5a', '#3a6ea8', '#7a4f9a', '#d0628f', '#2f9a92'],
