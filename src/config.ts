@@ -5,10 +5,12 @@ export const ADMOB = {
   android: {
     rewarded: 'ca-app-pub-5675573589406258/4639600381', // 보상형: 이어하기·코인 2배
     interstitial: 'ca-app-pub-5675573589406258/7410280135', // 전면: 판이 끝날 때
+    rewardedInterstitial: 'ca-app-pub-5675573589406258/1505222468', // 보상형 전면: 출석 보상 한 번 더
   },
   ios: {
     rewarded: 'ca-app-pub-3940256099942544/1712485313',
     interstitial: 'ca-app-pub-3940256099942544/4411468910',
+    rewardedInterstitial: 'ca-app-pub-3940256099942544/6978759866',
   },
   testing: false, // true 면 실제 ID 로도 테스트 광고만 받는다
   // 광고 수위 상한. 스토어 연령 등급(전체이용가·Everyone·4+)에 맞춰 전 연령용 광고만 받는다
@@ -30,6 +32,8 @@ export const ECONOMY = {
   dailyReward: 60, // 데일리 챌린지 하루 첫 완료 보상
   interstitialEvery: 2, // 광고 제거를 사지 않은 앱 사용자: 2판마다 전면 광고
   stageInterstitialEvery: 5, // 스테이지 모드는 따로 세어 5판마다
+  adFreeGames: 3, // 처음 3판은 전면 광고 없음
+  adGapMs: 90_000, // 전면 광고 사이는 90초 이상
 };
 
 // 온라인 순위표 서버 (Vercel Function api/rpc.ts + Neon Postgres). 웹과 앱 모두 이동 없이 대표 주소를 직접 호출한다.

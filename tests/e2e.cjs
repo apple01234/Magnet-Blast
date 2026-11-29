@@ -851,6 +851,29 @@ async function fakeAds(browser) {
   const firstSeconds = submits[0].body.p_seconds, secondSeconds = submits[1].body.p_seconds;
   assert.ok(firstSeconds >= 42 && secondSeconds >= firstSeconds + 19 && secondSeconds < firstSeconds + 23);
   console.log('  ✓ 이어하기 전후 실제 플레이 시간을 순위표에 합산');
+
+  // 출석 보상 뒤 보상형 전면 광고 안내: 건너뛰면 그대로, 보면 같은 코인을 한 번 더
+  const checkIn = async () => {
+    await hook(page, 'setProfile', { login: { last: '', day: 0, total: 0 } });
+    await hook(page, 'go', 'Title');
+    await waitFn(page, 'mb => mb.button("loginClaim")');
+    const before = (await hook(page, 'profile')).coins;
+    await clickButton(page, 'loginClaim');
+    await waitFn(page, 'mb => mb.button("loginAd") && mb.button("loginSkip")');
+    assert.ok((await hook(page, 'texts')).includes('Watch ad: +30 (5)'), '보상과 남은 초를 보여 줌');
+    return before;
+  };
+  let before = await checkIn();
+  await clickButton(page, 'loginSkip');
+  await waitFn(page, 'mb => !mb.button("loginSkip")');
+  assert.strictEqual(await page.$('#fake-ad'), null, '건너뛰면 광고 없음');
+  assert.strictEqual((await hook(page, 'profile')).coins, before + 30);
+  before = await checkIn();
+  await clickButton(page, 'loginAd');
+  await page.waitForSelector('#fake-ad');
+  await waitFn(page, 'mb => !mb.button("loginAd")');
+  assert.strictEqual((await hook(page, 'profile')).coins, before + 60, '광고를 보면 출석 코인 한 번 더');
+  console.log('  ✓ 출석 보상 뒤 보상형 전면 광고 안내(건너뛰기 / 보면 코인 한 번 더)');
   await ctx.close();
   return errors;
 }

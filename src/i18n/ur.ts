@@ -504,6 +504,8 @@ export const ur: Dict = {
   'login.got': '+{n} سکے!',
   'login.gotCard': '+{n} · {card} XP',
   'login.stamp': 'ٹھیک',
+  'login.adMore': "اشتہار دیکھیں: +{n} ({s})",
+  'login.skip': "رہنے دیں",
   'stats.title': 'ریکارڈ',
   'stats.min': '{m} منٹ',
   'stats.hour': '{h} گھنٹے {m} منٹ',

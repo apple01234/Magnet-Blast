@@ -504,6 +504,8 @@ export const ru: Dict = {
   'login.got': '+{n} монет!',
   'login.gotCard': '+{n} · опыт: {card}',
   'login.stamp': 'Есть',
+  'login.adMore': "Смотреть рекламу: +{n} ({s})",
+  'login.skip': "Нет, спасибо",
   'stats.title': 'Статистика',
   'stats.min': '{m} мин',
   'stats.hour': '{h} ч {m} мин',

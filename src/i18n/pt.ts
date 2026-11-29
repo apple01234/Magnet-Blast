@@ -505,6 +505,8 @@ export const pt: Dict = {
   'login.got': '+{n} moedas!',
   'login.gotCard': '+{n} · XP de {card}',
   'login.stamp': 'OK',
+  'login.adMore': "Ver anúncio: +{n} ({s})",
+  'login.skip': "Não, obrigado",
   'stats.title': 'Recordes',
   'stats.min': '{m} min',
   'stats.hour': '{h}h {m}min',

@@ -7,6 +7,7 @@ import { CARD_INFO, type CardType } from './data';
 import { gainCardXp } from './cards';
 import { C, BODY, text, button, inkBox, inkOn, modal, reduced } from './ui';
 import { t, type Key } from './i18n';
+import { ads } from './monetization';
 
 export const LOGIN_COINS = [30, 40, 50, 60, 80, 100, 200];
 export const LOGIN_CARD_XP = 3; // 7일째: 무작위 카드 하나에 경험치
@@ -69,10 +70,40 @@ export function openLogin(scene: Phaser.Scene, onDone: () => void) {
     stamps[r.day - 1].add(s);
     if (!reduced()) { s.setScale(2.4).setAlpha(0); scene.tweens.add({ targets: s, scale: 1, alpha: 1, duration: 260, ease: 'Back.Out' }); }
     btn.setLabel(r.card ? t('login.gotCard', { n: r.coins, card: t(`card.${r.card}` as Key) }) : t('login.got', { n: r.coins }));
-    scene.time.delayedCall(1100, () => { m.close(); onDone(); });
+    if (ads.rewardedInterstitialAvailable()) scene.time.delayedCall(900, () => offerAd(r.coins));
+    else scene.time.delayedCall(1100, finish);
   };
+  const finish = () => { m.close(); onDone(); };
   const btn = button(scene, 0, 222, 420, 84, t('login.claim'), take, { color: C.red, size: 30 }).setName('loginClaim');
   b.add(btn);
+
+  // 보상형 전면 광고 안내: 보상(코인 한 번 더)과 건너뛰기를 보여 주고 5초 뒤 저절로 광고를 띄운다 (AdMob 정책상 안내 화면 필수)
+  const offerAd = (coins: number) => {
+    btn.destroy();
+    let left = 5, started = false;
+    const adBtn = button(scene, -95, 222, 320, 84, t('login.adMore', { n: coins, s: left }), () => watch(), { color: C.red, size: 24 }).setName('loginAd');
+    const skip = button(scene, 172, 222, 176, 84, t('login.skip'), () => { if (!started) { timer.remove(); finish(); } }, { color: C.card, size: 24, sound: 'back' }).setName('loginSkip');
+    b.add([adBtn, skip]);
+    const timer = scene.time.addEvent({ delay: 1000, repeat: left - 1, callback: () => {
+      left--;
+      if (left > 0) adBtn.setLabel(t('login.adMore', { n: coins, s: left }));
+      else watch();
+    } });
+    const watch = async () => {
+      if (started) return;
+      started = true;
+      timer.remove();
+      adBtn.setEnabled(false);
+      skip.setEnabled(false);
+      if (await ads.showRewardedInterstitial(t('login.title'))) {
+        addCoins(coins);
+        save();
+        audio.sample('jingle_reward', 0.8);
+        adBtn.setLabel(t('login.got', { n: coins })).setEnabled(true);
+        scene.time.delayedCall(900, finish);
+      } else finish();
+    };
+  };
 }
 
 function stamp(scene: Phaser.Scene, x: number, y: number, s: number) {

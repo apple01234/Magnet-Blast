@@ -504,6 +504,8 @@ export const bn: Dict = {
   'login.got': '+{n} কয়েন!',
   'login.gotCard': '+{n} · {card} XP',
   'login.stamp': 'ঠিক আছে',
+  'login.adMore': "বিজ্ঞাপন দেখুন: +{n} ({s})",
+  'login.skip': "থাক",
   'stats.title': 'রেকর্ড',
   'stats.min': '{m} মিনিট',
   'stats.hour': '{h} ঘ {m} মি',

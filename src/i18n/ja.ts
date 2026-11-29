@@ -504,6 +504,8 @@ export const ja: Dict = {
   'login.got': '+{n}コイン！',
   'login.gotCard': '+{n} · {card} EXP',
   'login.stamp': '出席',
+  'login.adMore': "広告を見て +{n} ({s})",
+  'login.skip': "結構です",
   'stats.title': '記録',
   'stats.min': '{m}分',
   'stats.hour': '{h}時間{m}分',

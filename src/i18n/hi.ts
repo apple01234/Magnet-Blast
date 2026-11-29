@@ -505,6 +505,8 @@ export const hi: Dict = {
   'login.got': '+{n} सिक्के!',
   'login.gotCard': '+{n} · {card} XP',
   'login.stamp': 'हाज़िर',
+  'login.adMore': "विज्ञापन देखें: +{n} ({s})",
+  'login.skip': "रहने दें",
   'stats.title': 'रिकॉर्ड',
   'stats.min': '{m} मिनट',
   'stats.hour': '{h} घं {m} मि',

@@ -504,6 +504,8 @@ export const zh: Dict = {
   'login.got': '+{n} 金币！',
   'login.gotCard': '+{n} · {card} 经验',
   'login.stamp': '签到',
+  'login.adMore': "看广告再得 +{n} ({s})",
+  'login.skip': "不用了",
   'stats.title': '记录',
   'stats.min': '{m} 分钟',
   'stats.hour': '{h} 小时 {m} 分',

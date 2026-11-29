@@ -505,6 +505,8 @@ export const ar: Dict = {
   'login.got': '+{n} عملة!',
   'login.gotCard': '+{n} · خبرة {card}',
   'login.stamp': 'تم',
+  'login.adMore': "شاهد إعلانًا: +{n} ({s})",
+  'login.skip': "لا، شكرًا",
   'stats.title': 'السجلات',
   'stats.min': '{m} د',
   'stats.hour': '{h} س {m} د',

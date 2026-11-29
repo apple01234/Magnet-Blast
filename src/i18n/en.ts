@@ -503,6 +503,8 @@ export const en = {
   'login.got': '+{n} coins!',
   'login.gotCard': '+{n} · {card} XP',
   'login.stamp': 'OK',
+  'login.adMore': "Watch ad: +{n} ({s})",
+  'login.skip': "No thanks",
   'stats.title': 'Records',
   'stats.min': '{m} min',
   'stats.hour': '{h}h {m}m',

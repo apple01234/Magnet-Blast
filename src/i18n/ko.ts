@@ -504,6 +504,8 @@ export const ko: Dict = {
   'login.got': '+{n}코인!',
   'login.gotCard': '+{n} · {card} 경험치',
   'login.stamp': '출석',
+  'login.adMore': "광고 보고 +{n} ({s})",
+  'login.skip': "괜찮아요",
   'stats.title': '기록',
   'stats.min': '{m}분',
   'stats.hour': '{h}시간 {m}분',

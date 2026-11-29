@@ -81,7 +81,9 @@ const unitIds = () => (platform === 'ios' ? ADMOB.ios : ADMOB.android);
 
 // 광고가 떠 있는 동안 게임 소리를 끈다. show() 는 광고가 닫히기 전에 끝나므로
 // (보상형은 보상 순간, 전면은 띄우자마자) 닫힘·표시 실패 이벤트가 올 때까지 기다렸다가 다시 켠다
+let lastFullscreenAt = 0; // 마지막 전면·보상형 광고를 띄운 시각 (전면 광고 간격용)
 async function fullscreen(ev: { Dismissed: string; FailedToShow: string }, show: () => Promise<unknown>) {
+  lastFullscreenAt = Date.now();
   const { AdMob } = await import('@capacitor-community/admob');
   let closed!: () => void;
   const done = new Promise<void>((r) => { closed = r; });
@@ -120,6 +122,7 @@ export const ads = {
   // 화면 안내에 같이 보여 준다. AdMob 코드: 0 내부 오류, 1 잘못된 요청, 2 네트워크, 3 보여 줄 광고 없음
   lastFailed: '',
   rewardedAvailable: () => native || fakeAds,
+  rewardedInterstitialAvailable: () => (native || fakeAds) && !isMenuTourActive(),
   // 게임 오버 화면이 뜰 때 보상형 광고를 미리 받아 둔다
   preload() {
     if (native && !isMenuTourActive()) initAds().then((ok) => (ok ? loadRewarded() : undefined)).catch(() => {});
@@ -142,14 +145,42 @@ export const ads = {
       return false;
     }
   },
+  // 보상형 전면 광고 (출석 보상 한 번 더). 보상을 받았으면 true.
+  // 부르기 전에 보상과 건너뛰기를 알리는 안내 화면을 꼭 보여 줘야 한다(AdMob 정책, login.ts).
+  // show 는 보상을 받을 때만 끝나므로 기다리지 않고, 닫힘·표시 실패 이벤트로 끝을 안다
+  async showRewardedInterstitial(label = ''): Promise<boolean> {
+    if (!native) return fakeAds ? fakeAd(label) : false;
+    if (!(await initAds())) return false;
+    try {
+      const { AdMob, RewardInterstitialAdPluginEvents: ev } = await import('@capacitor-community/admob');
+      await AdMob.prepareRewardInterstitialAd({ adId: unitIds().rewardedInterstitial, isTesting: ADMOB.testing });
+      let earned = false, closed!: () => void;
+      const done = new Promise<void>((r) => { closed = r; });
+      const on = AdMob.addListener as (e: string, fn: () => void) => Promise<{ remove: () => void }>;
+      const hs = await Promise.all([on(ev.Rewarded, () => { earned = true; }), on(ev.Dismissed, closed), on(ev.FailedToShow, closed)]);
+      lastFullscreenAt = Date.now();
+      audio.adBreak(true);
+      try {
+        AdMob.showRewardInterstitialAd().catch(closed);
+        await done;
+      } finally {
+        hs.forEach((h) => h.remove());
+        audio.adBreak(false);
+      }
+      return earned;
+    } catch { return false; }
+  },
   // 판이 끝날 때 호출: 광고 제거를 사지 않았다면 N판마다 전면 광고.
   // 스테이지 모드는 따로 세어 훨씬 드물게(ECONOMY.stageInterstitialEvery 판마다)
+  // 처음 ECONOMY.adFreeGames 판은 광고 없음. 차례가 와도 직전 광고에서 adGapMs 가 안 지났으면 다음 판으로 미룬다
   async afterGame(stage = false) {
     if (!native || profile.removeAds || isMenuTourActive()) return;
+    if (profile.totals.games <= ECONOMY.adFreeGames) return;
     const key = stage ? 'stageGamesSinceAd' : 'gamesSinceAd';
     profile[key]++;
     save();
     if (profile[key] < (stage ? ECONOMY.stageInterstitialEvery : ECONOMY.interstitialEvery)) return;
+    if (Date.now() - lastFullscreenAt < ECONOMY.adGapMs) return;
     if (!(await initAds())) return;
     try {
       const { AdMob, InterstitialAdPluginEvents } = await import('@capacitor-community/admob');
