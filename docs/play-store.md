@@ -12,8 +12,8 @@
 | 휴대폰 스크린샷 | `release/store/screenshots/ko/*.png`, `en/*.png` | 1080×1920, 8장씩 |
 | 출시 노트 | `release/store/release-notes-1.1.0.txt` | 13개 언어, 언어 태그 형식 |
 | 홍보 영상 (선택) | `release/chroma/magnet-blast-gameplay.mp4` | YouTube 에 올린 뒤 주소만 입력 |
-| 개인정보처리방침 | https://magnet-blast-pi.vercel.app/privacy.html | 연락처 copycats0324@gmail.com |
-| 서비스 약관 | https://magnet-blast-pi.vercel.app/terms.html | 영어·한국어, 준거법 대한민국 |
+| 개인정보처리방침 | https://magnet-blast-fp.vercel.app/privacy.html | 연락처 copycats0324@gmail.com |
+| 서비스 약관 | https://magnet-blast-fp.vercel.app/terms.html | 영어·한국어, 준거법 대한민국 |
 
 ## 1. 앱 만들기
 
@@ -27,7 +27,7 @@ Play Console → 앱 만들기
 ## 2. 앱 설정 (대시보드의 "앱 설정" 항목)
 
 ### 2-1. 개인정보처리방침
-- 주소: `https://magnet-blast-pi.vercel.app/privacy.html`
+- 주소: `https://magnet-blast-fp.vercel.app/privacy.html`
 - 연락처: copycats0324@gmail.com (게임 설정 화면에도 개인정보 처리방침 버튼이 있음)
 
 ### 2-2. 앱 액세스
@@ -70,7 +70,7 @@ Play Console → 앱 만들기
 - 앱 유형: 게임 / 카테고리: **퍼즐**
 - 태그 (최대 5개): 퍼즐, 블록 퍼즐, 캐주얼, 싱글 플레이어, 오프라인
 - 이메일 주소: `copycats0324@gmail.com`
-- 웹사이트: `https://magnet-blast-pi.vercel.app`
+- 웹사이트: `https://magnet-blast-fp.vercel.app`
 
 ## 3. 기본 스토어 등록정보
 
@@ -192,5 +192,5 @@ Magnet Blast
 ## 6. 출시 후 AdMob 연결
 
 1. AdMob → 앱 → Magnet Blast → 앱 설정 → **앱 스토어 연결**에서 Play 스토어 앱을 찾아 연결
-2. **app-ads.txt**: Play 등록정보의 웹사이트 주소 루트에 있어야 합니다. 이 저장소의 `public/app-ads.txt` 가 `https://magnet-blast-pi.vercel.app/app-ads.txt` 로 배포되어 있으니, 웹사이트 칸에 `https://magnet-blast-pi.vercel.app` 를 넣으면 AdMob 이 하루쯤 뒤 확인합니다.
+2. **app-ads.txt**: Play 등록정보의 웹사이트 주소 루트에 있어야 합니다. 이 저장소의 `public/app-ads.txt` 가 `https://magnet-blast-fp.vercel.app/app-ads.txt` 로 배포되어 있으니, 웹사이트 칸에 `https://magnet-blast-fp.vercel.app` 를 넣으면 AdMob 이 하루쯤 뒤 확인합니다.
 3. 개인정보처리방침 주소가 정해지면 게임 설정 화면에도 버튼이 생기게 `src/config.ts` 의 `PRIVACY_URL` 에 넣습니다.

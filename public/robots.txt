@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://magnet-blast-fp.vercel.app/sitemap.xml

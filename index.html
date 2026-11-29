@@ -6,16 +6,17 @@
 <meta name="theme-color" content="#f2ead8">
 <meta name="description" content="A magnetic block puzzle. N meets S, everything blows up.">
 <title>Magnet Blast</title>
+<link rel="canonical" href="https://magnet-blast-fp.vercel.app/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Magnet Blast">
 <meta property="og:description" content="An 8×8 block puzzle with a magnetic twist. Fill a line, make magnets collide, and set off chain reactions.">
-<meta property="og:url" content="https://magnet-blast-pi.vercel.app/">
-<meta property="og:image" content="https://magnet-blast-pi.vercel.app/og.png?v=3">
+<meta property="og:url" content="https://magnet-blast-fp.vercel.app/">
+<meta property="og:image" content="https://magnet-blast-fp.vercel.app/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Magnet Blast logo alongside the game's 8×8 board and block tray">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://magnet-blast-pi.vercel.app/og.png?v=3">
+<meta name="twitter:image" content="https://magnet-blast-fp.vercel.app/og.png?v=3">
 <meta name="google-adsense-account" content="ca-pub-5675573589406258">
 <!-- Google AdSense (웹사이트 전용). 애드센스 사이트 확인이 되도록 태그를 head 에 그대로 둔다.
      튜토리얼을 마치기 전에는 광고 요청을 멈춰 두고(pauseAdRequests), 마치면 monetization.ts 가 풀어 준다.
@@ -45,6 +46,24 @@
     max-width: calc(100% - var(--safe-left) - var(--safe-right));
     box-sizing: border-box;
   }
+  /* 사이트 안내: 넓은 화면에서 게임 기둥 옆 빈 여백에만 보인다 (좁은 화면은 게임만) */
+  .site { display: none; }
+  @media (min-width: 1180px) and (min-aspect-ratio: 4/3) {
+    .site {
+      display: block; position: fixed; top: 0; bottom: 0; overflow-y: auto; box-sizing: border-box;
+      width: calc((100vw - 75vh) / 2); padding: 28px 28px 28px 32px;
+      font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Apple SD Gothic Neo", sans-serif;
+      -webkit-user-select: text; user-select: text; touch-action: auto;
+    }
+    .site.left { left: 0; }
+    .site.right { right: 0; }
+  }
+  .site h1 { font-size: 26px; margin: 0 0 6px; }
+  .site h2 { font-size: 17px; margin: 20px 0 4px; }
+  .site p, .site ul { margin: 6px 0; }
+  .site ul { padding-left: 20px; }
+  .site a { color: inherit; }
+  .site nav a { display: block; padding: 3px 0; font-weight: 600; }
   #boot {
     position: fixed; inset: 0; display: grid; place-content: center; justify-items: center;
     gap: 24px; background: #f2ead8; pointer-events: none;
@@ -55,6 +74,42 @@
 </head>
 <body>
 <div id="game"></div>
+<!-- 사이트 안내 (웹 전용, 앱 빌드에서 지움) -->
+<aside class="site left" aria-label="About the game">
+  <h1>Magnet Blast</h1>
+  <p>A free 8×8 block puzzle with magnets. Fill rows and columns to clear them, then let magnets do the rest: N and S snap together and explode, equal poles push each other, and blocks pushed off the board score bonus points.</p>
+  <h2>How to play</h2>
+  <ul>
+    <li>Drag one of the three blocks onto the board. Full rows and columns clear.</li>
+    <li>A red N next to a blue S (even diagonally) blows up the 3×3 area around them.</li>
+    <li>Two equal poles push apart, shoving the blocks behind them.</li>
+    <li>Compass needles spin and stop at random, unless a fixed pole within two cells pulls them into line.</li>
+    <li>Chain reactions in one turn multiply your score: ×1, ×1.5, ×2…</li>
+  </ul>
+  <p><a href="./guide.html">Read the full guide and tips →</a></p>
+</aside>
+<aside class="site right" aria-label="Site links">
+  <h2>Modes</h2>
+  <ul>
+    <li>Normal, with online rankings</li>
+    <li>Daily Challenge: the same 40 blocks for everyone</li>
+    <li>Time Attack: 60 seconds</li>
+    <li>100 hand-made stages in 5 chapters</li>
+    <li>Weekly Challenge and relaxed Zen mode</li>
+  </ul>
+  <h2>More</h2>
+  <nav>
+    <a href="./guide.html">How to play</a>
+    <a href="./faq.html">FAQ</a>
+    <a href="./about.html">About</a>
+    <a href="./privacy.html">Privacy policy</a>
+    <a href="./terms.html">Terms of service</a>
+    <a href="mailto:copycats0324@gmail.com">Contact</a>
+  </nav>
+  <p lang="ko"><a href="./guide.html#ko">한국어 안내</a></p>
+</aside>
+<!-- /사이트 안내 -->
+
 <div id="boot" role="status" aria-label="Magnet Blast">
   <img src="./splash.png" alt="" width="720" height="610" fetchpriority="high">
   <progress id="boot-progress" value="0" max="1" aria-hidden="true"></progress>

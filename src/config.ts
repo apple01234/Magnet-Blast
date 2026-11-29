@@ -17,7 +17,7 @@ export const ADMOB = {
 
 // 개인정보 처리방침 주소. 광고를 넣었으면 스토어 등록 화면과 게임 안(설정) 둘 다에 있어야 한다.
 // public/privacy.html 을 올린 주소를 넣으면 설정 창에 버튼이 생긴다 (비워 두면 버튼 없음)
-export const PRIVACY_URL = 'https://magnet-blast-pi.vercel.app/privacy.html';
+export const PRIVACY_URL = 'https://magnet-blast-fp.vercel.app/privacy.html';
 
 // 스토어(Google Play Console / App Store Connect)에 같은 ID로 인앱 상품을 등록해야 한다
 export const IAP_PRODUCTS = {

@@ -1,0 +1,26 @@
+/* 안내 페이지(guide·faq·about) 공용 스타일. 게임 기본 스킨(크림 종이 + 잉크)에 맞춘다 */
+:root { --paper: #f2ead8; --ink: #1f1d1a; --dim: #6e6456; --blue: #2b59c3; --red: #d8432f; --card: #fbf6ea; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+header { border-bottom: 3px solid var(--ink); background: var(--card); }
+header nav { max-width: 760px; margin: 0 auto; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+header nav .home { font-weight: 800; font-size: 18px; margin-right: auto; color: var(--ink); text-decoration: none; }
+header nav a { color: var(--ink); }
+header nav a[aria-current] { font-weight: 700; text-decoration: none; }
+main { max-width: 760px; margin: 0 auto; padding: 28px 16px 48px; }
+h1 { font-size: 30px; line-height: 1.25; margin: 0 0 8px; }
+h2 { font-size: 21px; margin: 34px 0 8px; }
+h3 { font-size: 17px; margin: 22px 0 4px; }
+.lead { font-size: 18px; color: var(--dim); margin: 0 0 20px; }
+a { color: var(--blue); }
+.play { display: inline-block; margin: 6px 0 10px; padding: 10px 22px; background: var(--ink); color: var(--paper); font-weight: 800; text-decoration: none; border-radius: 10px; box-shadow: 4px 4px 0 var(--red); }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+th, td { border: 2px solid #1f1d1a33; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: var(--card); }
+img { max-width: 100%; height: auto; border: 3px solid var(--ink); border-radius: 10px; }
+.toc { background: var(--card); border: 2px solid #1f1d1a22; border-radius: 10px; padding: 10px 18px; }
+hr { border: 0; border-top: 2px solid #1f1d1a22; margin: 52px 0; }
+dt { font-weight: 700; margin-top: 18px; }
+dd { margin: 4px 0 0; }
+footer { border-top: 2px solid #1f1d1a22; color: var(--dim); font-size: 14px; }
+footer div { max-width: 760px; margin: 0 auto; padding: 18px 16px 32px; }
+footer a { color: var(--dim); }

@@ -29,6 +29,7 @@ export function applyTheme(skinId: string) {
   C.inkS = hex(C.ink); C.redS = hex(C.red); C.blueS = hex(C.blue); C.yellowS = hex(C.yellow);
   if (typeof document !== 'undefined') {
     document.body.style.background = hex(C.paper); // 넓은 화면에서 캔버스 바깥 여백
+    document.body.style.color = C.text; // 여백의 사이트 안내 글자
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', hex(C.paper));
   }
 }
