@@ -1601,7 +1601,7 @@ async function funFeatures(browser) {
   const coinsBefore = (await hook(page, 'profile')).coins;
   await page.evaluate(() => {
     const g = window.__mbScene.g;
-    Object.assign(g.runStats, { lines: 99, bombs: 99, shatter: 99, cards: 99, fevers: 99, chests: 99, maxCombo: 99, turns: 99, prisms: 99, allClears: 99, maxChain: 99 });
+    Object.assign(g.runStats, { lines: 99, bombs: 99, shatter: 99, cards: 99, fevers: 99, chests: 99, maxCombo: 99, turns: 99, prisms: 99, allClears: 99, maxChain: 99, ice: 99, stones: 99 });
     g.score = 99999;
     g.endGame();
   });
