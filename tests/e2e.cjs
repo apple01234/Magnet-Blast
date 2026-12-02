@@ -1575,7 +1575,7 @@ async function funFeatures(browser) {
     g.runStats.turns = 0;
     return res;
   });
-  assert.ok(ramp.lv0 === 0 && ramp.lv1 === 1 && ramp.lv8 === 5, `단계 ${JSON.stringify(ramp)}`);
+  assert.ok(ramp.lv0 === 0 && ramp.lv1 === 1 && ramp.lv8 === 12, `단계 ${JSON.stringify(ramp)}`);
   assert.ok(ramp.size8 > ramp.size0 + 0.2 && ramp.size8 < ramp.size0 + 0.9, `높은 단계 평균 블록 크기 ${ramp.size0.toFixed(2)} → ${ramp.size8.toFixed(2)}`);
   console.log(`  ✓ 난이도 단계: 30개마다 상승, 평균 블록 크기 ${ramp.size0.toFixed(2)} → ${ramp.size8.toFixed(2)}칸`);
 
@@ -1704,7 +1704,7 @@ async function funFeatures(browser) {
   assert.ok(p1.missions.bonus, '보너스');
   const rewards = ms.reduce((a, m) => a + m.reward, 0) + 100;
   assert.ok(p1.coins - coinsBefore >= rewards, `미션 보상 ${p1.coins - coinsBefore} >= ${rewards}`);
-  await waitFn(page, "mb => mb.texts().some((t) => t.startsWith('Mission done!'))", 40000); // 업적 알림이 먼저 줄지어 나온다
+  await waitFn(page, "mb => mb.texts().some((t) => t.startsWith('Mission done!'))", 120000); // 업적 알림이 먼저 줄지어 나온다 (업적 하나에 2.6초)
   await hook(page, 'go', 'Title');
   await waitFn(page, "mb => mb.texts().includes('Missions 3/3')");
   await clickButton(page, 'missions');

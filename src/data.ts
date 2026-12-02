@@ -23,12 +23,16 @@ export const SPECIAL = { chance: 0.08, chestShare: 0.55, chestCoins: [10, 25] as
 // 타임어택: 제한 시간, 막혔을 때 줄을 비워 주는 대신 깎는 시간
 // 점점 어려워지기: 놓은 블록 every 개마다 단계가 오른다 (max 까지).
 // 단계 L 에서 모양 가중치 ×(1 + size·L·(칸 수 − 3)), [minW, maxW] 로 자름 → 큰 블록이 자주, 작은 블록이 드물게.
-export const RAMP = { every: 30, max: 5, size: 0.1, minW: 0.25, maxW: 2 }; // 1.4.2 쉽게: 20턴마다·8단계·큰 블록 3배까지 에서 낮춤
+export const RAMP = { every: 30, max: 12, size: 0.1, minW: 0.25, maxW: 2, capFrom: 5, capStep: 0.25 }; // 1.9.2 후반이 밋밋해서 5 → 12단계, capFrom 단계를 넘으면 큰 블록 상한이 한 단계마다 capStep 씩 (최대 3.75배). 1.4.2: 20턴마다·8단계·3배 에서 낮췄었음
+// 후반 (1.9.2): 단계가 from 을 넘으면 span 단계에 걸쳐 도움이 floor 까지 줄어든다 (assist 1 → floor).
+// 도움 = 블록 셋 다시 뽑기 횟수(DEAL.tries), 구원 블록·막대 확률, 판이 찼을 때 작은 블록 몰아주기. 카드가 나올 확률은 최저 cards 배까지
+export const LATE = { from: 3, span: 6, floor: 0.1, cards: 0.15 };
 export const TIME_ATTACK = { ms: 60000, jamMs: 5000 };
 // 장애물이 일반 판에 섞이는 정도. 난이도 단계(RAMP) L 에 따라:
 // 얼음 칸 확률 = min(iceMax, ice·(L − 1)), 페인트·번개 블록은 특수 블록 몫 중 extraShare.
-// dropFrom 턴부터 dropEvery 턴마다 빈칸 하나에 돌(또는 L ≥ timerLv 이면 시한폭탄)이 떨어진다
-export const HAZARD = { ice: 0.02, iceMax: 0.1, extraShare: 0.25, dropFrom: 90, dropEvery: 45, timerLv: 4, fuse: 8, chainLv: 5 }; // 1.4.2 쉽게 (전: 얼음 0.035·최대 0.18, 60턴부터 30턴마다, 폭탄 7턴, 사슬 6단계)
+// dropFrom 턴부터 dropEvery 턴마다 빈칸 하나에 돌(또는 L ≥ timerLv 이면 시한폭탄)이 떨어진다.
+// 1.9.2: L > timerLv 부터 한 단계마다 간격이 dropStep 턴씩 줄어 최소 dropMin 턴
+export const HAZARD = { ice: 0.02, iceMax: 0.1, extraShare: 0.25, dropFrom: 90, dropEvery: 45, dropStep: 5, dropMin: 20, timerLv: 4, fuse: 8, chainLv: 5 }; // 1.4.2 쉽게 (전: 얼음 0.035·최대 0.18, 60턴부터 30턴마다, 폭탄 7턴, 사슬 6단계)
 export const ZEN = { clearLines: 3 }; // 무한 모드에서 막히면 가장 꽉 찬 줄 몇 개를 비워 준다
 export const HINT_COST = 20;
 

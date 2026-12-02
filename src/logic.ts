@@ -2,7 +2,7 @@
 // 연출은 Fx 인터페이스로 요청만 하고, 화면 쪽(GameScene)이 그린다. 좌표는 모두 '칸' 단위.
 import {
   N, DIRS, COLOR_COUNT, MAG, FIXED_SHARE, FIXED_SHARE_PLAY, SCORE, CHAIN_STEP, HAND_MAX, MAX_CASCADE, MAX_PASSES, OVERLOAD_AT, DAILY_PIECES,
-  CARD_INFO, CARD_TYPES, CARD_PROGRESSION, CARD_RARITY, cardDropChance, cardRarityWeights, CARD_BAG, SHAPES, SHAPE_LIST, RANKED_SHAPES, SHAPE_LIST_V1, DEAL, CLUTCH, RAMP, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, JOKER_CLEAR_CHANCE, perkTier, keepChance, type CardType, type JokerOutcome,
+  CARD_INFO, CARD_TYPES, CARD_PROGRESSION, CARD_RARITY, cardDropChance, cardRarityWeights, CARD_BAG, SHAPES, SHAPE_LIST, RANKED_SHAPES, SHAPE_LIST_V1, DEAL, CLUTCH, RAMP, LATE, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, JOKER_CLEAR_CHANCE, perkTier, keepChance, type CardType, type JokerOutcome,
   FEVER, SPECIAL, TIME_ATTACK, STORM_MAKE, VORTEX_R, LASER_BLOCK, HAZARD, ZEN, SITUATIONAL, FREEZE, THAW_PTS, COMPASS, FISSION, MAGNETIZE_R,
 } from './data';
 import { mulberry32 } from './rng';
@@ -300,6 +300,12 @@ export class MagnetGame {
   level() { return this.mode === 'tutorial' || this.mode === 'stage' || this.mode === 'zen' ? 0 : Math.min(RAMP.max, Math.floor(this.runStats.turns / RAMP.every)); }
   // 판 상태를 보고 블록을 고르는 모드 (일일·주간 도전은 모두 같은 블록 순서여야 해서, 스테이지·튜토리얼은 정해 둔 순서라서 뺀다)
   private dealsByBoard() { return this.mode === 'normal' || this.mode === 'time' || this.mode === 'zen'; }
+  // 후반일수록 줄어드는 도움 몫 1 → LATE.floor (일반·타임어택만, 무한은 단계가 0 이라 늘 1)
+  assist() {
+    const over = this.level() - LATE.from;
+    if (!this.dealsByBoard() || over <= 0) return 1;
+    return Math.max(LATE.floor, 1 - (1 - LATE.floor) * over / LATE.span);
+  }
   private fillRatio() { let n = 0; for (const r of this.board) for (const b of r) if (b) n++; return n / (N * N); }
   private availableShapes() { return this.mode === 'normal' || this.mode === 'zen' ? SHAPE_LIST : RANKED_SHAPES; }
   private shapePool() {
@@ -307,10 +313,11 @@ export class MagnetGame {
     const L = this.level();
     const shapes = this.availableShapes();
     const pool = this.rule?.minCells ? shapes.filter((s) => s.cells.length >= this.rule!.minCells!) : shapes;
-    const k = (n: number) => (L ? Math.min(RAMP.maxW, Math.max(RAMP.minW, 1 + RAMP.size * L * (n - 3))) : 1);
+    const cap = RAMP.maxW + RAMP.capStep * Math.max(0, L - RAMP.capFrom);
+    const k = (n: number) => (L ? Math.min(cap, Math.max(RAMP.minW, 1 + RAMP.size * L * (n - 3))) : 1);
     // 판이 많이 찰수록 작은 블록이 잦고 큰 블록이 드물다
     const fill = this.fillRatio(), by = this.dealsByBoard();
-    const f = by ? Math.max(0, (fill - DEAL.fillFrom) / (1 - DEAL.fillFrom)) : 0;
+    const f = by ? Math.max(0, (fill - DEAL.fillFrom) / (1 - DEAL.fillFrom)) * this.assist() : 0;
     // 판이 많이 비었으면(잘 풀릴 때) 큰 블록을 조금 더 준다
     const e = by ? Math.max(0, (CLUTCH.emptyBelow - fill) / CLUTCH.emptyBelow) : 0;
     const crowd = (n: number) => (n <= 3 ? 1 + (DEAL.small - 1) * f : n >= 6 ? (1 - (1 - DEAL.big) * f) * (1 + (CLUTCH.emptyBig - 1) * e) : 1);
@@ -384,7 +391,8 @@ export class MagnetGame {
     // 일일 도전·주간 도전·스테이지는 모두 같은 블록 순서여야 해서 판을 보지 않는다
     if (!this.dealsByBoard()) return;
     // 일반·타임어택·무한: 세 블록을 모두 놓을 수 있는 셋이 나올 때까지 다시 뽑는다 (수치는 data.ts 의 DEAL)
-    for (let i = 0; i < DEAL.tries; i++) {
+    const tries = Math.max(1, Math.round(DEAL.tries * this.assist()));
+    for (let i = 0; i < tries; i++) {
       if (i) this.tray = [this.makePiece(), this.makePiece(), this.makePiece()];
       this.gapAssist();
       this.rescue();
@@ -406,7 +414,7 @@ export class MagnetGame {
   // 위기일수록 자주, 지금 판에 놓으면 줄을 가장 많이 지우는 블록을 한 자리에 넣는다 (역전의 한 수)
   private rescue() {
     const st = this.stress();
-    if (!st || this.rand() >= CLUTCH.rescue[0] + (CLUTCH.rescue[1] - CLUTCH.rescue[0]) * st) return;
+    if (!st || this.rand() >= (CLUTCH.rescue[0] + (CLUTCH.rescue[1] - CLUTCH.rescue[0]) * st) * this.assist()) return;
     const filled = this.board.map((r) => r.map((b) => !!b));
     const stone = this.board.map((r) => r.map((b) => !!b?.stone));
     let best: string[] = [], bestScore = 0;
@@ -435,7 +443,7 @@ export class MagnetGame {
 
   // 막대 하나만 넣으면 지워지는 가로·세로 줄이 있으면 가끔 그 길이의 막대를 한 자리에 넣어 준다
   private gapAssist() {
-    if (this.fillRatio() < DEAL.gapFrom || this.rand() >= DEAL.gapChance) return;
+    if (this.fillRatio() < DEAL.gapFrom || this.rand() >= DEAL.gapChance * this.assist()) return;
     const keys: string[] = [];
     for (let i = 0; i < N; i++) for (const row of [true, false]) {
       const empty: number[] = [];
@@ -1053,7 +1061,8 @@ export class MagnetGame {
 
   private awardCards(stats: TurnStats) {
     if (this.mode === 'tutorial' || this.rule?.noCards || this.hand.length >= this.handLimit()) return;
-    const chance = cardDropChance(stats.clears > 0, stats.chain);
+    const late = (1 - this.assist()) / (1 - LATE.floor); // 0 = 초반, 1 = 가장 늦은 단계
+    const chance = cardDropChance(stats.clears > 0, stats.chain) * (1 - (1 - LATE.cards) * late);
     if (chance > 0 && this.rewardRoll() < chance) this.awardRandomCard(stats.chain);
   }
 
@@ -1167,7 +1176,8 @@ export class MagnetGame {
   private async hazardDrop() {
     if (this.mode !== 'normal' && this.mode !== 'daily') return;
     const turns = this.runStats.turns, L = this.level();
-    if (turns < HAZARD.dropFrom || (turns - HAZARD.dropFrom) % HAZARD.dropEvery) return;
+    const every = Math.max(HAZARD.dropMin, HAZARD.dropEvery - HAZARD.dropStep * Math.max(0, L - HAZARD.timerLv));
+    if (turns < HAZARD.dropFrom || (turns - HAZARD.dropFrom) % every) return;
     const empty: [number, number][] = [];
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!this.board[y][x]) empty.push([x, y]);
     if (!empty.length) return;
