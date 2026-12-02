@@ -83,33 +83,34 @@ Magnet Blast
 
 **간단한 설명 (80자)**
 ```
-Clear lines and blast magnets! Opposite poles explode, same poles push.
+Block puzzle with magnets: opposite poles explode, same poles push blocks away.
 ```
 
 **자세한 설명 (4000자)**
 ```
-Drop blocks, clear lines, and let magnets do the rest.
+Drop blocks, clear lines, and let the magnets do the rest.
 
-Magnet Blast is a block puzzle with a twist: some blocks are magnets. Put opposite poles next to each other and they explode in a 3x3 blast. Put the same poles together and they shove blocks right off the board. Chain the reactions and watch your score multiply.
+Magnet Blast is an 8x8 block puzzle where some blocks are magnets. Put a north pole next to a south pole and they snap together and explode. Put two equal poles side by side and they shove each other, sometimes pushing blocks right off the board. One move can clear a line, start a push, finish another line and set off a bomb, all in one chain.
 
 HOW TO PLAY
-• Drag blocks onto the 8x8 board
-• Fill a row or column to clear it
+• Drag blocks onto the board. Fill a row or column to clear it
 • N + S = BOOM. N + N or S + S = push
-• Clear lines to collect cards, then use them when you need a rescue
+• Compass needles spin when they land and follow a fixed pole within two cells
+• Clear lines and set off chains to earn cards, then play them when you are stuck
 
-FEATURES
-• 10 power cards (Line Bomb, Hammer, Joker, Paint and more) that level up the more you use them
+WHAT'S INSIDE
+• 19 power cards, from Hammer and Cross to Laser, Vortex and Tunneling. Each card levels up as you use it
+• 100 hand-made stages in five chapters, with ice, stone, chains, time bombs, paint, lightning and four boss stages
+• Normal mode with online rankings, plus Daily Board, Weekly, Time Attack and a relaxed Zen mode
 • Fever Time: fill the gauge and score double for 10 seconds
 • Treasure chests and prism blocks for surprise rewards
-• Daily Board: one new puzzle every day, the same for everyone
-• Time Attack: 60 seconds, go fast
-• Daily missions and trophies
-• Rankings for every mode: daily, weekly, all-time and Time Attack
-• 7 skins that change the blocks, colors, sound effects and music
-• Phonk skin: equip it and the song changes with the language you choose
-• Play in 14 languages
+• 12 skins that change the blocks, screen colors and sound effects, many with their own music
+• Daily missions, 37 trophies, titles and a 7-day check-in
+• Left-handed layout, color-blind mode and a low effects mode for older phones
+• 14 languages
 • No sign-up. Your progress stays on your phone
+
+Fair play: the Daily Board gives everyone the same blocks in the same order, so the daily leaderboard is about skill, not luck.
 
 Short sessions, big chain reactions. How far can your magnets take you?
 ```
@@ -123,44 +124,47 @@ Magnet Blast
 
 **간단한 설명 (80자)**
 ```
-줄을 지우고 자석을 터뜨려요! 다른 극은 펑, 같은 극은 밀어내는 블록 퍼즐
+자석 블록 퍼즐! 다른 극은 붙어서 펑, 같은 극은 블록을 밀어내요
 ```
 
 **자세한 설명 (4000자)**
 ```
 블록을 놓고, 줄을 지우고, 나머지는 자석에게 맡기세요.
 
-마그넷 블라스트는 자석이 들어간 블록 퍼즐입니다. 다른 극끼리 붙이면 3x3 범위로 펑! 같은 극끼리 붙이면 블록을 판 밖으로 밀어냅니다. 반응을 연쇄로 이어 점수를 몇 배로 불려 보세요.
+마그넷 블라스트는 블록 일부가 자석인 8x8 블록 퍼즐입니다. N과 S를 붙이면 끌어당기며 터지고, 같은 극끼리 붙이면 서로 밀어내 블록을 판 밖으로 밀어내기도 합니다. 블록 하나로 줄을 지우고, 밀어내고, 또 줄을 채우고, 폭탄까지 터지는 연쇄가 한 번에 일어납니다.
 
 플레이 방법
-• 블록을 끌어서 8x8 판에 놓기
-• 가로줄이나 세로줄을 채우면 사라져요
-• N + S = 폭발, N + N / S + S = 밀어내기
-• 줄을 지우면 카드를 얻고, 막혔을 때 꺼내 쓰세요
+• 블록을 끌어서 판에 놓기. 가로줄이나 세로줄을 채우면 사라져요
+• N + S = 펑! N + N, S + S = 밀어내기
+• 나침반 바늘은 놓으면 돌다가 2칸 안의 고정 극을 따라 멈춰요
+• 줄을 지우고 연쇄를 터뜨리면 카드를 얻고, 막혔을 때 꺼내 쓰세요
 
-주요 기능
-• 쓸수록 레벨이 오르는 카드 10종 (정리 폭탄, 십자 폭탄, 망치, 조커 등)
+들어 있는 것
+• 망치·십자 폭탄부터 레이저·소용돌이·양자 터널링까지 카드 19종. 쓸수록 레벨이 올라요
+• 챕터 5개, 손으로 짠 스테이지 100개. 얼음·돌·사슬·시한폭탄·페인트·번개와 보스 스테이지 4개
+• 온라인 순위표가 있는 일반 모드, 일일 도전·주간 도전·타임어택·무한 모드
 • 피버 타임: 게이지를 채우면 10초 동안 점수 2배
 • 보물상자·프리즘 블록
-• 일일 도전: 매일 모두에게 같은 판
-• 타임어택: 60초 안에 최고 점수
-• 오늘의 미션과 업적
-• 모드별 랭킹: 일일·이번 주·역대·타임어택
-• 블록·화면 색·효과음·음악까지 바뀌는 스킨 7종
-• 퐁크 스킨: 장착하면 선택한 언어별로 노래가 바뀌어요
+• 블록·화면 색·효과음이 바뀌는 스킨 12종 (여럿은 전용 음악까지)
+• 오늘의 미션, 업적 37개, 칭호, 7일 출석 체크
+• 왼손 배치, 색약 모드, 오래된 폰을 위한 효과 줄이기
 • 14개 언어 지원
 • 가입 없이 바로 시작, 기록은 내 폰에 저장
+
+공정한 경쟁: 일일 도전은 모두에게 같은 블록을 같은 순서로 줘서, 운이 아니라 실력으로 순위를 겨룹니다.
 
 짧게 즐기고 크게 터뜨리는 퍼즐. 내 자석으로 어디까지 갈 수 있을까요?
 ```
 
-### 그래픽
-- 앱 아이콘: `release/store/icon-512.png`
-- 그래픽 이미지: `release/store/feature-graphic-1024x500.png`
-- 휴대폰 스크린샷 (최소 2장, 최대 8장): 영어 등록정보에 `screenshots/en`, 한국어에 `screenshots/ko` 8장
-  1 타이틀 · 2 게임 화면 · 3 자석 옆에 블록 놓기 · 4 퐁크 스킨 · 5 상점 · 6 카드 레벨 · 7 순위표 · 8 네온 스킨
+### 그래픽 (2026-12-02 새로 만듦, 1.9.2 화면)
+- 앱 아이콘: `release/store/icon-512.png` (512×512)
+- 그래픽 이미지: `release/store/feature-graphic-en.png`, `feature-graphic-ko.png` (1024×500, 언어별)
+- 휴대폰 스크린샷 8장씩 (1080×1920): 영어 등록정보에 `release/store/screenshots/en`, 한국어에 `screenshots/ko`
+  1 자석 폭발(N+S) · 2 같은 극 밀어내기 · 3 카드 · 4 피버 타임 · 5 스테이지 목록 · 6 보스 스테이지 · 7 스킨 상점 · 8 모드
+- 동영상 (선택): `release/store/video/` 의 트레일러를 YouTube 에 올리고 주소 입력. 등록정보 동영상은 가로 영상을 권장
+  - 가로 1920×1080: `magnet-blast-trailer-en-landscape.mp4`, `-ko-landscape.mp4`
+  - 세로 1080×1920 (쇼츠·SNS용): `magnet-blast-trailer-en-portrait.mp4`, `-ko-portrait.mp4`
 - 태블릿 스크린샷: 선택 (없어도 출시 가능)
-- 동영상: 게임플레이 영상을 YouTube 에 올리고 주소 입력 (선택)
 
 다른 12개 언어 등록정보는 "번역 추가"에서 Google 번역으로 채우거나, 필요하면 따로 써 드립니다.
 
