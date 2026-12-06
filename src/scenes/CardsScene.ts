@@ -141,6 +141,7 @@ export class CardsScene extends Phaser.Scene {
     const plan = bulkUpgradePlan();
     const m = modal(this, 610, 375, 160);
     const close = () => { m.close(); onClose(); };
+    m.onBack(close);
     const price = t('cards.bulkCost', { n: plan.count, coins: fmt(plan.cost) });
     const missing = Math.max(0, plan.cost - profile.coins);
     m.box.add([

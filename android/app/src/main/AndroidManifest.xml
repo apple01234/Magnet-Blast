@@ -44,6 +44,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
     <!-- 세로 고정이지만 세로 화면이 없는 기기(데스크톱·PC용 Play 게임 등)도 설치할 수 있게 선택사항으로 -->
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
 </manifest>

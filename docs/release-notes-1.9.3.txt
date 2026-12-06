@@ -1,0 +1,98 @@
+<en-US>
+Magnet Blast official release (v1.9.3)
+• 8x8 magnet block puzzle with 19 upgradable power cards and 100 stages across 5 chapters
+• Normal, Daily Board, Weekly Challenge, Time Attack, and Zen modes with online rankings
+• Smoother ad transitions, clearer in-app purchase feedback, and improved Android back-button support
+• Added Terms of Use, Contact, Rate App, and Ad Privacy options in Settings
+</en-US>
+<ko-KR>
+마그넷 블라스트 정식 출시 (v1.9.3)
+• 8×8 자석 블록 퍼즐, 강화 가능한 카드 19종, 5개 챕터 100개 스테이지
+• 일반·일일 도전·주간 도전·타임어택·무한 모드와 온라인 순위표
+• 전면 광고 전환 타이밍 개선, 결제·복원 알림 강화, 안드로이드 뒤로가기 계층 처리 개선
+• 설정에 이용약관·문의하기·별점 남기기·광고 개인정보 설정 추가
+</ko-KR>
+<ja-JP>
+マグネットブラスト正式リリース (v1.9.3)
+• 8×8の磁石ブロックパズル、強化できる19種のカード、5章100ステージ
+• 通常・デイリー・ウィークリー・タイムアタック・エンドレスモードとオンラインランキング
+• 広告の表示タイミングと購入フィードバックを改善し、Androidの戻る操作を最適化
+• 設定に利用規約・お問い合わせ・アプリ評価・広告プライバシー設定を追加
+</ja-JP>
+<zh-CN>
+磁力爆破正式发布 (v1.9.3)
+• 8×8磁力方块益智游戏，19种可升级卡牌与5大章节100个关卡
+• 经典、每日挑战、每周挑战、限时挑战、无尽模式与在线排行榜
+• 优化广告切换时机与内购反馈，改进安卓返回键层级操作
+• 在设置中新增服务条款、联系我们、评分与广告隐私选项
+</zh-CN>
+<es-ES>
+Lanzamiento oficial de Magnet Blast (v1.9.3)
+• Puzle de bloques magnéticos 8×8 con 19 cartas mejorables y 100 niveles en 5 capítulos
+• Modos Normal, Tablero Diario, Semanal, Contrarreloj y Zen con clasificación en línea
+• Transiciones de anuncios más fluidas, avisos de compra más claros y mejor soporte del botón Atrás
+• Términos de uso, contacto, valoración y privacidad de anuncios añadidos en Ajustes
+</es-ES>
+<pt-BR>
+Lançamento oficial de Magnet Blast (v1.9.3)
+• Quebra-cabeça de blocos magnéticos 8×8 com 19 cartas evoluíveis e 100 fases em 5 capítulos
+• Modos Normal, Diário, Semanal, Contra o Tempo e Zen com ranking online
+• Transições de anúncios mais suaves, avisos claros de compra e botão Voltar aprimorado
+• Termos de uso, contato, avaliação e privacidade de anúncios adicionados nas Configurações
+</pt-BR>
+<fr-FR>
+Sortie officielle de Magnet Blast (v1.9.3)
+• Casse-tête de blocs magnétiques 8×8 avec 19 cartes évolutives et 100 niveaux en 5 chapitres
+• Modes Normal, Défi quotidien, Hebdomadaire, Contre-la-montre et Zen avec classement en ligne
+• Transitions publicitaires plus fluides, retours d'achat plus clairs et bouton Retour amélioré
+• Conditions d'utilisation, contact, avis et confidentialité des pubs ajoutés dans les Paramètres
+</fr-FR>
+<it-IT>
+Lancio ufficiale di Magnet Blast (v1.9.3)
+• Puzzle a blocchi magnetici 8×8 con 19 carte potenziabili e 100 livelli in 5 capitoli
+• Modalità Normale, Giornaliera, Settimanale, Sfida a tempo e Zen con classifica online
+• Transizioni pubblicitarie più fluide, avvisi d'acquisto più chiari e tasto Indietro migliorato
+• Termini di utilizzo, contatti, valutazione e privacy annunci aggiunti nelle Impostazioni
+</it-IT>
+<ru-RU>
+Официальный релиз Magnet Blast (v1.9.3)
+• Магнитная головоломка 8×8 с 19 улучшаемыми картами и 100 уровнями в 5 главах
+• Обычный, ежедневный, еженедельный, на время и дзен-режимы с онлайн-рейтингом
+• Более плавные переходы рекламы, понятные уведомления о покупках и улучшенная кнопка «Назад»
+• В настройки добавлены условия использования, связь, оценка и настройки рекламы
+</ru-RU>
+<id>
+Rilis resmi Magnet Blast (v1.9.3)
+• Puzzle blok magnet 8×8 dengan 19 kartu yang bisa ditingkatkan dan 100 stage di 5 bab
+• Mode Normal, Harian, Mingguan, Time Attack, dan Zen dengan papan peringkat online
+• Transisi iklan lebih mulus, info pembelian lebih jelas, dan tombol kembali Android ditingkatkan
+• Ketentuan layanan, kontak, rating aplikasi, dan privasi iklan ditambahkan di Pengaturan
+</id>
+<hi-IN>
+मैग्नेट ब्लास्ट आधिकारिक रिलीज़ (v1.9.3)
+• 8×8 मैग्नेट ब्लॉक पज़ल, 19 अपग्रेड होने वाले कार्ड और 5 अध्यायों में 100 स्टेज
+• नॉर्मल, डेली, वीकली, टाइम अटैक और ज़ेन मोड व ऑनलाइन रैंकिंग
+• विज्ञापन ट्रांज़िशन और खरीदारी सूचनाओं में सुधार, बेहतर Android बैक बटन सपोर्ट
+• सेटिंग्स में उपयोग की शर्तें, संपर्क, रेटिंग और विज्ञापन गोपनीयता विकल्प जोड़े गए
+</hi-IN>
+<bn-BD>
+ম্যাগনেট ব্লাস্ট অফিসিয়াল রিলিজ (v1.9.3)
+• ৮×৮ ম্যাগনেট ব্লক পাজল, ১৯টি আপগ্রেডযোগ্য কার্ড এবং ৫ অধ্যায়ে ১০০টি স্টেজ
+• নরমাল, ডেইলি, উইকলি, টাইম অ্যাটাক ও জেন মোড এবং অনলাইন র‍্যাঙ্কিং
+• বিজ্ঞাপনের সময়, কেনাকাটার বার্তা এবং Android ব্যাক বাটন আরও উন্নত করা হয়েছে
+• সেটিংসে ব্যবহারের শর্তাবলী, যোগাযোগ, রেটিং ও বিজ্ঞাপন গোপনীয়তা যুক্ত হয়েছে
+</bn-BD>
+<ar>
+الإصدار الرسمي من Magnet Blast (v1.9.3)
+• لعبة ألغاز مغناطيسية 8×8 مع 19 بطاقة قابلة للتطوير و100 مرحلة في 5 فصول
+• أوضاع اللعب العادي واليومي والأسبوعي وسباق الوقت والزن مع لوحة الصدارة عبر الإنترنت
+• تحسين توقيت الإعلانات وإشعارات الشراء ودعم زر الرجوع في أندرويد
+• إضافة شروط الاستخدام والتواصل وتقييم التطبيق وخصوصية الإعلانات في الإعدادات
+</ar>
+<ur>
+Magnet Blast کا باضابطہ اجرا (v1.9.3)
+• 8×8 میگنیٹ بلاک پزل، 19 اپ گریڈ ہونے والے کارڈز اور 5 ابواب میں 100 مراحل
+• نارمل، ڈیلی، ویکلی، ٹائم اٹیک اور زین موڈز آن لائن رینکنگ کے ساتھ
+• اشتہارات کے وقت، خریداری کے پیغامات اور اینڈرائیڈ بیک بٹن میں بہتری
+• سیٹنگز میں استعمال کی شرائط، رابطہ، ریٹنگ اور اشتہارات کی رازداری شامل کی گئی
+</ur>

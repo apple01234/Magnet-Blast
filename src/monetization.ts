@@ -42,6 +42,8 @@ function loadWebAds() {
   queue.pauseAdRequests = 0;
 }
 
+// 유럽·영국 등 동의가 필요한 지역이면 설정 화면에 광고 개인정보 다시 고르기 버튼을 띄운다 (AdMob UMP 정책)
+let privacyOptionsRequired = false;
 let adsReady: Promise<boolean> | null = null;
 function initAds() {
   if (!adsReady) {
@@ -54,7 +56,12 @@ function initAds() {
         // iOS 추적 허용 창(ATT)도 AdMob 콘솔에서 켜 두면 이 흐름 안에서 같이 뜬다
         try {
           const info = await AdMob.requestConsentInfo();
-          if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) await AdMob.showConsentForm();
+          privacyOptionsRequired = String(info.privacyOptionsRequirementStatus) === 'REQUIRED';
+          if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) {
+            await AdMob.showConsentForm();
+            const after = await AdMob.requestConsentInfo();
+            privacyOptionsRequired = String(after.privacyOptionsRequirementStatus) === 'REQUIRED';
+          }
         } catch { /* 동의 정보를 못 받으면 SDK 기본 동작(비개인화)으로 둔다 */ }
         return true;
       } catch { return false; }
@@ -63,6 +70,8 @@ function initAds() {
   }
   return adsReady;
 }
+
+const unitIds = () => (platform === 'ios' ? ADMOB.ios : ADMOB.android);
 
 // 보상형 광고는 받아 오는 데 몇 초 걸려서, 게임 오버 화면이 뜰 때 미리 받아 둔다.
 // 실패하면 비워서 다음 번에 다시 받는다
@@ -77,7 +86,30 @@ function loadRewarded() {
   return rewardedLoad;
 }
 
-const unitIds = () => (platform === 'ios' ? ADMOB.ios : ADMOB.android);
+// 전면 광고도 결과 화면이 뜰 때 미리 받아 둔다.
+// 이미 준비된 광고만 화면 전환 직전에 띄워, 새 판 플레이 도중에 갑자기 튀어나오는 일을 없앤다
+let interstitialReady = false;
+let interstitialLoad: Promise<boolean> | null = null;
+function loadInterstitial() {
+  if (interstitialReady) return Promise.resolve(true);
+  if (!interstitialLoad) {
+    interstitialLoad = initAds()
+      .then((ok) => (ok ? import('@capacitor-community/admob') : null))
+      .then((m) => (m ? m.AdMob.prepareInterstitial({ adId: unitIds().interstitial, isTesting: ADMOB.testing }).then(() => true) : false))
+      .then((ok) => { interstitialReady = ok; if (!ok) interstitialLoad = null; return ok; })
+      .catch(() => { interstitialReady = false; interstitialLoad = null; return false; });
+  }
+  return interstitialLoad;
+}
+
+function interstitialDue(stage: boolean, peek = 0) {
+  if (!native || profile.removeAds || isMenuTourActive()) return false;
+  if (profile.totals.games <= ECONOMY.adFreeGames) return false;
+  const key = stage ? 'stageGamesSinceAd' : 'gamesSinceAd';
+  const need = stage ? ECONOMY.stageInterstitialEvery : ECONOMY.interstitialEvery;
+  if (profile[key] + peek < need) return false;
+  return Date.now() - lastFullscreenAt >= ECONOMY.adGapMs;
+}
 
 // 광고가 떠 있는 동안 게임 소리를 끈다. show() 는 광고가 닫히기 전에 끝나므로
 // (보상형은 보상 순간, 전면은 띄우자마자) 닫힘·표시 실패 이벤트가 올 때까지 기다렸다가 다시 켠다
@@ -123,9 +155,26 @@ export const ads = {
   lastFailed: '',
   rewardedAvailable: () => native || fakeAds,
   rewardedInterstitialAvailable: () => (native || fakeAds) && !isMenuTourActive(),
-  // 게임 오버 화면이 뜰 때 보상형 광고를 미리 받아 둔다
-  preload() {
-    if (native && !isMenuTourActive()) initAds().then((ok) => (ok ? loadRewarded() : undefined)).catch(() => {});
+  privacyOptionsRequired: () => native && privacyOptionsRequired,
+  async showPrivacyOptions(): Promise<boolean> {
+    if (!native) return false;
+    if (!(await initAds())) return false;
+    try {
+      const { AdMob } = await import('@capacitor-community/admob');
+      await AdMob.showPrivacyOptionsForm();
+      const info = await AdMob.requestConsentInfo();
+      privacyOptionsRequired = String(info.privacyOptionsRequirementStatus) === 'REQUIRED';
+      return true;
+    } catch { return false; }
+  },
+  // 결과 화면이 뜰 때 보상형 광고와(차례가 됐으면) 전면 광고를 미리 받아 둔다
+  preload(stage = false) {
+    if (!native || isMenuTourActive()) return;
+    initAds().then((ok) => {
+      if (!ok) return;
+      if (!stage) void loadRewarded();
+      if (interstitialDue(stage, 1)) void loadInterstitial();
+    }).catch(() => {});
   },
   async showRewarded(label = ''): Promise<boolean> {
     ads.lastFailed = '';
@@ -170,25 +219,24 @@ export const ads = {
       return earned;
     } catch { return false; }
   },
-  // 판이 끝날 때 호출: 광고 제거를 사지 않았다면 N판마다 전면 광고.
-  // 스테이지 모드는 따로 세어 훨씬 드물게(ECONOMY.stageInterstitialEvery 판마다)
-  // 처음 ECONOMY.adFreeGames 판은 광고 없음. 차례가 와도 직전 광고에서 adGapMs 가 안 지났으면 다음 판으로 미룬다
+  // 판이 끝나고 다음 화면으로 넘어가기 직전에 호출(호출 쪽에서 await 한 뒤 화면 전환).
+  // 이미 받아 둔 광고가 있을 때만 바로 띄워, 새 판 플레이 도중에 광고가 뜨는 일을 막는다
   async afterGame(stage = false) {
     if (!native || profile.removeAds || isMenuTourActive()) return;
     if (profile.totals.games <= ECONOMY.adFreeGames) return;
     const key = stage ? 'stageGamesSinceAd' : 'gamesSinceAd';
     profile[key]++;
     save();
-    if (profile[key] < (stage ? ECONOMY.stageInterstitialEvery : ECONOMY.interstitialEvery)) return;
-    if (Date.now() - lastFullscreenAt < ECONOMY.adGapMs) return;
-    if (!(await initAds())) return;
+    if (!interstitialDue(stage, 0)) return;
+    if (!interstitialReady) { void loadInterstitial(); return; }
+    interstitialReady = false;
+    interstitialLoad = null;
     try {
       const { AdMob, InterstitialAdPluginEvents } = await import('@capacitor-community/admob');
-      await AdMob.prepareInterstitial({ adId: unitIds().interstitial, isTesting: ADMOB.testing });
       await fullscreen(InterstitialAdPluginEvents, () => AdMob.showInterstitial());
       profile[key] = 0;
       save();
-    } catch { /* 광고 로드 실패는 조용히 넘긴다 */ }
+    } catch { /* 광고 표시 실패는 조용히 넘긴다 */ }
   },
 };
 
@@ -196,48 +244,88 @@ export const ads = {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type ProductKey = keyof typeof IAP_PRODUCTS;
 const cdv = () => (window as any).CdvPurchase;
+let iapBound = false;
 let iapReady = false;
-const listeners = new Set<() => void>();
+let iapInit: Promise<boolean> | null = null;
+const grantedTx = new Set<string>();
+const listeners = new Set<(purchased: boolean) => void>();
+const notify = (purchased: boolean) => listeners.forEach((fn) => fn(purchased));
 
 function grant(productId: string) {
-  if (productId === IAP_PRODUCTS.removeAds.id) profile.removeAds = true;
-  if (productId === IAP_PRODUCTS.coins1000.id) addCoins(IAP_PRODUCTS.coins1000.coins);
-  save();
-  listeners.forEach((fn) => fn());
+  let changed = false;
+  if (productId === IAP_PRODUCTS.removeAds.id && !profile.removeAds) { profile.removeAds = true; changed = true; }
+  if (productId === IAP_PRODUCTS.coins1000.id) { addCoins(IAP_PRODUCTS.coins1000.coins); changed = true; }
+  if (changed) { save(); notify(true); }
 }
 
 export const iap = {
   available: () => native && !!cdv(),
-  onChange(fn: () => void) { listeners.add(fn); return () => listeners.delete(fn); },
-  async init() {
-    if (iapReady || !iap.available()) return;
-    const { store, ProductType, Platform } = cdv();
-    const plat = platform === 'ios' ? Platform.APPLE_APPSTORE : Platform.GOOGLE_PLAY;
-    store.register([
-      { id: IAP_PRODUCTS.removeAds.id, type: ProductType.NON_CONSUMABLE, platform: plat },
-      { id: IAP_PRODUCTS.coins1000.id, type: ProductType.CONSUMABLE, platform: plat },
-    ]);
-    store.when()
-      .approved((tx: any) => { for (const p of tx.products) grant(p.id); tx.finish(); })
-      .productUpdated((p: any) => { if (p.id === IAP_PRODUCTS.removeAds.id && p.owned && !profile.removeAds) grant(p.id); });
-    await store.initialize([plat]);
-    iapReady = true;
+  onChange(fn: (purchased: boolean) => void) { listeners.add(fn); return () => listeners.delete(fn); },
+  async init(): Promise<boolean> {
+    if (iapReady) return true;
+    if (!iap.available()) return false;
+    if (!iapInit) {
+      iapInit = (async () => {
+        try {
+          const { store, ProductType, Platform } = cdv();
+          const plat = platform === 'ios' ? Platform.APPLE_APPSTORE : Platform.GOOGLE_PLAY;
+          if (!iapBound) {
+            iapBound = true;
+            store.register([
+              { id: IAP_PRODUCTS.removeAds.id, type: ProductType.NON_CONSUMABLE, platform: plat },
+              { id: IAP_PRODUCTS.coins1000.id, type: ProductType.CONSUMABLE, platform: plat },
+            ]);
+            store.when()
+              .approved((tx: any) => {
+                const txId = String(tx.transactionId || tx.purchaseId || '');
+                if (!txId || !grantedTx.has(txId)) {
+                  if (txId) grantedTx.add(txId);
+                  for (const p of tx.products ?? []) grant(p.id);
+                }
+                tx.finish();
+              })
+              .productUpdated((p: any) => {
+                if (p.id === IAP_PRODUCTS.removeAds.id && p.owned && !profile.removeAds) grant(p.id);
+                else notify(false); // 현지 통화 가격이 로드되면 상점 버튼 라벨을 갱신한다
+              });
+          }
+          const errs = await store.initialize([plat]);
+          if (Array.isArray(errs) && errs.length) return false;
+          iapReady = true;
+          notify(false);
+          return true;
+        } catch {
+          return false;
+        }
+      })();
+      iapInit.then((ok) => { if (!ok) iapInit = null; });
+    }
+    return iapInit;
   },
   price(key: ProductKey): string {
     const p = iapReady ? cdv().store.get(IAP_PRODUCTS[key].id) : null;
     return p?.pricing?.price || IAP_PRODUCTS[key].fallbackPrice;
   },
-  async buy(key: ProductKey): Promise<boolean> {
-    if (!iap.available()) return false;
-    await iap.init();
-    const offer = cdv().store.get(IAP_PRODUCTS[key].id)?.getOffer();
-    if (!offer) return false;
-    const err = await offer.order();
-    return !err;
+  async buy(key: ProductKey): Promise<'ok' | 'cancelled' | 'error'> {
+    if (!iap.available()) return 'error';
+    if (!(await iap.init())) return 'error';
+    try {
+      const { store, ErrorCode } = cdv();
+      const offer = store.get(IAP_PRODUCTS[key].id)?.getOffer();
+      if (!offer) return 'error';
+      const err = await offer.order();
+      if (!err) return 'ok';
+      return err.code === ErrorCode?.PAYMENT_CANCELLED ? 'cancelled' : 'error';
+    } catch { return 'error'; }
   },
-  async restore() {
-    if (!iap.available()) return;
-    await iap.init();
-    await cdv().store.restorePurchases();
+  async restore(): Promise<'restored' | 'none' | 'error'> {
+    if (!iap.available()) return 'error';
+    if (!(await iap.init())) return 'error';
+    const hadAds = profile.removeAds;
+    try {
+      const err = await cdv().store.restorePurchases();
+      if (err) return 'error';
+      return !hadAds && profile.removeAds ? 'restored' : profile.removeAds ? 'restored' : 'none';
+    } catch { return 'error'; }
   },
 };

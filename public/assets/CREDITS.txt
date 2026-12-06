@@ -7,7 +7,6 @@
   (음량: 효과음 -18 LUFS, 음악 -16 LUFS, 피크 -1 dBTP 이하, 모노로 맞춤. 음악은 끝 1.5초를 페이드해 반복 이음매를 부드럽게)
 - 링크 미리보기 → og.png (실제 게임 화면 캡처)
 - 스토어 그래픽 → release/store/ (ElevenLabs Creative 이미지 생성)
-  프롬프트 전체: scripts/elevenlabs-prompts.mjs
 
 [Google Lyria 3 Pro 로 만든 것] (BAZE 게이트웨이, 가사 없음)
 - 배경음악 6곡 → audio/bgm_magical_*, bgm_pixel_*, bgm_ink_* (마법소녀·8비트·수묵 스킨 전용)

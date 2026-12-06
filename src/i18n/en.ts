@@ -574,6 +574,21 @@ export const en = {
   'sci.electro': "A coil carrying current becomes a strong magnet.",
   'sci.fission': "A split atom releases neutrons that split the next one.",
   'sci.tunnel': "Tiny particles can pass through walls they cannot climb.",
+  'set.adPrivacy': "Ad privacy",
+  'set.rate': "Rate app",
+  'set.support': "Contact",
+  'set.terms': "Terms of use",
+  'toast.purchaseFail': "Purchase failed",
+  'toast.purchaseFailSub': "Please try again later.",
+  'toast.restoreOk': "Purchases restored",
+  'toast.restoreNone': "No purchases to restore",
+  'toast.restoreFail': "Could not restore purchases",
+  'back.exit': "Press back again to exit",
+  'rate.title': "Enjoying Magnet Blast?",
+  'rate.sub': "A quick rating on Google Play helps a lot!",
+  'rate.yes': "Rate now",
+  'rate.later': "Later",
+  'rate.never': "No thanks",
 };
 
 export type Key = keyof typeof en;

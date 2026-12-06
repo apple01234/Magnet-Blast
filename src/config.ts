@@ -1,3 +1,6 @@
+// 앱 버전 (android/app/build.gradle 의 versionName 과 맞춘다)
+export const APP_VERSION = '1.9.3';
+
 // 출시 전에 바꿀 값들.
 // 광고 ID: Android 는 실제 AdMob ID (앱 ID 는 AndroidManifest.xml 의 APPLICATION_ID).
 // iOS 는 아직 Google 테스트 ID 다 (iOS 앱을 AdMob 에 등록하면 바꿀 것. 테스트 ID 는 항상 테스트 광고만 나온다)
@@ -17,9 +20,11 @@ export const ADMOB = {
   maxContentRating: 'General' as const,
 };
 
-// 개인정보 처리방침 주소. 광고를 넣었으면 스토어 등록 화면과 게임 안(설정) 둘 다에 있어야 한다.
-// public/privacy.html 을 올린 주소를 넣으면 설정 창에 버튼이 생긴다 (비워 두면 버튼 없음)
+// 개인정보 처리방침·이용약관·문의 주소. 광고를 넣었으면 스토어 등록 화면과 게임 안(설정) 둘 다에 있어야 한다.
 export const PRIVACY_URL = 'https://magnet-blast-fp.vercel.app/privacy.html';
+export const TERMS_URL = 'https://magnet-blast-fp.vercel.app/terms.html';
+export const SUPPORT_EMAIL = 'copycats0324@gmail.com';
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.magnetblast.game';
 
 // 스토어(Google Play Console / App Store Connect)에 같은 ID로 인앱 상품을 등록해야 한다
 export const IAP_PRODUCTS = {

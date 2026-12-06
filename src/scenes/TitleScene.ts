@@ -5,7 +5,8 @@ import { audio } from '../audio';
 import { ads, iap, closeWebTutorial, openWebTutorial } from '../monetization';
 import { ensureCellAtlas, CELL_IN_TEX } from '../textures';
 import { Backdrop } from '../backdrop';
-import { openSettings, openLanguage } from '../settings';
+import { openSettings, openLanguage, shouldAskRate, openRatePrompt } from '../settings';
+import { APP_VERSION } from '../config';
 import { ACHIEVEMENTS } from '../achievements';
 import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView, inkBox, inkOn, modal } from '../ui';
 import { GOLD_HEX } from '../logic';
@@ -48,7 +49,7 @@ export class TitleScene extends Phaser.Scene {
 
   constructor() { super('Title'); }
 
-  create(data: { menuTour?: boolean } = {}) {
+  create(data: { menuTour?: boolean; checkRate?: boolean } = {}) {
     this.sys.settings.data = {};
     if (data.menuTour) startMenuTour();
     closeWebTutorial();
@@ -179,10 +180,11 @@ export class TitleScene extends Phaser.Scene {
       root.add(text(this, x, 1186, label, 18, C.text, { font: BODY, bold: true, maxW: 128 }));
     });
     // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
-    root.add(text(this, 40, 1256, 'v1.9.2', 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    root.add(text(this, 40, 1256, `v${APP_VERSION}`, 16, C.dim, { origin: [0, 0.5], font: BODY }));
     if (!profile.langChosen) showLanguage();
     else if (isMenuTourActive()) refreshGuide();
     else if (profile.tutorialDone && loginPending()) this.time.delayedCall(reduced() ? 0 : 350, () => openLogin(this, redraw));
+    else if (data.checkRate && shouldAskRate()) this.time.delayedCall(reduced() ? 0 : 450, () => openRatePrompt(this));
 
     audio.music('title');
     flushPending();
@@ -218,7 +220,9 @@ export class TitleScene extends Phaser.Scene {
       m.box.add([b, text(this, 0, y + 64, sub, 18, C.dim, { font: BODY, bold: true, maxW: 500 })]);
       if (guided && mode === 'zen') tapCue(this, m.box, b);
     });
-    m.box.add(button(this, 0, H / 2 - 64, 240, 72, t('common.close'), () => { m.close(); onClose(); }, { color: C.card, size: 24, sound: 'back' }).setName('modesClose'));
+    const close = () => { m.close(); onClose(); };
+    m.onBack(close);
+    m.box.add(button(this, 0, H / 2 - 64, 240, 72, t('common.close'), close, { color: C.card, size: 24, sound: 'back' }).setName('modesClose'));
   }
 
   private startGame(mode: 'normal' | 'daily' | 'tutorial' | 'time' | 'zen' | 'weekly', fullTutorial = false) {

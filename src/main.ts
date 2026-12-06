@@ -15,7 +15,8 @@ import { todayMissions } from './missions';
 import { audio, audioContext } from './audio';
 import { profile, save } from './save';
 import { flushPending } from './ranking';
-import { DW, DH, ZOOM, C, applyTheme } from './ui';
+import { DW, DH, ZOOM, C, applyTheme, popModal, toast } from './ui';
+import { t } from './i18n';
 import type { Mode } from './logic';
 import type { CardType } from './data';
 
@@ -50,8 +51,9 @@ async function start() {
   exposeTestHooks(game);
 }
 
-// 안드로이드 뒤로 가기: 게임 중이면 일시정지, 다른 화면이면 타이틀로, 타이틀에서는 앱을 내린다
+// 안드로이드 뒤로 가기: 열린 창부터 닫고 → 게임 중이면 일시정지 → 다른 화면이면 타이틀로 → 타이틀에서는 두 번 눌러 종료
 function handleBackButton(game: Phaser.Game) {
+  let lastBackAt = 0;
   import('@capacitor/app').then(async ({ App }) => {
     await App.addListener('appStateChange', ({ isActive }) => {
       if (isActive) {
@@ -60,10 +62,20 @@ function handleBackButton(game: Phaser.Game) {
       }
     });
     return App.addListener('backButton', () => {
-      const keys = game.scene.getScenes(true).map((s) => s.scene.key);
+      const nickCancel = document.getElementById('nick-cancel');
+      if (nickCancel) { nickCancel.click(); return; }
+      if (popModal()) { audio.ui('back'); return; }
+      const active = game.scene.getScenes(true);
+      const keys = active.map((s) => s.scene.key);
       if (keys.includes('Game')) { (game.scene.getScene('Game') as GameScene).autoPause(); return; }
-      if (keys.includes('Title')) { App.minimizeApp(); return; }
-      for (const s of game.scene.getScenes(true)) s.scene.start('Title');
+      if (keys.includes('Title')) {
+        const now = Date.now();
+        if (now - lastBackAt < 2000) { App.minimizeApp(); return; }
+        lastBackAt = now;
+        toast(game.scene.getScene('Title'), t('back.exit'), '', 'k-return');
+        return;
+      }
+      for (const s of active) s.scene.start('Title');
     });
   }).catch(() => {});
 }

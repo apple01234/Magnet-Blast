@@ -39,6 +39,8 @@ export interface Profile {
   weekly: { week: string; best: number; plays: number; rewarded: boolean };
   zenBest: number;
   title: string; // 순위표 이름 옆에 붙는 칭호 (업적 id, 비면 없음)
+  rated: boolean; // 스토어 별점 안내를 완료했거나 다시 묻지 않기를 선택했는지
+  ratePromptedAt: number; // '나중에'를 누른 시각(ms). 최소 7일 뒤 다시 한 번만 제안
 }
 export interface MissionState { date: string; progress: number[]; claimed: boolean[]; bonus: boolean; ids?: string[] } // ids: 그날 정해진 미션 (목록이 바뀌어도 하루 동안 그대로)
 export interface PendingScore { mode: 'normal' | 'daily' | 'time'; score: number; turns: number; seconds: number; day?: string }
@@ -60,6 +62,7 @@ function fresh(): Profile {
     timeBest: 0, missions: { date: '', progress: [0, 0, 0], claimed: [false, false, false], bonus: false },
     stages: {}, chapters: [], login: { last: '', day: 0, total: 0 },
     weekly: { week: '', best: 0, plays: 0, rewarded: false }, zenBest: 0, title: '',
+    rated: false, ratePromptedAt: 0,
   };
 }
 

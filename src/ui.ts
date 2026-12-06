@@ -190,6 +190,19 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
   return c;
 }
 
+// 열려 있는 모달 스택 (안드로이드 뒤로 가기가 가장 위 창부터 닫는다)
+const modalStack: { layer: Phaser.GameObjects.Container; back: () => void }[] = [];
+
+export function popModal(): boolean {
+  while (modalStack.length) {
+    const top = modalStack[modalStack.length - 1];
+    if (!top.layer.scene) { modalStack.pop(); continue; }
+    top.back();
+    return true;
+  }
+  return false;
+}
+
 // 화면 전체를 덮는 창. 바깥은 눌리지 않는다
 export function modal(scene: Phaser.Scene, w: number, h: number, depth = 100) {
   const vw = scene.scale.width / ZOOM, vh = scene.scale.height / ZOOM;
@@ -205,8 +218,17 @@ export function modal(scene: Phaser.Scene, w: number, h: number, depth = 100) {
   }
   dim.setAlpha(0);
   scene.tweens.add({ targets: dim, alpha: 1, duration: 160 });
+  const close = () => { if (layer.scene) layer.destroy(); };
+  const entry = { layer, back: close };
+  modalStack.push(entry);
+  layer.once('destroy', () => {
+    const i = modalStack.indexOf(entry);
+    if (i >= 0) modalStack.splice(i, 1);
+  });
   return {
-    layer, box, close() { layer.destroy(); },
+    layer, box, close,
+    // 안드로이드 뒤로 가기 시 실행할 동작을 지정한다 (기본은 창 닫기)
+    onBack(fn: () => void) { entry.back = fn; },
     // 창 바깥(어두운 여백)을 누르면 onOutside. 창 안의 빈 곳을 누른 건 무시한다
     onOutside(fn: () => void) {
       dim.on('pointerdown', (p: Phaser.Input.Pointer) => {

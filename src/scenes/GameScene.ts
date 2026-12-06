@@ -305,6 +305,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.hintPending = true;
     const m = modal(this, 550, 410);
     const close = () => { this.hintPending = false; m.close(); };
+    m.onBack(close);
     m.box.add(text(this, 0, -148, t('hint.title'), 38, C.text, { maxW: 490 }));
     const coins = button(this, 0, 44, 440, 68, t('hint.coins', { n: HINT_COST }), () => {
       if (profile.coins < HINT_COST) return;
@@ -1205,13 +1206,22 @@ export class GameScene extends Phaser.Scene implements Fx {
       if (note) coinRow.add(text(this, 0, 40, note, 18, C.dim, { font: BODY, bold: true, maxW: 520 }));
       b.add(coinRow);
     }
-    const list = () => { ads.afterGame(true); this.scene.start('Stage'); };
-    const again = () => { ads.afterGame(true); this.startRun('stage'); };
+    ads.preload(true);
+    let leaving = false;
+    const leave = async (fn: () => void) => {
+      if (leaving) return;
+      leaving = true;
+      await ads.afterGame(true);
+      if (this.sys.isActive()) fn();
+    };
+    const list = () => void leave(() => this.scene.start('Stage'));
+    const again = () => void leave(() => this.startRun('stage'));
     if (next) {
-      b.add(button(this, 0, H / 2 - 170, 460, 84, t('stage.next'), () => { ads.afterGame(true); this.stageId = next.id; this.startRun('stage'); }, { color: C.red, icon: 'k-right', size: 32 }).setName('stageNext'));
+      b.add(button(this, 0, H / 2 - 170, 460, 84, t('stage.next'), () => void leave(() => { this.stageId = next.id; this.startRun('stage'); }), { color: C.red, icon: 'k-right', size: 32 }).setName('stageNext'));
     }
     b.add(button(this, -120, H / 2 - 70, 220, 80, t('over.again'), again, { color: next ? C.blue : C.red, size: 30 }).setName('stageAgain'));
     b.add(button(this, 125, H / 2 - 70, 200, 80, t('stage.list'), list, { color: C.card, icon: 'k-star', size: 26, sound: 'back' }).setName('stageList'));
+    m.onBack(list);
   }
 
   private bumpStreak() {
@@ -1269,14 +1279,20 @@ export class GameScene extends Phaser.Scene implements Fx {
       const note = weekly ? t('over.weeklyNote', { n: profile.weekly.plays }) : t('over.zenNote', { n: g.runStats.turns });
       b.add(text(this, 0, T + 650, note, 20, C.dim, { font: BODY, bold: true, maxW: 500 }));
     }
+    let leaving = false;
+    const leave = async (fn: () => void) => {
+      if (leaving) return;
+      leaving = true;
+      await ads.afterGame();
+      if (this.sys.isActive()) fn();
+    };
     // 순위: 보내는 중 → 결과. 누르면 순위표로
     if (pending) {
       let status: ScoreSubmission['status'] | 'sending' = 'sending';
       const rankBtn = button(this, 0, T + 650, 460, 64, t('over.rankSending'), () => {
         if (status === 'sending') return;
         if (status === 'queued') { retry(); return; }
-        ads.afterGame();
-        this.scene.start('Rank', { tab: daily ? 'daily' : timed ? 'time' : 'weekly' });
+        void leave(() => this.scene.start('Rank', { tab: daily ? 'daily' : timed ? 'time' : 'weekly' }));
       }, { color: C.card, icon: 'k-trophy', size: 22 });
       rankBtn.setName('overRank');
       b.add(rankBtn);
@@ -1308,7 +1324,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       retry();
     }
     let y = T + 720;
-    if (showDouble || showRevive) ads.preload();
+    ads.preload(false);
     // 코인 2배 (보상형 광고)
     if (showDouble) {
       const dbl = button(this, 0, y, 460, 72, t('over.adDouble'), async () => {
@@ -1337,10 +1353,12 @@ export class GameScene extends Phaser.Scene implements Fx {
       b.add(rv);
       y += 92;
     }
-    const restart = button(this, -120, H / 2 - 70, 220, 80, t('over.again'), () => { ads.afterGame(); this.startRun(this.mode); }, { color: C.red, size: 30 });
+    const restart = button(this, -120, H / 2 - 70, 220, 80, t('over.again'), () => void leave(() => this.startRun(this.mode)), { color: C.red, size: 30 });
     restart.setName('restart');
     b.add(restart);
-    b.add(button(this, 125, H / 2 - 70, 200, 80, t('over.home'), () => { ads.afterGame(); this.scene.start('Title'); }, { color: C.card, icon: 'k-home', size: 30, sound: 'back' }));
+    const goHome = () => void leave(() => this.scene.start('Title', { checkRate: newBest }));
+    b.add(button(this, 125, H / 2 - 70, 200, 80, t('over.home'), goHome, { color: C.card, icon: 'k-home', size: 30, sound: 'back' }));
+    m.onBack(goHome);
     // 점수와 기록을 하나씩 세어 올린다
     (async () => {
       // 창이 먼저 닫히면(다시 시작·이어하기) 멈춘다
@@ -1368,6 +1386,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     const sub = this.mode === 'stage' ? `${t('stage.hud', { n: this.stageId })} · ${stageGoalText(this.stageDef())}` : this.mode === 'weekly' ? this.idleLabel() : '';
     if (sub) b.add(text(this, 0, T + 132, sub, 19, C.dim, { font: BODY, bold: true, maxW: 460 }));
     const resume = () => { m.close(); this.paused = false; this.handChanged(); };
+    m.onBack(resume);
     let y = T + 200;
     const add = (btn: Button, h: number) => { btn.y = y; b.add(btn); y += h; };
     add(button(this, 0, 0, 380, 80, t('pause.resume'), resume, { color: C.red, size: 32 }).setName('resume'), 104);

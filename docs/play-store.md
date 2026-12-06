@@ -1,17 +1,17 @@
 # Google Play 등록 정보 모음 · 등록 방법
 
-패키지 `com.magnetblast.game` · 버전 1.9.2 (versionCode 51) · 무료 + 광고 + 인앱 구매
+패키지 `com.magnetblast.game` · 버전 1.9.3 (versionCode 52) · 무료 + 광고 + 인앱 구매
 
 ## 0. 준비물 (파일 위치)
 
 | 항목 | 파일 | 규격 |
 | --- | --- | --- |
-| 앱 번들 | `release/MagnetBlast-1.1.0.aab` | 업로드 키로 서명됨 |
-| 앱 아이콘 | `release/store/icon-512.png` | 512×512 PNG |
-| 그래픽 이미지 | `release/store/feature-graphic-1024x500.png` | 1024×500 PNG |
+| 앱 번들 | GitHub 릴리즈 `v1.9.3` 의 `MagnetBlast-1.9.3.aab` (또는 로컬 `android:release`) | 업로드 키로 서명됨 |
+| 앱 아이콘 | `release/store/icon-512.png` (또는 `public/icon-512.png`) | 512×512 PNG |
+| 그래픽 이미지 | `release/store/feature-graphic-en.png`, `feature-graphic-ko.png` | 1024×500 PNG |
 | 휴대폰 스크린샷 | `release/store/screenshots/ko/*.png`, `en/*.png` | 1080×1920, 8장씩 |
-| 출시 노트 | `release/store/release-notes-1.1.0.txt` | 13개 언어, 언어 태그 형식 |
-| 홍보 영상 (선택) | `release/chroma/magnet-blast-gameplay.mp4` | YouTube 에 올린 뒤 주소만 입력 |
+| 출시 노트 | `docs/release-notes-1.9.3.txt` | 14개 언어, 언어 태그 형식 |
+| 홍보 영상 (선택) | `release/store/video/magnet-blast-trailer-en-landscape.mp4`, `-ko-landscape.mp4` | YouTube 에 올린 뒤 주소만 입력 |
 | 개인정보처리방침 | https://magnet-blast-fp.vercel.app/privacy.html | 연락처 copycats0324@gmail.com |
 | 서비스 약관 | https://magnet-blast-fp.vercel.app/terms.html | 영어·한국어, 준거법 대한민국 |
 
@@ -182,11 +182,19 @@ Magnet Blast
 ## 5. 테스트 → 프로덕션
 
 1. **내부 테스트**: 테스트 → 내부 테스트 → 새 버전 만들기
-   - "Play 앱 서명" 사용 (Google 이 앱 서명 키 관리, 지금 AAB 는 업로드 키로 서명됨)
-   - AAB 업로드, 출시 이름 `1.6.1 (28)`, 출시 노트 붙여넣기
-   - 테스터 이메일을 넣고 링크로 설치해 광고·결제를 확인
+   - "Play 앱 서명" 사용 (Google 이 앱 서명 키 관리, 업로드 키로 서명된 `.aab`만 업로드 가능)
+   - AAB 업로드, 출시 이름 `1.9.3 (52)`, 출시 노트는 `docs/release-notes-1.9.3.txt` 그대로 붙여넣기
+   - 테스터 이메일을 넣고 링크로 설치해 광고·결제·뒤로가기·순위표를 확인
 2. **비공개 테스트 (개인 개발자 계정이면 필수)**: 2023년 11월 13일 이후 만든 개인 계정은 **테스터 12명 이상이 14일 연속** 참여한 비공개 테스트를 거쳐야 프로덕션 액세스를 신청할 수 있습니다. 조직 계정은 해당 없음.
 3. **프로덕션**: 국가/지역 선택 → 새 버전 만들기 (같은 AAB 또는 테스트 버전 승격) → 검토 전송. 첫 검토는 보통 며칠 걸립니다.
+
+### 프로덕션 검토 전송 전 최종 체크리스트
+- [ ] **서명 키 확인**: GitHub 저장소 Secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) 또는 로컬 `android/keystore.properties`에 실제 업로드 키가 들어 있어 `-unsigned.aab`가 아닌 서명된 `.aab`가 생성되었는지 확인
+- [ ] **인앱 상품 활성화**: Play Console → 수익 창출 → 제품 → 인앱 상품에서 `remove_ads`·`coins_1000` 두 상품 모두 **활성** 상태인지 확인
+- [ ] **광고 ID·데이터 보안**: 광고 ID 사용 **예**(광고·분석), 매니페스트 `AD_ID` 포함, 데이터 보안 표 일치 확인
+- [ ] **AdMob GDPR(UMP) 메시지**: 유럽·영국 배포 시 AdMob 콘솔 → 개인 정보 보호 및 메시지에서 유럽 규정 메시지를 게시했는지 확인 (앱 설정의 "광고 개인정보" 버튼이 자동으로 연동됨)
+- [ ] **스토어 연락처 웹사이트**: Play Console 스토어 설정 웹사이트에 `https://magnet-blast-fp.vercel.app` 입력 (`app-ads.txt` 확인용)
+- [ ] **실기기 최종 스모크 테스트**: 보상형 광고(코인 2배·이어하기·힌트), 출석 보상형 전면 광고, 전면 광고(4판째부터 전환 직전에만 노출), 인앱 결제 테스트 카드, 시스템 뒤로가기(창 닫기 → 일시정지 → 두 번 눌러 종료), 온라인 순위표 점수 제출 확인
 
 ### 업로드할 때 나오는 경고
 - **ReTrace 매핑 파일(.txt/.map)**: 이 앱은 코드 난독화(R8/ProGuard, `minifyEnabled false`)를 쓰지 않아 매핑 파일이 없습니다. **올리지 않고 넘어가면 됩니다.** 경고일 뿐 출시는 막지 않습니다.

@@ -109,19 +109,42 @@ export class ShopScene extends Phaser.Scene {
   private drawIap() {
     const y = 1172;
     this.root.add(text(this, DW / 2, y - 66, t('shop.buy'), 24, C.dim));
-    const noAds = button(this, DW / 2 - 165, y, 300, 80, profile.removeAds ? t('shop.adsRemoved') : t('shop.removeAds', { price: iap.price('removeAds') }), async () => {
-      if (profile.removeAds) return;
-      if (await iap.buy('removeAds')) noAds.setLabel(t('shop.processing'));
+    let busyNoAds = false, busyCoins = false;
+    const noAdsLabel = () => (profile.removeAds ? t('shop.adsRemoved') : t('shop.removeAds', { price: iap.price('removeAds') }));
+    const coinsLabel = () => t('shop.coins', { price: iap.price('coins1000') });
+    const noAds = button(this, DW / 2 - 165, y, 300, 80, noAdsLabel(), async () => {
+      if (profile.removeAds || busyNoAds) return;
+      busyNoAds = true;
+      noAds.setLabel(t('shop.processing')).setEnabled(false);
+      const res = await iap.buy('removeAds');
+      busyNoAds = false;
+      if (!noAds.scene) return;
+      if (res === 'error') toast(this, t('toast.purchaseFail'), t('toast.purchaseFailSub'), 'k-cross');
+      noAds.setLabel(noAdsLabel()).setEnabled(!profile.removeAds);
     }, { color: C.strong, size: 22 });
     if (profile.removeAds) noAds.setEnabled(false);
-    const coins = button(this, DW / 2 + 165, y, 300, 80, t('shop.coins', { price: iap.price('coins1000') }), () => { iap.buy('coins1000'); }, { color: C.yellow, size: 22, icon: 'gi-two-coins' });
+    const coins = button(this, DW / 2 + 165, y, 300, 80, coinsLabel(), async () => {
+      if (busyCoins) return;
+      busyCoins = true;
+      coins.setLabel(t('shop.processing')).setEnabled(false);
+      const res = await iap.buy('coins1000');
+      busyCoins = false;
+      if (!coins.scene) return;
+      if (res === 'error') toast(this, t('toast.purchaseFail'), t('toast.purchaseFailSub'), 'k-cross');
+      coins.setLabel(coinsLabel()).setEnabled(true);
+    }, { color: C.yellow, size: 22, icon: 'gi-two-coins' });
     this.root.add([noAds, coins]);
-    const off = iap.onChange(() => {
-      this.pill.set(profile.coins);
-      if (profile.removeAds) noAds.setLabel(t('shop.adsRemoved')).setEnabled(false);
-      audio.sample('jingle_reward', 0.8);
+    const off = iap.onChange((purchased) => {
+      if (!noAds.scene) return;
+      if (!busyNoAds) noAds.setLabel(noAdsLabel()).setEnabled(!profile.removeAds);
+      if (!busyCoins) coins.setLabel(coinsLabel());
+      if (purchased) {
+        this.pill.set(profile.coins);
+        audio.sample('jingle_reward', 0.8);
+      }
     });
     this.events.once('shutdown', off);
+    void iap.init();
   }
 
   update(_t: number, dt: number) { this.backdrop.update(dt); }

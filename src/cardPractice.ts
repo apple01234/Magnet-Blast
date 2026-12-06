@@ -244,7 +244,9 @@ export function openCardPractice(scene: Phaser.Scene, initial: CardType, onClose
     scene.input.off('pointerup', dropped);
     scene.events.off('update', animate);
   });
-  const done = button(scene, 0, 474, 287, 48, t('common.close'), () => { m.close(); onClose(); }, { color: C.paper2, size: 21 }).setName('practiceDone');
+  const close = () => { m.close(); onClose(); };
+  m.onBack(close);
+  const done = button(scene, 0, 474, 287, 48, t('common.close'), close, { color: C.paper2, size: 21 }).setName('practiceDone');
   m.box.add([text(scene, 0, -458, t('cards.practice'), 43, C.text, { maxW: 548 }), name, previous, next, board, scope, ...trayZones,
     boardZone, pixels, cameo, cue, perk, castButton, cardIcon, tools, done]);
   reset();
