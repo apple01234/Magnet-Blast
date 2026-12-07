@@ -1,0 +1,112 @@
+<en-US>
+Magnet Blast v1.9.5
+• Your game in progress is saved: if the app closes, you continue right where you left off
+• Backup code: move your coins, skins and records to a new phone (Settings → Backup code)
+• Quitting in the middle of a game now keeps your coins, best score and ranking
+• The game pauses by itself when you leave the app, and damaged saves repair themselves
+• A tip for slow devices and many stability fixes
+</en-US>
+<ko-KR>
+마그넷 블라스트 v1.9.5
+• 진행 중인 판 자동 저장: 앱이 꺼져도 하던 판을 그대로 이어서 해요
+• 백업 코드: 새 휴대폰으로 코인·스킨·기록 옮기기 (설정 → 백업 코드)
+• 게임 도중 나가도 코인·최고 기록·순위가 남아요
+• 앱을 나가면 저절로 일시정지, 저장이 깨지면 자동 복구
+• 느린 기기용 효과 줄이기 안내와 여러 안정성 개선
+</ko-KR>
+<ja-JP>
+マグネットブラスト v1.9.5
+• プレイ中のゲームを自動保存：アプリが閉じても続きからプレイ
+• バックアップコード：コイン・スキン・記録を新しい端末へ引き継ぎ（設定 → バックアップコード）
+• ゲームの途中でやめても、コイン・ベストスコア・ランキングが残ります
+• アプリを離れると自動で一時停止、セーブデータが壊れても自動で復元
+• 動作が重い端末向けの案内と安定性の改善
+</ja-JP>
+<zh-CN>
+磁力爆破 v1.9.5
+• 自动保存进行中的对局：应用关闭后也能从中断处继续
+• 备份代码：把金币、皮肤和记录转移到新手机（设置 → 备份代码）
+• 中途退出游戏也会保留金币、最高分和排名
+• 离开应用时自动暂停，存档损坏时自动恢复
+• 为较慢的设备提供减少特效提示，并改进稳定性
+</zh-CN>
+<es-ES>
+Magnet Blast v1.9.5
+• Tu partida en curso se guarda: si la app se cierra, sigues justo donde lo dejaste
+• Código de respaldo: pasa tus monedas, aspectos y récords a un móvil nuevo (Ajustes → Código de respaldo)
+• Si sales a mitad de partida conservas las monedas, el récord y la clasificación
+• El juego se pausa solo al salir de la app y los datos guardados dañados se reparan solos
+• Aviso para dispositivos lentos y mejoras de estabilidad
+</es-ES>
+<pt-BR>
+Magnet Blast v1.9.5
+• Sua partida em andamento é salva: se o app fechar, você continua de onde parou
+• Código de backup: leve moedas, skins e recordes para um celular novo (Configurações → Código de backup)
+• Sair no meio de uma partida agora mantém moedas, recorde e ranking
+• O jogo pausa sozinho ao sair do app e o salvamento danificado se recupera sozinho
+• Dica para aparelhos lentos e melhorias de estabilidade
+</pt-BR>
+<fr-FR>
+Magnet Blast v1.9.5
+• Ta partie en cours est sauvegardée : si l'appli se ferme, tu reprends là où tu t'étais arrêté
+• Code de sauvegarde : transférez pièces, skins et records vers un nouveau téléphone (Réglages → Code de sauvegarde)
+• Quitter une partie en cours conserve désormais pièces, record et classement
+• Le jeu se met en pause quand vous quittez l'appli et une sauvegarde abîmée se répare toute seule
+• Conseil pour les appareils lents et meilleure stabilité
+</fr-FR>
+<it-IT>
+Magnet Blast v1.9.5
+• La partita in corso viene salvata: se l'app si chiude, riprendi da dove avevi lasciato
+• Codice di backup: trasferisci monete, skin e record su un nuovo telefono (Impostazioni → Codice di backup)
+• Uscire a metà partita ora mantiene monete, record e classifica
+• Il gioco va in pausa da solo quando esci dall'app e un salvataggio danneggiato si ripara da solo
+• Suggerimento per dispositivi lenti e maggiore stabilità
+</it-IT>
+<ru-RU>
+Magnet Blast v1.9.5
+• Текущая игра сохраняется: если приложение закроется, продолжите с того же места
+• Код резервной копии: перенесите монеты, скины и рекорды на новый телефон (Настройки → Код резервной копии)
+• Если выйти посреди игры, монеты, рекорд и место в рейтинге сохраняются
+• Игра сама встаёт на паузу, когда вы выходите из приложения, а повреждённое сохранение восстанавливается
+• Подсказка для медленных устройств и улучшения стабильности
+</ru-RU>
+<id>
+Magnet Blast v1.9.5
+• Permainan yang sedang berjalan tersimpan: jika aplikasi tertutup, lanjutkan dari posisi terakhir
+• Kode cadangan: pindahkan koin, skin, dan rekor ke HP baru (Pengaturan → Kode cadangan)
+• Keluar di tengah permainan kini tetap menyimpan koin, rekor, dan peringkat
+• Game otomatis dijeda saat kamu keluar dari aplikasi, dan data simpanan yang rusak pulih sendiri
+• Saran untuk perangkat lambat dan peningkatan stabilitas
+</id>
+<hi-IN>
+मैग्नेट ब्लास्ट v1.9.5
+• चल रहा गेम अपने-आप सेव होता है: ऐप बंद हो जाए तो वहीं से जारी रखें
+• बैकअप कोड: सिक्के, स्किन और रिकॉर्ड नए फ़ोन पर ले जाएँ (सेटिंग्स → बैकअप कोड)
+• गेम बीच में छोड़ने पर भी सिक्के, सबसे अच्छा स्कोर और रैंकिंग बनी रहती है
+• ऐप से बाहर जाने पर गेम अपने-आप रुक जाता है, और खराब सेव अपने-आप ठीक हो जाता है
+• धीमे डिवाइस के लिए सुझाव और स्थिरता में सुधार
+</hi-IN>
+<bn-BD>
+ম্যাগনেট ব্লাস্ট v1.9.5
+• চলমান খেলা নিজে থেকেই সেভ হয়: অ্যাপ বন্ধ হলেও যেখানে ছিলেন সেখান থেকেই চালিয়ে যান
+• ব্যাকআপ কোড: কয়েন, স্কিন ও রেকর্ড নতুন ফোনে নিন (সেটিংস → ব্যাকআপ কোড)
+• মাঝপথে খেলা ছাড়লেও কয়েন, সেরা স্কোর ও র‍্যাংকিং থেকে যায়
+• অ্যাপ থেকে বেরোলে খেলা নিজে থেকেই থামে, আর নষ্ট সেভ নিজে থেকেই ঠিক হয়
+• ধীর ডিভাইসের জন্য পরামর্শ ও স্থিতিশীলতার উন্নতি
+</bn-BD>
+<ar>
+Magnet Blast v1.9.5
+• حفظ اللعبة الجارية تلقائيًا: إذا أُغلق التطبيق تكمل من حيث توقفت
+• رمز النسخ الاحتياطي: انقل العملات والمظاهر والأرقام القياسية إلى هاتف جديد (الإعدادات ← رمز النسخ الاحتياطي)
+• الخروج في منتصف اللعبة يحتفظ الآن بالعملات وأفضل نتيجة والترتيب
+• تتوقف اللعبة تلقائيًا عند مغادرة التطبيق، ويُصلَح الحفظ التالف تلقائيًا
+• نصيحة للأجهزة البطيئة وتحسينات في الثبات
+</ar>
+<ur>
+Magnet Blast v1.9.5
+• جاری گیم خود بخود محفوظ: ایپ بند ہو جائے تو وہیں سے جاری رکھیں
+• بیک اپ کوڈ: سکے، اسکنز اور ریکارڈ نئے فون پر لے جائیں (ترتیبات ← بیک اپ کوڈ)
+• گیم بیچ میں چھوڑنے پر بھی سکے، بہترین اسکور اور رینکنگ محفوظ رہتی ہے
+• ایپ سے باہر جانے پر گیم خود رک جاتی ہے، اور خراب سیو خود ٹھیک ہو جاتی ہے
+• سست آلات کے لیے مشورہ اور استحکام میں بہتری
+</ur>

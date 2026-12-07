@@ -10,7 +10,7 @@
 | 앱 아이콘 | `release/store/icon-512.png` (또는 `public/icon-512.png`) | 512×512 PNG |
 | 그래픽 이미지 | `release/store/feature-graphic-en.png`, `feature-graphic-ko.png` | 1024×500 PNG |
 | 휴대폰 스크린샷 | `release/store/screenshots/ko/*.png`, `en/*.png` | 1080×1920, 8장씩 |
-| 출시 노트 | `docs/release-notes-1.9.4.txt` (이전: `release-notes-1.9.3.txt`) | 14개 언어, 언어 태그 형식 |
+| 출시 노트 | `docs/release-notes-1.9.5.txt` (이전: `release-notes-1.9.4.txt`) | 14개 언어, 언어 태그 형식 |
 | 홍보 영상 (선택) | `release/store/video/magnet-blast-trailer-en-landscape.mp4`, `-ko-landscape.mp4` | YouTube 에 올린 뒤 주소만 입력 |
 | 개인정보처리방침 | https://magnet-blast-fp.vercel.app/privacy.html | 연락처 copycats0324@gmail.com |
 | 서비스 약관 | https://magnet-blast-fp.vercel.app/terms.html | 영어·한국어, 준거법 대한민국 |
@@ -183,7 +183,7 @@ Magnet Blast
 
 1. **내부 테스트**: 테스트 → 내부 테스트 → 새 버전 만들기
    - "Play 앱 서명" 사용 (Google 이 앱 서명 키 관리, 업로드 키로 서명된 `.aab`만 업로드 가능)
-   - AAB 업로드, 출시 이름 `1.9.4 (53)`, 출시 노트는 `docs/release-notes-1.9.4.txt` 그대로 붙여넣기
+   - AAB 업로드, 출시 이름 `1.9.5 (54)`, 출시 노트는 `docs/release-notes-1.9.5.txt` 그대로 붙여넣기
    - 테스터 이메일을 넣고 링크로 설치해 광고·결제·뒤로가기·순위표를 확인
 2. **비공개 테스트 (개인 개발자 계정이면 필수)**: 2023년 11월 13일 이후 만든 개인 계정은 **테스터 12명 이상이 14일 연속** 참여한 비공개 테스트를 거쳐야 프로덕션 액세스를 신청할 수 있습니다. 조직 계정은 해당 없음.
 3. **프로덕션**: 국가/지역 선택 → 새 버전 만들기 (같은 AAB 또는 테스트 버전 승격) → 검토 전송. 첫 검토는 보통 며칠 걸립니다.
