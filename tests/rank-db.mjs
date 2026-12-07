@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import { createHash } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { applySchema, seed } from '../scripts/db-lib.mjs';
-import { handle } from '../api/rpc.ts';
+import { handle, overLimit, IP_LIMIT } from '../api/rpc.ts';
 
 const db = new PGlite();
 const q = (sql, params) => (params ? db.query(sql, params) : db.exec(sql).then((rs) => rs[rs.length - 1]));
@@ -87,5 +87,24 @@ assert.strictEqual((await call('get_leaderboard', { p_board: 'all' }, 'GET')).st
 assert.strictEqual((await call('get_leaderboard', { p_board: 'nope' })).body.message, 'bad_board');
 assert.strictEqual((await call('get_leaderboard', { p_board: 'all' })).cors, '*');
 console.log('  ✓ API: 세 함수만, CORS, 잘못된 인자 거절');
+
+// 이름 바꾸기도 점수 제출과 같은 시간당 횟수 제한에 든다
+await q("update public.players set window_start = now(), window_count = 59 where nickname = 'Polar'", []);
+r = await call('set_nickname', { p_secret: B, p_nick: 'PolarBear' });
+assert.deepStrictEqual([r.status, r.body.nick], [200, 'PolarBear']);
+r = await call('set_nickname', { p_secret: B, p_nick: 'PolarCub' });
+assert.deepStrictEqual([r.status, r.body.message], [400, 'rate_limited']);
+await q("update public.players set window_start = now() - interval '2 hours' where nickname = 'PolarBear'", []);
+r = await call('set_nickname', { p_secret: B, p_nick: 'PolarCub' });
+assert.deepStrictEqual([r.status, r.body.nick], [200, 'PolarCub']);
+console.log('  ✓ 이름 바꾸기 횟수 제한 (1시간에 60번, 점수 제출과 합산)');
+
+// IP 하나가 1분에 너무 많이 부르면 DB 까지 가지 않고 429
+const ipCall = (ip) => handle(new Request('https://x.test/api/rpc?fn=get_leaderboard', { method: 'POST', headers: { 'x-forwarded-for': `${ip}, 10.0.0.1` }, body: JSON.stringify({ p_board: 'all' }) }), q);
+for (let i = 0; i < IP_LIMIT; i++) assert.ok(!overLimit('198.51.100.7'));
+assert.strictEqual((await ipCall('198.51.100.7')).status, 429);
+assert.strictEqual((await ipCall('198.51.100.8')).status, 200);
+assert.ok(!overLimit('198.51.100.7', Date.now() + 61_000), '1분이 지나면 다시 받는다');
+console.log('  ✓ IP 별 요청 수 제한 (1분에 ' + IP_LIMIT + '번)');
 
 console.log('순위표 서버 테스트 통과');

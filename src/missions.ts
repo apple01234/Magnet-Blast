@@ -39,7 +39,7 @@ export const MISSION_BONUS = 100;
 // 그날 이미 정해 둔 ids 가 있으면 그대로 쓴다. 예전 저장(ids 없음)의 오늘 진행도는 예전 목록으로 뽑은 미션이다
 export function todayMissions(day = todayKey()): Mission[] {
   const st = profile.missions;
-  if (st.date === day) {
+  if (st.date >= day) { // 기록 날짜가 오늘보다 뒤면(기기 날짜를 되돌림) 그날 미션과 진행을 그대로 쓴다
     const kept = (st.ids ?? []).map((id) => MISSIONS.find((m) => m.id === id));
     if (kept.length === 3 && kept.every(Boolean)) return kept as Mission[];
     if (!st.ids) return pick(day, LEGACY);
@@ -56,7 +56,7 @@ function pick(day: string, count: number): Mission[] {
 
 export function missionState() {
   const today = todayKey();
-  if (profile.missions.date !== today) profile.missions = { date: today, progress: [0, 0, 0], claimed: [false, false, false], bonus: false, ids: pick(today, MISSIONS.length).map((m) => m.id) };
+  if (profile.missions.date < today) profile.missions = { date: today, progress: [0, 0, 0], claimed: [false, false, false], bonus: false, ids: pick(today, MISSIONS.length).map((m) => m.id) };
   if (!profile.missions.ids) profile.missions.ids = todayMissions(today).map((m) => m.id);
   return profile.missions;
 }

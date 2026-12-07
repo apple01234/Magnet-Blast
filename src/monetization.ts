@@ -278,9 +278,11 @@ export const iap = {
             store.when()
               .approved((tx: any) => {
                 const txId = String(tx.transactionId || tx.purchaseId || '');
-                if (!txId || !grantedTx.has(txId)) {
-                  if (txId) grantedTx.add(txId);
+                // 지급한 거래 ID 는 기기에도 남긴다: 지급 뒤 finish 전에 앱이 꺼지면 다음 실행 때 같은 거래가 다시 승인돼 온다
+                if (!txId || (!grantedTx.has(txId) && !profile.iapTx.includes(txId))) {
+                  if (txId) { grantedTx.add(txId); profile.iapTx = [...profile.iapTx, txId].slice(-30); }
                   for (const p of tx.products ?? []) grant(p.id);
+                  save();
                 }
                 tx.finish();
               })

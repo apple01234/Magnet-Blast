@@ -20,9 +20,23 @@ const json = (status: number, body: unknown) => Response.json(body, { status, he
 
 export type Query = (sql: string, params: unknown[]) => Promise<{ rows: { r: unknown }[] }>;
 
+// IP 하나가 1분에 보낼 수 있는 요청 수 (함수 인스턴스마다 따로 센다. 무작위 비밀값으로 플레이어를 마구 만드는 요청을 줄인다)
+// 학교·회사처럼 여러 명이 한 IP 를 쓰는 경우를 생각해 넉넉하게 둔다
+export const IP_LIMIT = 300;
+const hits = new Map<string, { start: number; n: number }>();
+export function overLimit(ip: string, now = Date.now()) {
+  if (!ip) return false;
+  if (hits.size > 5000) for (const [k, v] of hits) if (now - v.start >= 60_000) hits.delete(k);
+  const h = hits.get(ip);
+  if (!h || now - h.start >= 60_000) { hits.set(ip, { start: now, n: 1 }); return false; }
+  return ++h.n > IP_LIMIT;
+}
+const clientIp = (req: Request) => (req.headers.get('x-forwarded-for') ?? req.headers.get('x-real-ip') ?? '').split(',')[0].trim();
+
 export async function handle(req: Request, query: Query): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return json(405, { message: 'method_not_allowed' });
+  if (overLimit(clientIp(req))) return json(429, { message: 'rate_limited' });
   const fn = new URL(req.url).searchParams.get('fn') ?? '';
   const names = FNS[fn];
   if (!names) return json(404, { message: 'unknown_function' });
@@ -57,7 +71,11 @@ export default {
   fetch(req: Request) {
     const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
     if (!url) return json(503, { message: 'not_configured' });
-    pool ??= new Pool({ connectionString: url, max: 3 });
+    if (!pool) {
+      pool = new Pool({ connectionString: url, max: 3, idleTimeoutMillis: 10_000 });
+      // 쉬고 있던 연결이 DB 쪽에서 끊기면(Neon 자동 일시 중지 등) Pool 이 'error' 를 낸다. 받지 않으면 함수가 통째로 죽는다
+      pool.on('error', (e) => console.error('pg pool', e.message));
+    }
     return handle(req, (sql, params) => pool!.query(sql, params));
   },
 };

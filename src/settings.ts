@@ -1,7 +1,7 @@
 // 설정, 언어, 크레딧, 별점 안내 창 (타이틀·일시정지에서 같이 씀)
 import Phaser from 'phaser';
 import { Capacitor } from '@capacitor/core';
-import { profile, save } from './save';
+import { profile, save, exportCode, importCode } from './save';
 import { audio } from './audio';
 import { ads, iap } from './monetization';
 import { APP_VERSION, PRIVACY_URL, TERMS_URL, SUPPORT_EMAIL, PLAY_STORE_URL } from './config';
@@ -34,6 +34,7 @@ export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => voi
   if (opts.onTutorial && PLAY_STORE_URL) {
     items.push(['rateBtn', t('set.rate'), () => { profile.rated = true; save(); openUrl(PLAY_STORE_URL); }, 'k-star']);
   }
+  items.push(['backupBtn', t('set.backup'), () => openBackup(scene), 'k-return']);
   if (SUPPORT_EMAIL) {
     items.push(['supportBtn', t('set.support'), () => openUrl(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Magnet Blast v${APP_VERSION}`)}`)]);
   }
@@ -103,6 +104,35 @@ export function openLanguage(scene: Phaser.Scene, onPicked: () => void) {
   };
   m.onOutside(keep);
   m.onBack(keep);
+  return m;
+}
+
+// 백업 코드: 기기를 바꿀 때 코인·스킨·기록을 옮긴다 (서버 없이 코드 한 줄로)
+export function openBackup(scene: Phaser.Scene) {
+  const m = modal(scene, 600, 560, 260);
+  m.layer.setName('backup');
+  const b = m.box;
+  b.add(text(scene, 0, -206, t('backup.title'), 44, C.text, { maxW: 520 }));
+  b.add(text(scene, 0, -100, t('backup.sub'), 22, C.dim, { font: BODY, bold: true, wrap: 520, maxW: 520, lineSpacing: 6 }));
+  const copy = async () => {
+    const code = exportCode();
+    try {
+      await navigator.clipboard.writeText(code);
+      if (scene.sys.isActive()) toast(scene, t('toast.backupCopied'), '', 'k-checkmark');
+    } catch {
+      window.prompt(t('backup.title'), code); // 클립보드를 못 쓰면 직접 복사하게 보여 준다
+    }
+  };
+  const restore = () => {
+    const code = window.prompt(t('backup.prompt'));
+    if (!code) return;
+    if (!importCode(code)) { audio.ui('error'); toast(scene, t('toast.backupBad'), '', 'k-cross'); return; }
+    toast(scene, t('toast.backupOk'), '', 'k-checkmark');
+    scene.time.delayedCall(900, () => location.reload()); // 모든 화면·언어·스킨을 새 진행으로 다시 그린다
+  };
+  b.add(button(scene, 0, 30, 440, 76, t('backup.copy'), () => void copy(), { color: C.yellow, size: 26 }).setName('backupCopy'));
+  b.add(button(scene, 0, 128, 440, 76, t('backup.restore'), restore, { color: C.card, size: 26 }).setName('backupRestore'));
+  b.add(button(scene, 0, 226, 240, 68, t('common.close'), () => m.close(), { color: C.strong, sound: 'back' }).setName('backupClose'));
   return m;
 }
 

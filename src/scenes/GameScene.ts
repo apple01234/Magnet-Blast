@@ -8,7 +8,7 @@ import { ensureCellAtlas, cellFrame, CELL_IN_TEX } from '../textures';
 import { profile, save, addCoins, dailyToday, type PendingScore } from '../save';
 import { audio } from '../audio';
 import { ads } from '../monetization';
-import { ECONOMY } from '../config';
+import { ECONOMY, SITE_URL } from '../config';
 import { hashSeed, todayKey } from '../rng';
 import { ACHIEVEMENTS, checkAchievements, ctxFrom, achName, addRun } from '../achievements';
 import { Backdrop } from '../backdrop';
@@ -119,6 +119,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   shownScore = 0;
   private clock = 0;
   paused = false;
+  private quitting = false; // 일시정지 창에서 '나가기'로 끝낸 판 (이어하기 버튼을 띄우지 않는다)
   private skinId = 'classic';
   private cells = 'cells-classic'; // 판·트레이 블록 아틀라스 (textures.ts ensureCellAtlas)
   private committed = MagnetGameStatsZero();
@@ -209,6 +210,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.views.clear();
     this.runStart = performance.now();
     this.runDay = todayKey();
+    this.quitting = false;
     const week = thisWeek();
     const seed = mode === 'daily' ? hashSeed('magnet-blast:' + this.runDay) : mode === 'stage' ? this.stageDef().seed : mode === 'weekly' ? week.seed : undefined;
     const best = mode === 'daily' ? dailyToday().best : mode === 'time' ? profile.timeBest : mode === 'stage' ? 0 : mode === 'zen' ? profile.zenBest
@@ -678,9 +680,11 @@ export class GameScene extends Phaser.Scene implements Fx {
       else up(p);
     });
     this.input.on('gameout', () => { this.cardPointer = null; });
-    this.input.keyboard?.on('keydown-ESC', () => { if (!this.overModal) this.openPause(); });
+    // Esc 는 main.ts 가 뒤로 가기와 같이 처리한다.
+    // 창 포커스를 잃거나(blur) 휴대폰 웹에서 탭을 바꾸거나 화면이 꺼지면(hidden) 저절로 멈춘다
     this.game.events.on('blur', this.autoPause, this);
-    this.events.once('shutdown', () => this.game.events.off('blur', this.autoPause, this));
+    this.game.events.on('hidden', this.autoPause, this);
+    this.events.once('shutdown', () => { this.game.events.off('blur', this.autoPause, this); this.game.events.off('hidden', this.autoPause, this); });
   }
 
   autoPause() { if (!this.paused && !this.overModal && this.mode !== 'tutorial') this.openPause(); }
@@ -1108,7 +1112,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       if (g.score > profile.zenBest) { profile.zenBest = g.score; newBest = g.score > 0; }
     } else if (weekly) {
       const w = profile.weekly, key = thisWeek().key;
-      if (w.week !== key) Object.assign(w, { week: key, best: 0, rewarded: false });
+      if (w.week < key) Object.assign(w, { week: key, best: 0, rewarded: false }); // 기록 주가 이번 주보다 뒤면(날짜 되돌림) 그대로: 주간 보상을 두 번 받지 못하게
       if (g.score > w.best) { w.best = g.score; newBest = g.score > 0; }
       if (!prev.counted) w.plays++;
       if (!w.rewarded) { w.rewarded = true; bonus = WEEKLY_REWARD; }
@@ -1234,7 +1238,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     const g = this.g, daily = this.mode === 'daily', timed = this.mode === 'time', zen = this.mode === 'zen', weekly = this.mode === 'weekly';
     // 광고·이어하기 버튼 수에 맞춰 창 높이를 정한다 (타임어택·무한·주간은 이어하기 없음)
     const showDouble = ads.rewardedAvailable() && coins > 0;
-    const showRevive = !g.revived && !timed && !zen && !weekly && ads.rewardedAvailable();
+    const showRevive = !g.revived && !timed && !zen && !weekly && !this.quitting && ads.rewardedAvailable();
     const H = 830 + ((showDouble ? 1 : 0) + (showRevive ? 1 : 0)) * 92, T = -H / 2;
     const m = modal(this, 600, H);
     this.overModal = m;
@@ -1353,11 +1357,19 @@ export class GameScene extends Phaser.Scene implements Fx {
       b.add(rv);
       y += 92;
     }
-    const restart = button(this, -120, H / 2 - 70, 220, 80, t('over.again'), () => void leave(() => this.startRun(this.mode)), { color: C.red, size: 30 });
+    // 점수 공유: 공유 창(Web Share)을 지원하는 브라우저(주로 휴대폰)에서만 아래 줄에 세 번째 버튼으로
+    const canShare = g.score > 0 && typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+    const restart = button(this, canShare ? -150 : -120, H / 2 - 70, canShare ? 200 : 220, 80, t('over.again'), () => void leave(() => this.startRun(this.mode)), { color: C.red, size: 30 });
     restart.setName('restart');
     b.add(restart);
     const goHome = () => void leave(() => this.scene.start('Title', { checkRate: newBest }));
-    b.add(button(this, 125, H / 2 - 70, 200, 80, t('over.home'), goHome, { color: C.card, icon: 'k-home', size: 30, sound: 'back' }));
+    b.add(button(this, canShare ? 45 : 125, H / 2 - 70, canShare ? 170 : 200, 80, t('over.home'), goHome, { color: C.card, icon: 'k-home', size: 30, sound: 'back' }).setName('overHome'));
+    if (canShare) {
+      const share = () => {
+        navigator.share({ title: 'Magnet Blast', text: t('share.text', { n: fmt(g.score) }), url: SITE_URL }).catch(() => { /* 사용자가 닫음 */ });
+      };
+      b.add(button(this, 213, H / 2 - 70, 136, 80, t('over.share'), share, { color: C.yellow, size: 26 }).setName('overShare'));
+    }
     m.onBack(goHome);
     // 점수와 기록을 하나씩 세어 올린다
     (async () => {
@@ -1393,7 +1405,13 @@ export class GameScene extends Phaser.Scene implements Fx {
     add(button(this, 0, 0, 380, 76, t('pause.restart'), () => { m.close(); this.paused = false; this.startRun(this.mode); }, { color: C.blue, size: 28 }).setName('pauseRestart'), 100);
     if (zen) add(button(this, 0, 0, 380, 76, t('pause.zenEnd'), () => { m.close(); this.paused = false; this.g.endGame(); }, { color: C.green, size: 28 }).setName('zenEnd'), 100);
     add(button(this, 0, 0, 380, 76, t('pause.settings'), () => openSettings(this, { onLayout: () => this.layoutTools() }), { color: C.card, icon: 'k-gear', size: 28 }), 100);
-    add(button(this, 0, 0, 380, 76, t('pause.quit'), () => { this.scene.start(this.mode === 'stage' ? 'Stage' : 'Title'); }, { color: C.card, icon: 'k-home', size: 28, sound: 'back' }), 100);
+    // 점수가 있는 판을 나가면 그냥 버리지 않고 끝낸 판으로 기록한다 (코인·최고 기록·미션·순위 제출이 남고, 결과 창에서 홈으로)
+    const quit = () => {
+      const g = this.g;
+      if (this.mode !== 'stage' && g.score > 0 && !g.over && !g.busy) { m.close(); this.paused = false; this.quitting = true; g.endGame(); return; }
+      this.scene.start(this.mode === 'stage' ? 'Stage' : 'Title');
+    };
+    add(button(this, 0, 0, 380, 76, t('pause.quit'), quit, { color: C.card, icon: 'k-home', size: 28, sound: 'back' }).setName('pauseQuit'), 100);
   }
 
   // 그리기
@@ -1476,11 +1494,25 @@ export class GameScene extends Phaser.Scene implements Fx {
   }
 
   private lastNow = 0;
+  private perf = { ms: 0, frames: 0, done: false }; // 버벅임 안내용: 실제로 플레이하는 동안의 평균 프레임
+  // 판을 10초 넘게 하는 동안 평균 40fps 아래면 '효과 줄이기'를 한 번 권한다 (설치당 한 번)
+  private checkPerf(real: number) {
+    const p = this.perf;
+    if (p.done || profile.perfTipShown || lowSpec() || this.paused || this.overModal || this.mode === 'tutorial' || this.g.over) return;
+    p.ms += real; p.frames++;
+    if (p.ms < 10_000) return;
+    p.done = true;
+    if (p.frames * 1000 / p.ms >= 40) return;
+    profile.perfTipShown = true;
+    save();
+    toast(this, t('toast.perfTip'), t('toast.perfTipSub', { s: t('set.lowSpec') }), 'k-gear');
+  }
   update() {
     // Phaser 의 delta 는 프레임이 많이 느려지면 16ms 로 바뀌므로 실제 경과 시간을 직접 잰다 (한 프레임 최대 100ms)
     const now = performance.now();
     const real = this.lastNow ? Math.min(100, now - this.lastNow) : 16;
     this.lastNow = now;
+    this.checkPerf(real);
     // 히트스톱·일시정지 중에는 게임 시간이 멈춘다 (화면·UI 숫자는 계속 움직인다)
     const dt = this.paused || now < this.freezeUntil ? 0 : real;
     this.clock += dt;

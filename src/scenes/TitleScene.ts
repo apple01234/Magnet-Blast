@@ -156,7 +156,7 @@ export class TitleScene extends Phaser.Scene {
     modes.setName('modes');
     targets.modes = { button: modes, label: t('title.modes'), icon: 'gi-target-arrows' };
     const wk = thisWeek();
-    if (profile.weekly.week !== wk.key || !profile.weekly.rewarded) modes.add(this.tag(`+${WEEKLY_REWARD}`, 108, -46));
+    if (profile.weekly.week < wk.key || !profile.weekly.rewarded) modes.add(this.tag(`+${WEEKLY_REWARD}`, 108, -46));
     root.add([stage, modes]);
 
     // 아랫줄 아이콘: 상점 · 카드 · 미션 · 순위표 · 업적 (기록은 업적 화면 오른쪽 위에 있다)
@@ -216,7 +216,7 @@ export class TitleScene extends Phaser.Scene {
     rows.forEach(([name, label, color, icon, sub, mode], i) => {
       const y = T + 170 + i * 160;
       const b = button(this, 0, y, 500, 88, label, () => { m.close(); this.startGame(mode); }, { color, icon, size: 30 }).setName(name);
-      if (mode === 'weekly' && (profile.weekly.week !== wk.key || !profile.weekly.rewarded)) b.add(this.tag(`+${WEEKLY_REWARD}`, 226, -42));
+      if (mode === 'weekly' && (profile.weekly.week < wk.key || !profile.weekly.rewarded)) b.add(this.tag(`+${WEEKLY_REWARD}`, 226, -42));
       m.box.add([b, text(this, 0, y + 64, sub, 18, C.dim, { font: BODY, bold: true, maxW: 500 })]);
       if (guided && mode === 'zen') tapCue(this, m.box, b);
     });

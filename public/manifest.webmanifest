@@ -1,13 +1,19 @@
 {
+  "id": "./",
   "name": "Magnet Blast",
   "short_name": "Magnet Blast",
+  "description": "An 8×8 block puzzle with a magnetic twist. Fill a line, make magnets collide, and set off chain reactions.",
+  "lang": "en",
   "start_url": "./",
+  "scope": "./",
   "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "portrait",
   "background_color": "#f2ead8",
   "theme_color": "#f2ead8",
+  "categories": ["games", "entertainment"],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

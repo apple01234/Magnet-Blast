@@ -16,7 +16,7 @@ import { audio, audioContext } from './audio';
 import { profile, save } from './save';
 import { flushPending } from './ranking';
 import { DW, DH, ZOOM, C, applyTheme, popModal, toast } from './ui';
-import { t } from './i18n';
+import { t, setLang } from './i18n';
 import type { Mode } from './logic';
 import type { CardType } from './data';
 
@@ -42,6 +42,12 @@ async function start() {
   });
   audio.init(game);
   if (Capacitor.getPlatform() === 'android') handleBackButton(game);
+  // 웹·데스크톱: Esc 가 안드로이드 뒤로 가기와 같다 (창 닫기 → 게임 중이면 일시정지 → 다른 화면이면 타이틀로)
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; // 이름 입력창은 스스로 닫는다
+    goBack(game, () => {});
+  });
   window.addEventListener('online', () => { void flushPending(); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void flushPending();
@@ -51,7 +57,19 @@ async function start() {
   exposeTestHooks(game);
 }
 
-// 안드로이드 뒤로 가기: 열린 창부터 닫고 → 게임 중이면 일시정지 → 다른 화면이면 타이틀로 → 타이틀에서는 두 번 눌러 종료
+// 뒤로 가기 한 번: 열린 창부터 닫고 → 게임 중이면 일시정지 → 다른 화면이면 타이틀로 → 타이틀에서는 onTitle
+function goBack(game: Phaser.Game, onTitle: () => void) {
+  const nickCancel = document.getElementById('nick-cancel');
+  if (nickCancel) { nickCancel.click(); return; }
+  if (popModal()) { audio.ui('back'); return; }
+  const active = game.scene.getScenes(true);
+  const keys = active.map((s) => s.scene.key);
+  if (keys.includes('Game')) { (game.scene.getScene('Game') as GameScene).autoPause(); return; }
+  if (keys.includes('Title')) { onTitle(); return; }
+  for (const s of active) s.scene.start('Title');
+}
+
+// 안드로이드 뒤로 가기: goBack, 타이틀에서는 두 번 눌러 종료
 function handleBackButton(game: Phaser.Game) {
   let lastBackAt = 0;
   import('@capacitor/app').then(async ({ App }) => {
@@ -59,24 +77,17 @@ function handleBackButton(game: Phaser.Game) {
       if (isActive) {
         void flushPending();
         window.dispatchEvent(new Event('magnet-rank-resume'));
+      } else if (game.scene.isActive('Game')) {
+        // 홈 버튼·전화 등으로 앱이 뒤로 가면 판을 멈춘다 (웹뷰는 visibilitychange 가 안 오기도 한다)
+        (game.scene.getScene('Game') as GameScene).autoPause();
       }
     });
-    return App.addListener('backButton', () => {
-      const nickCancel = document.getElementById('nick-cancel');
-      if (nickCancel) { nickCancel.click(); return; }
-      if (popModal()) { audio.ui('back'); return; }
-      const active = game.scene.getScenes(true);
-      const keys = active.map((s) => s.scene.key);
-      if (keys.includes('Game')) { (game.scene.getScene('Game') as GameScene).autoPause(); return; }
-      if (keys.includes('Title')) {
-        const now = Date.now();
-        if (now - lastBackAt < 2000) { App.minimizeApp(); return; }
-        lastBackAt = now;
-        toast(game.scene.getScene('Title'), t('back.exit'), '', 'k-return');
-        return;
-      }
-      for (const s of active) s.scene.start('Title');
-    });
+    return App.addListener('backButton', () => goBack(game, () => {
+      const now = Date.now();
+      if (now - lastBackAt < 2000) { App.minimizeApp(); return; }
+      lastBackAt = now;
+      toast(game.scene.getScene('Title'), t('back.exit'), '', 'k-return');
+    }));
   }).catch(() => {});
 }
 
@@ -171,4 +182,12 @@ function exposeTestHooks(game: Phaser.Game) {
   };
 }
 
-start();
+// 시작하다 실패하면(엔진·화면 초기화 오류 등) 시작 화면에 안내와 새로고침 버튼을 띄운다 (index.html 의 __bootFail).
+// 그대로 두면 로딩 막대에서 멈춘 것처럼 보인다
+function showBootError(e: unknown) {
+  console.error('boot failed', e);
+  setLang(profile.settings.lang);
+  (window as unknown as { __bootFail?: (msg: string, label: string) => void }).__bootFail?.(t('boot.fail'), t('boot.reload'));
+}
+
+start().catch(showBootError);

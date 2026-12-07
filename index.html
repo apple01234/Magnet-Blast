@@ -73,6 +73,7 @@
 </style>
 </head>
 <body>
+<noscript><p style="position:fixed;left:0;right:0;bottom:12%;z-index:2;margin:0;text-align:center;font:600 16px system-ui,sans-serif">Magnet Blast needs JavaScript. Please turn it on and reload the page.</p></noscript>
 <div id="game"></div>
 <!-- 사이트 안내 (웹 전용, 앱 빌드에서 지움) -->
 <aside class="site left" aria-label="About the game">
@@ -114,6 +115,34 @@
   <img src="./splash.png" alt="" width="720" height="610" fetchpriority="high">
   <progress id="boot-progress" value="0" max="1" aria-hidden="true"></progress>
 </div>
+<script>
+  // 시작 실패 안내: 게임 코드를 못 받았거나(네트워크) 시작하다 오류가 나면 로딩 막대 대신 안내와 새로고침 버튼.
+  // 게임 코드가 뜬 뒤에는 main.ts 가 번역된 문구로 부른다
+  window.__bootFail = function (msg, label) {
+    var boot = document.getElementById('boot');
+    if (!boot || document.getElementById('boot-fail')) return;
+    var bar = document.getElementById('boot-progress');
+    if (bar) bar.remove();
+    boot.style.pointerEvents = 'auto';
+    var p = document.createElement('p');
+    p.id = 'boot-fail';
+    p.textContent = msg;
+    p.style.cssText = 'margin:0;max-width:80vw;text-align:center;font:700 17px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f1d1a';
+    var b = document.createElement('button');
+    b.id = 'boot-reload';
+    b.textContent = label;
+    b.style.cssText = 'padding:12px 28px;border:3px solid #1f1d1a;border-radius:10px;background:#ffd23f;box-shadow:4px 4px 0 #1f1d1a;font:700 18px system-ui,sans-serif;color:#1f1d1a;cursor:pointer';
+    b.onclick = function () { location.reload(); };
+    boot.append(p, b);
+  };
+  // 게임 스크립트(또는 그 조각)를 받지 못하면 그 script 요소에 error 가 오고, 우리 스크립트가 시작 화면(로딩 중)에서
+  // 오류를 내면 창에 error 가 온다. 광고 등 다른 사이트 스크립트의 오류는 무시한다. 시작 화면이 사라진 뒤에는 아무것도 하지 않는다
+  addEventListener('error', function (e) {
+    var s = e.target;
+    var ours = s === window && typeof e.filename === 'string' && e.filename.indexOf(location.origin + '/') === 0;
+    if ((s && s.tagName === 'SCRIPT' && s.type === 'module') || ours) window.__bootFail("Couldn't start the game. Please reload.", 'Reload');
+  }, true);
+</script>
 <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

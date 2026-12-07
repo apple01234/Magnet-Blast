@@ -119,6 +119,22 @@ language sql set search_path = '' as $$
     where excluded.score > s.score
 $$;
 
+-- 요청 횟수 제한: 플레이어마다 1시간에 60번 (점수 제출과 이름 바꾸기를 합쳐서)
+create or replace function public._bump(p_player bigint) returns void
+language plpgsql set search_path = '' as $$
+declare
+  pl public.players;
+begin
+  select * into pl from public.players where id = p_player for update;
+  if pl.window_start < now() - interval '1 hour' then
+    update public.players set window_start = now(), window_count = 1 where id = pl.id;
+  elsif pl.window_count >= 60 then
+    raise exception 'rate_limited' using errcode = '22023';
+  else
+    update public.players set window_count = window_count + 1 where id = pl.id;
+  end if;
+end $$;
+
 -- 점수 제출. p_mode: 'normal' (주간·역대) | 'daily' (p_day 날짜의 일일 도전) | 'time' (이번 주 타임어택)
 -- 판 길이(놓은 블록 수 p_turns, 걸린 초 p_seconds)로 말이 안 되는 점수는 거른다
 create or replace function public.submit_score(
@@ -146,14 +162,7 @@ begin
   -- 타임어택은 60초 판이다 (블록을 놓는 데 최소 0.25초)
   if p_mode = 'time' and p_turns > 240 then raise exception 'implausible' using errcode = '22023'; end if;
   pl := public._player(p_secret, p_nick, true);
-  -- 1시간에 60번까지
-  if pl.window_start < now() - interval '1 hour' then
-    update public.players set window_start = now(), window_count = 1 where id = pl.id;
-  elsif pl.window_count >= 60 then
-    raise exception 'rate_limited' using errcode = '22023';
-  else
-    update public.players set window_count = window_count + 1 where id = pl.id;
-  end if;
+  perform public._bump(pl.id);
   if p_mode = 'daily' then
     perform public._upsert('daily', p_day, pl.id, p_score);
     return jsonb_build_object('nick', pl.nickname, 'daily', public._rank('daily', p_day, pl.id));
@@ -203,6 +212,7 @@ declare
 begin
   if nick is null then raise exception 'bad_nick' using errcode = '22023'; end if;
   pl := public._player(p_secret, null, false);
+  if pl.id is not null then perform public._bump(pl.id); end if; -- 이름을 계속 바꿔 대는 요청을 막는다
   if exists (select 1 from public.players where lower(nickname) = lower(nick) and id is distinct from pl.id) then
     raise exception 'nick_taken' using errcode = '22023';
   end if;

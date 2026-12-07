@@ -53,7 +53,8 @@ async function openGame(page, { tutorialDone = true } = {}) {
   // 출석 창도 오늘 이미 받은 것으로 해 둔다 (출석은 따로 검사)
   const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
   const today = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
-  await hook(page, 'setProfile', { langChosen: true, login: { last: today, day: 1, total: 1 }, ...(tutorialDone ? { tutorialDone: true } : {}) });
+  // 버벅임 안내는 따로 검사한다 (헤드리스 렌더링은 느려서 다른 검사 중에 안내가 뜨지 않게)
+  await hook(page, 'setProfile', { langChosen: true, perfTipShown: true, login: { last: today, day: 1, total: 1 }, ...(tutorialDone ? { tutorialDone: true } : {}) });
   await hook(page, 'go', 'Title');
   await page.waitForTimeout(300);
 }
@@ -1919,10 +1920,217 @@ async function compassAndScience(browser) {
   return errors;
 }
 
+// 1.9.4 보완: 저장 복구·검증, 기기 언어, 백업 코드, Esc, 나가기 기록 보존, 자동 일시정지, 출석 날짜 되돌리기, 공유, 버벅임 안내, 시작 실패 안내
+async function improvements(browser) {
+  const errors = [];
+  const KEY = 'magnetBlast.profile', BAK = 'magnetBlast.profile.bak';
+  const titleReady = (page) => waitFn(page, "mb => mb.scenes().includes('Title')", 20000);
+
+  // 1) 처음 켤 때 기기 언어를 고른다
+  {
+    const ctx = await browser.newContext({ viewport: { width: 900, height: 900 }, locale: 'ko-KR' });
+    const page = await ctx.newPage();
+    watchErrors(page, errors);
+    await page.goto(URL);
+    await titleReady(page);
+    assert.strictEqual((await hook(page, 'profile')).settings.lang, 'ko');
+    assert.strictEqual(await hook(page, 'lang'), 'ko');
+    await waitFn(page, "mb => mb.button('lang-ko')"); // 언어 선택창은 그대로 한 번 뜬다
+    await ctx.close();
+  }
+  console.log('  ✓ 처음 켤 때 기기 언어(ko-KR → 한국어)');
+
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 900 } });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const page = await ctx.newPage();
+  watchErrors(page, errors);
+  await openGame(page);
+  const reload = async () => { await page.reload(); await titleReady(page); };
+
+  // 2) 본 저장이 깨지면 백업 사본에서 되살리고, 이상한 값은 그 칸만 기본값으로
+  await page.evaluate(([k, b]) => {
+    const good = JSON.parse(localStorage.getItem(k));
+    good.coins = 777;
+    localStorage.setItem(b, JSON.stringify(good));
+    localStorage.setItem(k, '{"coins": 12, broken');
+  }, [KEY, BAK]);
+  await reload();
+  let prof = await hook(page, 'profile');
+  assert.strictEqual(prof.coins, 777, '깨진 저장 → 백업에서 복구');
+  await page.evaluate((k) => {
+    const d = JSON.parse(localStorage.getItem(k));
+    Object.assign(d, { coins: 'lots', best: -5, skins: 'neon', skin: 'neon', totals: { ...d.totals, games: null }, settings: { ...d.settings, lang: 'xx', bgm: 7 } });
+    localStorage.setItem(k, JSON.stringify(d));
+  }, KEY);
+  await reload();
+  prof = await hook(page, 'profile');
+  assert.deepStrictEqual([prof.coins, prof.best, prof.skins, prof.skin, prof.totals.games, prof.settings.lang, prof.settings.bgm], [0, 0, ['classic'], 'classic', 0, 'en', 1]);
+  console.log('  ✓ 깨진 저장은 백업에서 복구, 이상한 값은 그 칸만 정리');
+
+  // 3) 백업 코드: 복사 → 다른 기기(새 창)에서 입력하면 진행이 옮겨진다. 잘못된 코드는 거절
+  await hook(page, 'setProfile', { coins: 4321, skins: ['classic', 'neon'], skin: 'neon', best: 9876, nick: 'Mover' });
+  await hook(page, 'go', 'Title');
+  await clickButton(page, 'settings');
+  await clickButton(page, 'backupBtn');
+  await clickButton(page, 'backupCopy');
+  await waitFn(page, "mb => mb.texts().includes('Backup code copied')");
+  const code = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(code, /^MB1\.[A-Za-z0-9+/=]+\.[0-9a-z]+$/);
+  // Esc: 위 창부터 하나씩 닫는다
+  await page.keyboard.press('Escape');
+  await waitFn(page, "mb => !mb.button('backupClose') && mb.button('settingsClose')");
+  await page.keyboard.press('Escape');
+  await waitFn(page, "mb => !mb.button('settingsClose')");
+  {
+    const ctx2 = await browser.newContext({ viewport: { width: 900, height: 900 } });
+    const page2 = await ctx2.newPage();
+    watchErrors(page2, errors);
+    await openGame(page2);
+    await clickButton(page2, 'settings');
+    await clickButton(page2, 'backupBtn');
+    const broken = code.slice(0, -1) + (code.endsWith('a') ? 'b' : 'a');
+    page2.once('dialog', (d) => d.accept(broken));
+    await clickButton(page2, 'backupRestore');
+    await waitFn(page2, "mb => mb.texts().includes(\"That code doesn't work\")");
+    assert.strictEqual((await hook(page2, 'profile')).coins, 0, '잘못된 코드는 진행을 바꾸지 않음');
+    page2.once('dialog', (d) => d.accept(`  ${code}\n`)); // 붙여 넣을 때 섞인 공백·줄바꿈은 무시
+    const nav = page2.waitForNavigation({ timeout: 15000 });
+    await clickButton(page2, 'backupRestore');
+    await nav;
+    await titleReady(page2);
+    const p2 = await hook(page2, 'profile');
+    assert.deepStrictEqual([p2.coins, p2.best, p2.skin, p2.nick, p2.langChosen, p2.rankId], [4321, 9876, 'neon', 'Mover', true, prof.rankId]);
+    await ctx2.close();
+  }
+  console.log('  ✓ 백업 코드: 복사 → 새 기기에서 입력하면 코인·스킨·기록·순위표 이름 이전, 틀린 코드 거절, Esc 로 창 닫기');
+
+  // 4) Esc: 다른 화면은 타이틀로, 게임 중에는 일시정지 ↔ 이어 하기. 탭을 바꾸면 저절로 멈춘다
+  await hook(page, 'go', 'Shop');
+  await waitFn(page, "mb => mb.scenes().includes('Shop')");
+  await page.keyboard.press('Escape');
+  await waitFn(page, "mb => mb.scenes().includes('Title') && !mb.scenes().includes('Shop')");
+  await hook(page, 'start', 'normal');
+  await waitState(page, 's => s.mode === "normal" && !s.over && s.tray.length === 3');
+  await page.keyboard.press('Escape');
+  await waitState(page, 's => s.paused');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await waitState(page, 's => !s.paused');
+  await page.evaluate(() => { const g = window.__mbScene.game; g.events.emit('hidden'); g.events.emit('visible'); });
+  await waitState(page, 's => s.paused');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await waitState(page, 's => !s.paused');
+  console.log('  ✓ Esc = 뒤로 가기 (창 닫기 → 일시정지 ↔ 이어 하기 → 타이틀), 탭 전환 시 자동 일시정지');
+
+  // 5) 일시정지에서 나가기: 점수가 있으면 끝낸 판으로 기록(최고 기록·코인·판 수), 점수가 없으면 그냥 타이틀로
+  const before = await hook(page, 'profile');
+  await hook(page, 'setScore', before.best + 5000);
+  await page.keyboard.press('Escape');
+  await waitState(page, 's => s.paused');
+  await clickButton(page, 'pauseQuit');
+  await waitState(page, 's => s.over');
+  await waitFn(page, "mb => mb.button('restart')");
+  prof = await hook(page, 'profile');
+  assert.strictEqual(prof.best, before.best + 5000, '나가도 최고 기록');
+  assert.ok(prof.coins > before.coins, '나가도 코인');
+  assert.strictEqual(prof.totals.games, before.totals.games + 1);
+  assert.strictEqual(await hook(page, 'button', 'overShare'), null, '공유 창이 없는 브라우저에는 공유 버튼 없음');
+  await clickButton(page, 'restart');
+  await waitState(page, 's => !s.over && s.score === 0 && s.tray.length === 3');
+  await page.keyboard.press('Escape');
+  await waitState(page, 's => s.paused');
+  await clickButton(page, 'pauseQuit');
+  await titleReady(page);
+  assert.strictEqual((await hook(page, 'profile')).totals.games, before.totals.games + 1, '점수 없는 판은 기록하지 않음');
+  console.log('  ✓ 일시정지 → 나가기: 점수가 있으면 결과 창(최고 기록·코인 반영), 없으면 타이틀');
+
+  // 6) 출석: 기기 날짜를 되돌려 마지막 출석일이 미래면 다시 받지 못한다
+  await hook(page, 'setProfile', { login: { last: '2099-01-01', day: 3, total: 9 } });
+  await hook(page, 'go', 'Title');
+  await page.waitForTimeout(1200);
+  assert.strictEqual(await hook(page, 'button', 'loginClaim'), null, '미래 날짜 출석 → 오늘 다시 못 받음');
+  await hook(page, 'setProfile', { login: { last: '2000-01-01', day: 3, total: 9 } });
+  await hook(page, 'go', 'Title');
+  await waitFn(page, "mb => mb.button('loginClaim')");
+  await clickButton(page, 'loginClaim');
+  await waitFn(page, "mb => !mb.button('loginClaim')", 10000);
+  assert.strictEqual((await hook(page, 'profile')).login.total, 10);
+  console.log('  ✓ 출석: 날짜를 되돌린 기기에서는 다시 받지 못함, 지난 날짜면 받음');
+
+  // 6-2) 주간 도전: 기록 주가 이번 주보다 뒤면(날짜 되돌림) 그 기록을 그대로 두어 주간 보상을 다시 주지 않는다
+  for (const [week, fresh] of [['2099-W01', false], ['2000-W01', true]]) {
+    await hook(page, 'setProfile', { weekly: { week, best: 0, plays: 0, rewarded: true } });
+    await hook(page, 'start', 'weekly');
+    await waitState(page, 's => s.mode === "weekly" && !s.over && s.tray.length === 3');
+    await hook(page, 'setScore', 10);
+    await page.keyboard.press('Escape');
+    await waitState(page, 's => s.paused');
+    await clickButton(page, 'pauseQuit');
+    await waitState(page, 's => s.over');
+    const w = (await hook(page, 'profile')).weekly;
+    if (fresh) assert.ok(w.week !== week && /^\d{4}-W\d{2}$/.test(w.week) && w.rewarded && w.plays === 1, `지난 주 기록 → 이번 주로 새로 시작 ${JSON.stringify(w)}`);
+    else assert.deepStrictEqual(w, { week, best: 10, plays: 1, rewarded: true }, '미래 주 기록 → 그대로 (보상 다시 없음)');
+  }
+  console.log('  ✓ 주간 도전: 날짜를 되돌린 기기에서는 주간 보상을 다시 받지 못함');
+
+  // 7) 버벅임 안내: 판을 10초 넘게 하는 동안 평균 40fps 아래면 '효과 줄이기'를 한 번 권한다
+  await hook(page, 'setProfile', { perfTipShown: false });
+  await hook(page, 'start', 'normal');
+  await waitState(page, 's => s.mode === "normal" && !s.over && s.tray.length === 3');
+  await page.evaluate(() => { window.__mbScene.perf = { ms: 9990, frames: 50, done: false }; });
+  await waitFn(page, "mb => mb.texts().includes('Game running slowly?') && mb.profile().perfTipShown");
+  console.log('  ✓ 버벅이면 효과 줄이기 안내 (한 번만)');
+  await ctx.close();
+
+  // 8) 점수 공유: 공유 창(Web Share)을 지원하는 브라우저에서는 결과 창에 공유 버튼
+  {
+    const ctx3 = await browser.newContext({ viewport: { width: 900, height: 900 } });
+    await ctx3.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value(data) { window.__shared = data; return Promise.resolve(); } });
+    });
+    const page3 = await ctx3.newPage();
+    watchErrors(page3, errors);
+    await openGame(page3);
+    await hook(page3, 'start', 'normal');
+    await waitState(page3, 's => s.mode === "normal" && !s.over && s.tray.length === 3');
+    await hook(page3, 'setScore', 1234);
+    await page3.keyboard.press('Escape');
+    await waitState(page3, 's => s.paused');
+    await clickButton(page3, 'pauseQuit');
+    await waitState(page3, 's => s.over');
+    await clickButton(page3, 'overShare');
+    await waitFn(page3, '() => !!window.__shared');
+    const shared = await page3.evaluate(() => window.__shared);
+    assert.ok(shared.text.includes('1,234') && /^https:\/\//.test(shared.url), JSON.stringify(shared));
+    await ctx3.close();
+  }
+  console.log('  ✓ 결과 창 점수 공유 (공유 창 지원 브라우저)');
+
+  // 9) 시작 실패: 게임 코드를 못 받거나 화면을 만들지 못하면 로딩 막대 대신 안내와 새로고침 버튼
+  for (const [name, setup] of [
+    ['엔진 조각을 못 받음', (c) => c.route(/\/assets\/js\/phaser-[^/]+\.js$/, (r) => r.abort())],
+    ['화면(캔버스)을 만들지 못함', (c) => c.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; })],
+  ]) {
+    const ctx4 = await browser.newContext({ viewport: { width: 900, height: 900 } });
+    await setup(ctx4);
+    const page4 = await ctx4.newPage();
+    page4.on('pageerror', () => {}); // 일부러 낸 오류
+    await page4.goto(URL);
+    await page4.waitForSelector('#boot-fail', { timeout: 15000 });
+    assert.strictEqual(await page4.textContent('#boot-fail'), "Couldn't start the game. Please reload.", name);
+    assert.ok(await page4.isVisible('#boot-reload'), name);
+    await ctx4.close();
+  }
+  console.log('  ✓ 시작 실패 안내 + 새로고침 버튼 (엔진 파일 못 받음, 캔버스 오류)');
+  return errors;
+}
+
 (async () => {
   const { server, url } = await serve(path.resolve(__dirname, '..', 'dist'));
   URL = url;
-  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  // PW_CHROMIUM: 설치된 Playwright 와 버전이 다른 크로뮴을 쓸 때 (예: 클라우드 환경의 /opt/pw-browsers/chromium)
+  const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
   // 모든 테스트 창에서 순위표 요청을 가짜 서버로 (실제 순위표에 점수를 남기지 않게)
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (o) => { const c = await newContext(o); await fake.attach(c); return c; };
@@ -1947,7 +2155,9 @@ async function compassAndScience(browser) {
     const e7 = await funFeatures(browser);
     console.log('바늘 회전·나침반·과학 카드 4종');
     const e8 = await compassAndScience(browser);
-    assert.deepStrictEqual([...skinSounds, ...e1, ...e2, ...e4, ...e3, ...e5, ...cardFx, ...e6, ...e7, ...e8], [], '런타임 예외·콘솔 에러 0건');
+    console.log('1.9.4 보완');
+    const e9 = await improvements(browser);
+    assert.deepStrictEqual([...skinSounds, ...e1, ...e2, ...e4, ...e3, ...e5, ...cardFx, ...e6, ...e7, ...e8, ...e9], [], '런타임 예외·콘솔 에러 0건');
     console.log('  ✓ 런타임 예외·콘솔 에러 0건\n\nE2E 통과');
   } catch (err) {
     failed = true;

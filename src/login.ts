@@ -12,7 +12,9 @@ import { ads } from './monetization';
 export const LOGIN_COINS = [30, 40, 50, 60, 80, 100, 200];
 export const LOGIN_CARD_XP = 3; // 7일째: 무작위 카드 하나에 경험치
 
-export const loginPending = () => profile.login.last !== todayKey();
+// 기기 날짜를 앞으로 돌려 받은 뒤 되돌리면 마지막 출석일이 '미래'가 된다. 그 날이 지날 때까지는 다시 받을 수 없다
+// (날짜 문자열 YYYY-MM-DD 는 사전 순서가 곧 날짜 순서)
+export const loginPending = () => profile.login.last < todayKey();
 
 // 오늘 받을 칸 (1~7)
 export function loginDay() {

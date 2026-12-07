@@ -8,6 +8,15 @@ export default defineConfig(({ mode }) => ({
     target: 'es2020',
     chunkSizeWarningLimit: 2000,
     assetsInlineLimit: 0,
+    // 게임 엔진(Phaser)은 따로 묶는다: 게임 코드만 바뀐 업데이트에서는 브라우저가 엔진 파일(약 1.2MB)을 캐시에서 그대로 쓴다
+    // 이름에 내용 해시가 붙는 JS 는 assets/js/ 에 모은다. vercel.json 이 이 폴더만 '바뀌지 않는 파일'로 오래 캐시한다
+    rolldownOptions: {
+      output: {
+        codeSplitting: { groups: [{ name: 'phaser', test: /node_modules[\\/]phaser[\\/]/ }] },
+        entryFileNames: 'assets/js/[name]-[hash].js',
+        chunkFileNames: 'assets/js/[name]-[hash].js',
+      },
+    },
   },
   server: { host: true, allowedHosts: true },
   plugins: [{

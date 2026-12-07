@@ -589,6 +589,21 @@ export const en = {
   'rate.yes': "Rate now",
   'rate.later': "Later",
   'rate.never': "No thanks",
+  'set.backup': "Backup code",
+  'backup.title': "Move progress",
+  'backup.sub': "Copy your backup code and enter it on another device to keep your coins, skins and records. Keep it private.",
+  'backup.copy': "Copy my code",
+  'backup.restore': "Enter a code",
+  'backup.prompt': "Paste a backup code. This replaces the progress on this device.",
+  'toast.backupCopied': "Backup code copied",
+  'toast.backupBad': "That code doesn't work",
+  'toast.backupOk': "Progress restored",
+  'boot.fail': "Couldn't start the game. Please reload.",
+  'boot.reload': "Reload",
+  'over.share': "Share",
+  'share.text': "I scored {n} in Magnet Blast! Can you beat it?",
+  'toast.perfTip': "Game running slowly?",
+  'toast.perfTipSub': "Turn on “{s}” in Settings",
 };
 
 export type Key = keyof typeof en;

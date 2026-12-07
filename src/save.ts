@@ -1,8 +1,9 @@
 // 저장 데이터. localStorage 키 하나에 JSON 으로 넣는다
 // (앱에서도 WebView localStorage 가 유지됨)
-import { todayKey } from './rng';
+import { todayKey, hashSeed } from './rng';
 import { cardLevel } from './data';
 import { skinById } from './skins';
+import { LANGS } from './i18n';
 
 export interface Settings { bgm: number; sfx: number; vibrate: boolean; reduceMotion: boolean; lang: string; lefty: boolean; colorblind: boolean; lowSpec: boolean }
 export interface Totals {
@@ -41,17 +42,30 @@ export interface Profile {
   title: string; // 순위표 이름 옆에 붙는 칭호 (업적 id, 비면 없음)
   rated: boolean; // 스토어 별점 안내를 완료했거나 다시 묻지 않기를 선택했는지
   ratePromptedAt: number; // '나중에'를 누른 시각(ms). 최소 7일 뒤 다시 한 번만 제안
+  perfTipShown: boolean; // 버벅임 안내(효과 줄이기 권유)를 이미 보여 줬는지 (한 번만)
+  iapTx: string[]; // 이미 지급한 인앱 결제 거래 ID (최근 30개). 앱이 꺼졌다 켜져 같은 결제가 다시 와도 두 번 주지 않는다
 }
 export interface MissionState { date: string; progress: number[]; claimed: boolean[]; bonus: boolean; ids?: string[] } // ids: 그날 정해진 미션 (목록이 바뀌어도 하루 동안 그대로)
 export interface PendingScore { mode: 'normal' | 'daily' | 'time'; score: number; turns: number; seconds: number; day?: string }
 
 const KEY = 'magnetBlast.profile';
+const BACKUP = 'magnetBlast.profile.bak'; // 마지막으로 제대로 읽힌 저장의 사본. 본 저장이 깨지면 여기서 되살린다
 const prefersReduced = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// 처음 켤 때는 기기 언어를 고른다 (지원하지 않는 언어면 영어). 언어 선택창은 그대로 한 번 뜬다
+export function deviceLang(): string {
+  const list = typeof navigator !== 'undefined' ? (navigator.languages?.length ? navigator.languages : [navigator.language]) : [];
+  for (const tag of list) {
+    const code = String(tag || '').toLowerCase().split(/[-_]/)[0];
+    if (LANGS.some((l) => l.code === code)) return code;
+  }
+  return 'en';
+}
 
 function fresh(): Profile {
   return {
     v: 1, best: 0, coins: 0, skins: ['classic'], skin: 'classic',
-    settings: { bgm: 0.85, sfx: 0.74, vibrate: true, reduceMotion: prefersReduced, lang: 'en', lefty: false, colorblind: false, lowSpec: false },
+    settings: { bgm: 0.85, sfx: 0.74, vibrate: true, reduceMotion: prefersReduced, lang: deviceLang(), lefty: false, colorblind: false, lowSpec: false },
     achievements: {},
     totals: { games: 0, lines: 0, bombs: 0, shatter: 0, cards: 0, overloads: 0, fevers: 0, chests: 0, prisms: 0, allClears: 0,
       ice: 0, stones: 0, defused: 0, bosses: 0, maxCombo: 0, maxChain: 0, bestHit: 0, playMs: 0 },
@@ -62,22 +76,60 @@ function fresh(): Profile {
     timeBest: 0, missions: { date: '', progress: [0, 0, 0], claimed: [false, false, false], bonus: false },
     stages: {}, chapters: [], login: { last: '', day: 0, total: 0 },
     weekly: { week: '', best: 0, plays: 0, rewarded: false }, zenBest: 0, title: '',
-    rated: false, ratePromptedAt: 0,
+    rated: false, ratePromptedAt: 0, perfTipShown: false, iapTx: [],
   };
+}
+
+// 저장값 하나라도 이상하면(손으로 고쳤거나 예전 버전 버그) 그 칸만 기본값으로 돌린다. 숫자는 0 이상의 유한수
+const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
+const arr = <T>(v: unknown, d: T[]): T[] => (Array.isArray(v) ? v as T[] : d);
+const obj = <T extends object>(v: unknown, d: T): T => (v && typeof v === 'object' && !Array.isArray(v) ? v as T : d);
+function sanitize(p: Profile, base: Profile): Profile {
+  for (const k of ['best', 'coins', 'gamesSinceAd', 'stageGamesSinceAd', 'timeBest', 'zenBest', 'ratePromptedAt'] as const) p[k] = num(p[k], base[k]);
+  p.coins = Math.floor(p.coins);
+  for (const k of Object.keys(base.totals) as (keyof Totals)[]) p.totals[k] = num(p.totals[k], 0);
+  p.skins = arr<string>(p.skins, base.skins).filter((s) => typeof s === 'string');
+  if (!p.skins.includes('classic')) p.skins.unshift('classic');
+  if (typeof p.skin !== 'string' || !ownsSkinIn(p, p.skin)) p.skin = 'classic';
+  p.achievements = obj(p.achievements, {});
+  p.cardXp = obj(p.cardXp, {});
+  p.cardLv = obj(p.cardLv, {});
+  p.stages = obj(p.stages, {});
+  p.chapters = arr<number>(p.chapters, []);
+  p.rankPending = arr<PendingScore>(p.rankPending, []).filter((e) => e && typeof e === 'object' && typeof e.score === 'number');
+  p.iapTx = arr<string>(p.iapTx, []).filter((s) => typeof s === 'string').slice(-30);
+  const m = obj<MissionState>(p.missions, base.missions);
+  p.missions = Array.isArray(m.progress) && Array.isArray(m.claimed) ? m : base.missions;
+  if (typeof p.settings.lang !== 'string' || !LANGS.some((l) => l.code === p.settings.lang)) p.settings.lang = 'en';
+  for (const k of ['bgm', 'sfx'] as const) p.settings[k] = Math.min(1, num(p.settings[k], base.settings[k]));
+  return p;
+}
+const ownsSkinIn = (p: Profile, id: string) => p.skins.includes(id) || (id === 'tidal' && p.skins.includes('pixel'));
+
+// 저장 문자열 → 프로필. 못 읽으면 null
+function parse(raw: string | null, p: Profile): Profile | null {
+  if (!raw) return null;
+  try {
+    const d = JSON.parse(raw);
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    // 이전 버전은 쓴 횟수만으로 레벨이 올랐다. 그때 오른 레벨은 그대로 둔다
+    if (!d.cardLv && d.cardXp) d.cardLv = Object.fromEntries(Object.entries(d.cardXp as Record<string, number>).map(([k, xp]) => [k, cardLevel(xp)]));
+    if (d.skin === 'pixel' && skinById('pixel').hidden) d.skin = 'tidal';
+    return sanitize({ ...p, ...d, settings: { ...p.settings, ...obj(d.settings, {}) }, totals: { ...p.totals, ...obj(d.totals, {}) }, daily: { ...p.daily, ...obj(d.daily, {}) },
+      streak: { ...p.streak, ...obj(d.streak, {}) }, login: { ...p.login, ...obj(d.login, {}) }, weekly: { ...p.weekly, ...obj(d.weekly, {}) } }, p);
+  } catch { return null; }
 }
 
 function load(): Profile {
   const p = fresh();
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const d = JSON.parse(raw);
-      // 이전 버전은 쓴 횟수만으로 레벨이 올랐다. 그때 오른 레벨은 그대로 둔다
-      if (!d.cardLv && d.cardXp) d.cardLv = Object.fromEntries(Object.entries(d.cardXp as Record<string, number>).map(([k, xp]) => [k, cardLevel(xp)]));
-      if (d.skin === 'pixel' && skinById('pixel').hidden) d.skin = 'tidal';
-      return { ...p, ...d, settings: { ...p.settings, ...d.settings }, totals: { ...p.totals, ...d.totals }, daily: { ...p.daily, ...d.daily }, streak: { ...p.streak, ...d.streak },
-        login: { ...p.login, ...d.login }, weekly: { ...p.weekly, ...d.weekly } };
-    }
+    const main = parse(raw, p);
+    if (main) return main;
+    // 본 저장이 깨졌으면(쓰다가 앱이 꺼지는 등) 백업에서 되살리고, 본 저장도 바로 고쳐 둔다
+    const bak = parse(localStorage.getItem(BACKUP), p);
+    if (bak) { localStorage.setItem(KEY, JSON.stringify(bak)); return bak; }
+    if (raw) return p;
     // 이전 버전(단일 index.html)의 최고 점수 이어받기
     const old = Number(localStorage.getItem('magnetBlast.best')) || 0;
     if (old) { p.best = old; p.tutorialDone = true; }
@@ -95,14 +147,42 @@ export function isMenuTourActive() {
   return profile.menuTourStep !== null && profile.menuTourStep >= 0;
 }
 
+let lastBackupAt = 0;
 export function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch { /* 저장소 사용 불가 */ }
+  try {
+    const raw = JSON.stringify(profile);
+    localStorage.setItem(KEY, raw);
+    // 백업은 1분에 한 번만 (저장이 잦아서). 첫 저장은 바로
+    const now = Date.now();
+    if (now - lastBackupAt > 60_000) { localStorage.setItem(BACKUP, raw); lastBackupAt = now; }
+  } catch { /* 저장소 사용 불가 */ }
 }
 
-// 오늘 날짜가 바뀌었으면 데일리 기록을 새로 시작
+// 백업 코드: 기기를 바꿀 때 진행을 옮긴다. 'MB1.' + base64(JSON) + '.' + 검사값 (잘못 붙여 넣거나 고친 코드를 거른다)
+const check = (s: string) => (hashSeed('magnet-backup:' + s) >>> 0).toString(36);
+export function exportCode(): string {
+  const body = btoa(unescape(encodeURIComponent(JSON.stringify({ ...profile, rankPending: [] }))));
+  return `MB1.${body}.${check(body)}`;
+}
+// 코드를 읽어 지금 프로필을 바꾼다. 성공하면 true (다시 시작해야 모든 화면에 반영된다)
+export function importCode(code: string): boolean {
+  const m = /^MB1\.([A-Za-z0-9+/=]+)\.([0-9a-z]+)$/.exec(code.replace(/\s+/g, ''));
+  if (!m || check(m[1]) !== m[2]) return false;
+  let raw: string;
+  try { raw = decodeURIComponent(escape(atob(m[1]))); } catch { return false; }
+  const next = parse(raw, fresh());
+  if (!next) return false;
+  Object.assign(profile, next, { langChosen: true });
+  lastBackupAt = 0;
+  save();
+  return true;
+}
+
+// 오늘 날짜가 바뀌었으면 데일리 기록을 새로 시작.
+// 기록 날짜가 오늘보다 뒤면(기기 날짜를 되돌림) 그 기록을 그대로 둔다: 날짜를 오가며 하루 보상을 여러 번 받지 못하게
 export function dailyToday() {
   const today = todayKey();
-  if (profile.daily.date !== today) profile.daily = { date: today, best: 0, plays: 0, rewarded: false };
+  if (profile.daily.date < today) profile.daily = { date: today, best: 0, plays: 0, rewarded: false };
   return profile.daily;
 }
 

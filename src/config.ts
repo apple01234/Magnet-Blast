@@ -1,5 +1,5 @@
 // 앱 버전 (android/app/build.gradle 의 versionName 과 맞춘다)
-export const APP_VERSION = '1.9.3';
+export const APP_VERSION = '1.9.4';
 
 // 출시 전에 바꿀 값들.
 // 광고 ID: Android 는 실제 AdMob ID (앱 ID 는 AndroidManifest.xml 의 APPLICATION_ID).
@@ -25,6 +25,7 @@ export const PRIVACY_URL = 'https://magnet-blast-fp.vercel.app/privacy.html';
 export const TERMS_URL = 'https://magnet-blast-fp.vercel.app/terms.html';
 export const SUPPORT_EMAIL = 'copycats0324@gmail.com';
 export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.magnetblast.game';
+export const SITE_URL = 'https://magnet-blast-fp.vercel.app/'; // 점수 공유 글에 붙이는 주소
 
 // 스토어(Google Play Console / App Store Connect)에 같은 ID로 인앱 상품을 등록해야 한다
 export const IAP_PRODUCTS = {
