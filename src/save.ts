@@ -4,6 +4,8 @@ import { todayKey, hashSeed } from './rng';
 import { cardLevel } from './data';
 import { skinById } from './skins';
 import { LANGS } from './i18n';
+import { weekKey } from './weekly';
+import type { RunStats, SavedLogic } from './logic';
 
 export interface Settings { bgm: number; sfx: number; vibrate: boolean; reduceMotion: boolean; lang: string; lefty: boolean; colorblind: boolean; lowSpec: boolean }
 export interface Totals {
@@ -50,6 +52,51 @@ export interface PendingScore { mode: 'normal' | 'daily' | 'time'; score: number
 
 const KEY = 'magnetBlast.profile';
 const BACKUP = 'magnetBlast.profile.bak'; // 마지막으로 제대로 읽힌 저장의 사본. 본 저장이 깨지면 여기서 되살린다
+const RUN_KEY = 'magnetBlast.run'; // 진행 중인 판의 중간 저장 (앱·탭을 날려도 이어서 플레이)
+
+export interface SavedRun {
+  v: 1;
+  savedAt: number;
+  mode: 'normal' | 'daily' | 'time' | 'stage' | 'zen' | 'weekly';
+  stageId: number;
+  runDay: string;
+  weekKey: string;
+  elapsedMs: number;
+  freeHintUsed: boolean;
+  committed: RunStats & { coins: number; counted: boolean; playMs: number };
+  logic: SavedLogic;
+}
+const RUN_MODES = new Set<SavedRun['mode']>(['normal', 'daily', 'time', 'stage', 'zen', 'weekly']);
+let runSaveLocked = false;
+
+export function saveRunState(run: SavedRun) {
+  if (runSaveLocked) return;
+  try { localStorage.setItem(RUN_KEY, JSON.stringify(run)); } catch { /* 저장소 사용 불가 */ }
+}
+
+export function clearSavedRun(lock = false) {
+  if (lock) runSaveLocked = true;
+  try { localStorage.removeItem(RUN_KEY); } catch { /* 저장소 사용 불가 */ }
+}
+
+export function loadSavedRun(): SavedRun | null {
+  try {
+    const raw = localStorage.getItem(RUN_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as SavedRun;
+    if (!d || typeof d !== 'object' || d.v !== 1 || !RUN_MODES.has(d.mode) || !d.logic || d.logic.v !== 1 || d.logic.mode !== d.mode) {
+      clearSavedRun();
+      return null;
+    }
+    // 일일·주간 도전은 날짜/주가 지나면 지난 판을 버린다
+    if (d.mode === 'daily' && d.runDay !== todayKey()) { clearSavedRun(); return null; }
+    if (d.mode === 'weekly' && d.weekKey !== weekKey()) { clearSavedRun(); return null; }
+    return d;
+  } catch {
+    clearSavedRun();
+    return null;
+  }
+}
 const prefersReduced = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // 처음 켤 때는 기기 언어를 고른다 (지원하지 않는 언어면 영어). 언어 선택창은 그대로 한 번 뜬다
@@ -174,6 +221,7 @@ export function importCode(code: string): boolean {
   if (!next) return false;
   Object.assign(profile, next, { langChosen: true });
   lastBackupAt = 0;
+  clearSavedRun();
   save();
   return true;
 }
@@ -192,6 +240,7 @@ export function addCoins(n: number) {
 }
 
 export function resetProfile() {
+  clearSavedRun();
   Object.assign(profile, fresh());
   save();
 }

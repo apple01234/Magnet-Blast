@@ -605,4 +605,5 @@ export const id: Dict = {
   'share.text': "Aku dapat {n} poin di Magnet Blast! Bisa kalahkan?",
   'toast.perfTip': "Game terasa lambat?",
   'toast.perfTipSub': "Nyalakan “{s}” di Pengaturan",
+  'g.resumed': "Dilanjutkan!",
 };

@@ -605,4 +605,5 @@ export const ja: Dict = {
   'share.text': "マグネットブラストで{n}点を取ったよ！超えられる？",
   'toast.perfTip': "動作が重いですか？",
   'toast.perfTipSub': "設定で「{s}」をオンにしてみてください",
+  'g.resumed': "つづきから再開!",
 };

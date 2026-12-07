@@ -2,11 +2,12 @@
 import Phaser from 'phaser';
 import { SAMPLE_KEYS, bgmKey } from '../audio';
 import { makeBaseTextures, ensureSkin } from '../textures';
-import { profile } from '../save';
+import { profile, isMenuTourActive, loadSavedRun } from '../save';
 import { SKINS } from '../skins';
 import { applyTheme } from '../ui';
 import { setLang } from '../i18n';
-import { webTutorialRequested } from '../monetization';
+import { ads, iap, webTutorialRequested } from '../monetization';
+import { flushPending } from '../ranking';
 
 const FX = ['spark_04', 'star_06', 'circle_05', 'light_02', 'flare_01', 'smoke_04', 'magic_02', 'trace_01'];
 const K_ICONS = ['gear', 'pause', 'home', 'musicOn', 'musicOff', 'audioOn', 'audioOff', 'star', 'locked', 'checkmark', 'trophy', 'shoppingCart', 'question', 'video', 'return', 'information', 'cross', 'medal1', 'right', 'left'];
@@ -37,7 +38,16 @@ export class BootScene extends Phaser.Scene {
     makeBaseTextures(this);
     ensureSkin(this, profile.skin);
     document.getElementById('boot')?.remove();
-    if (webTutorialRequested()) this.scene.start('Game', { mode: 'tutorial', fullTutorial: true });
-    else this.scene.start('Title');
+    if (webTutorialRequested()) { this.scene.start('Game', { mode: 'tutorial', fullTutorial: true }); return; }
+    // 앱·탭이 중간에 강제 종료됐으면 저장해 둔 진행 중인 판으로 바로 이어서 시작한다
+    const saved = profile.langChosen && !isMenuTourActive() ? loadSavedRun() : null;
+    if (saved) {
+      flushPending();
+      if (profile.tutorialDone) ads.init();
+      iap.init().catch(() => {});
+      this.scene.start('Game', { mode: saved.mode, stage: saved.stageId, resume: saved });
+      return;
+    }
+    this.scene.start('Title');
   }
 }

@@ -1,7 +1,7 @@
 // 설정, 언어, 크레딧, 별점 안내 창 (타이틀·일시정지에서 같이 씀)
 import Phaser from 'phaser';
 import { Capacitor } from '@capacitor/core';
-import { profile, save, exportCode, importCode } from './save';
+import { profile, save, exportCode, importCode, clearSavedRun } from './save';
 import { audio } from './audio';
 import { ads, iap } from './monetization';
 import { APP_VERSION, PRIVACY_URL, TERMS_URL, SUPPORT_EMAIL, PLAY_STORE_URL } from './config';
@@ -127,6 +127,7 @@ export function openBackup(scene: Phaser.Scene) {
     const code = window.prompt(t('backup.prompt'));
     if (!code) return;
     if (!importCode(code)) { audio.ui('error'); toast(scene, t('toast.backupBad'), '', 'k-cross'); return; }
+    clearSavedRun(true);
     toast(scene, t('toast.backupOk'), '', 'k-checkmark');
     scene.time.delayedCall(900, () => location.reload()); // 모든 화면·언어·스킨을 새 진행으로 다시 그린다
   };

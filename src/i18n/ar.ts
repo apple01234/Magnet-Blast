@@ -606,4 +606,5 @@ export const ar: Dict = {
   'share.text': "حققت {n} نقطة في Magnet Blast! هل يمكنك التفوق علي؟",
   'toast.perfTip': "هل اللعبة بطيئة؟",
   'toast.perfTipSub': "فعّل «{s}» من الإعدادات",
+  'g.resumed': "تم استئناف اللعب!",
 };

@@ -2,10 +2,10 @@
 // 규칙은 logic.ts 가 갖고 있고, 여기서는 Fx 를 구현해서 그리기·소리·입력만 한다.
 import Phaser from 'phaser';
 import { MagnetGame, GOLD_HEX, HOLD, type Fx, type Block, type Piece, type BannerKind, type SoundName, type Mode, type Move, type CardPreview, type BoardCell } from '../logic';
-import { N, CARD_INFO, DAILY_PIECES, FEVER, HINT_COST } from '../data';
+import { N, CARD_INFO, DAILY_PIECES, FEVER, HINT_COST, TIME_ATTACK } from '../data';
 import { skinById, hexToInt } from '../skins';
 import { ensureCellAtlas, cellFrame, CELL_IN_TEX } from '../textures';
-import { profile, save, addCoins, dailyToday, type PendingScore } from '../save';
+import { profile, save, addCoins, dailyToday, saveRunState, clearSavedRun, type PendingScore, type SavedRun } from '../save';
 import { audio } from '../audio';
 import { ads } from '../monetization';
 import { ECONOMY, SITE_URL } from '../config';
@@ -51,7 +51,7 @@ interface CardDrag {
 interface CardView { c: Phaser.GameObjects.Container; shine: Phaser.GameObjects.Image; baseX: number; hover: boolean; i: number; type: CardType }
 interface CardCast { type: CardType; preview: CardPreview; began: number; applied: boolean; label?: string }
 
-export interface GameStartData { mode?: Mode; stage?: number; fullTutorial?: boolean }
+export interface GameStartData { mode?: Mode; stage?: number; fullTutorial?: boolean; resume?: SavedRun }
 
 export class GameScene extends Phaser.Scene implements Fx {
   g!: MagnetGame;
@@ -146,12 +146,14 @@ export class GameScene extends Phaser.Scene implements Fx {
   private bossTurns!: Phaser.GameObjects.Text;
   private bossFace!: Phaser.GameObjects.Image;
   private bossShown = '';
+  private resumeData: SavedRun | null = null;
 
   constructor() { super('Game'); }
 
   init(data: GameStartData) {
     this.mode = data.mode ?? 'normal';
     this.fullTutorial = data.fullTutorial ?? false;
+    this.resumeData = data.resume ?? null;
     if (data.stage) this.stageId = data.stage;
   }
   stageId = 1; // 스테이지 모드에서 지금 스테이지
@@ -189,13 +191,24 @@ export class GameScene extends Phaser.Scene implements Fx {
       this.backdrop.resize(vw, vh);
     });
     this.bindInput();
-    this.startRun(this.mode);
+    if (this.resumeData) {
+      const saved = this.resumeData;
+      this.resumeData = null;
+      if (!this.restoreRun(saved)) {
+        clearSavedRun();
+        this.scene.start('Title');
+        return;
+      }
+    } else {
+      this.startRun(this.mode);
+    }
     audio.music('game');
     (window as unknown as { __mbScene?: GameScene }).__mbScene = this;
-    this.events.once('shutdown', () => { this.tutorial?.destroy(); this.tutorial = null; });
+    this.events.once('shutdown', () => { this.tutorial?.destroy(); this.tutorial = null; clearSavedRun(); });
   }
 
   startRun(mode: Mode) {
+    clearSavedRun();
     this.mode = mode;
     this.drag?.view.destroy();
     this.drag = null;
@@ -237,6 +250,81 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.handChanged();
   }
 
+  // 앱·탭을 날렸다가 다시 켰을 때 중간 저장해 둔 판을 그대로 되살린다
+  private restoreRun(saved: SavedRun): boolean {
+    const mode = saved.mode;
+    if (mode === 'stage') {
+      const st = stageById(saved.stageId);
+      if (!st) return false;
+      this.stageId = st.id;
+    }
+    const week = thisWeek();
+    const best = mode === 'daily' ? dailyToday().best : mode === 'time' ? profile.timeBest : mode === 'stage' ? 0 : mode === 'zen' ? profile.zenBest
+      : mode === 'weekly' ? (profile.weekly.week === week.key ? profile.weekly.best : 0) : profile.best;
+    if (!this.g.restoreState(saved.logic, best, mode === 'stage' ? this.stageDef() : null, mode === 'weekly' ? week.rule : null)) return false;
+
+    this.mode = mode;
+    this.drag?.view.destroy();
+    this.drag = null;
+    this.tapPiece = null;
+    this.clearCardDrag();
+    this.cardPress = this.cardPointer = this.cardCast = this.currentCardPreview = null;
+    this.cardAimId = null;
+    this.cardCue.setVisible(false);
+    this.overModal?.close();
+    this.overModal = null;
+    for (const v of this.views.values()) v.c.destroy();
+    this.views.clear();
+    this.runStart = performance.now() - Math.max(0, saved.elapsedMs || 0);
+    this.runDay = saved.runDay || todayKey();
+    this.quitting = false;
+    this.committed = { ...MagnetGameStatsZero(), ...saved.committed };
+    this.tweensQ.length = 0;
+    this.shownScore = this.g.score;
+    this.scoreText.setText(fmt(this.g.score));
+    this.modeText.setText(mode === 'daily' ? t('hud.modeDaily', { date: this.runDay.slice(5).replace('-', '/') }) : mode === 'time' ? t('hud.modeTime')
+      : mode === 'stage' ? t('stage.hud', { n: this.stageId }) : mode === 'zen' ? t('hud.modeZen') : mode === 'weekly' ? t('hud.modeWeekly') : '');
+    this.bestLabel.setVisible(mode === 'stage').setText(mode === 'stage' ? t(`stage.k.${this.stageDef().goal.kind}` as Key) : '');
+    this.bestText.setVisible(mode === 'stage');
+    this.timerText.setVisible(mode === 'time'); this.timerIcon.setVisible(mode === 'time');
+    this.timerShown = -1; this.feverShown = -1;
+    this.hud.setVisible(true);
+    this.trayC.setVisible(true);
+    this.tutorial?.destroy();
+    this.tutorial = null;
+    this.hint = null;
+    this.hintPending = false;
+    this.freeHintUsed = !!saved.freeHintUsed;
+    this.layoutTools();
+    this.statsChanged();
+    this.handChanged();
+    this.saveRun();
+    // 시계가 흐르는 판(타임어택·피버)은 바로 시간이 줄지 않게 일시정지로 연다
+    if (mode === 'time' || this.g.feverMs > 0) this.openPause();
+    else this.banner(t('g.resumed'), 'info');
+    return true;
+  }
+
+  saveRun() {
+    if (this.mode === 'tutorial' || !this.g || this.g.over || this.g.busy || this.overModal) return;
+    const g = this.g;
+    const progressed = g.runStats.turns > 0 || g.score > 0 || g.runStats.cards > 0 || g.revived || !!g.hold
+      || (this.mode === 'time' && g.timeLeft < TIME_ATTACK.ms - 1000);
+    if (!progressed) return;
+    saveRunState({
+      v: 1,
+      savedAt: Date.now(),
+      mode: this.mode,
+      stageId: this.stageId,
+      runDay: this.runDay || todayKey(),
+      weekKey: thisWeek().key,
+      elapsedMs: Math.max(0, Math.round(performance.now() - this.runStart)),
+      freeHintUsed: this.freeHintUsed,
+      committed: { ...this.committed },
+      logic: g.exportState(),
+    });
+  }
+
   // 점수판이 쉬고 있을 때 오른쪽에 보이는 안내
   private idleLabel() {
     const m = this.mode;
@@ -253,7 +341,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.trayC.addAt(this.trayBg, 0);
     this.holdLabel = text(this, 0, 22, t('hud.hold'), 17, C.dim, { font: BODY, bold: true, maxW: HOLD_W - 16 });
     this.trayC.add(this.holdLabel);
-    this.undoBtn = button(this, 0, TOOLS_Y, TOOL_SIZE, TOOL_SIZE, '', () => { if (this.g.undo()) this.hint = null; }, { color: C.card, icon: 'gi-backward-time', iconOnly: true, sound: null }).setName('undo') as Button;
+    this.undoBtn = button(this, 0, TOOLS_Y, TOOL_SIZE, TOOL_SIZE, '', () => { if (this.g.undo()) { this.hint = null; this.saveRun(); } }, { color: C.card, icon: 'gi-backward-time', iconOnly: true, sound: null }).setName('undo') as Button;
     this.hintBtn = button(this, 0, TOOLS_Y, TOOL_SIZE, TOOL_SIZE, '', () => this.useHint(), { color: C.yellow, icon: 'gi-light-bulb', iconOnly: true }).setName('hint') as Button;
     this.root.add([this.undoBtn, this.hintBtn]);
     // 보스: 얼굴 + 체력 막대 + 다음 행동까지 남은 턴
@@ -301,6 +389,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     const casual = this.mode === 'normal' || this.mode === 'zen';
     if (casual && !this.freeHintUsed) {
       this.freeHintUsed = true;
+      this.saveRun();
       this.revealHint(move);
       return;
     }
@@ -649,7 +738,7 @@ export class GameScene extends Phaser.Scene implements Fx {
       const tap = d.slot !== HOLD && Math.hypot(x - d.x0, y - d.y0) < 16;
       if (tap && d.piece.spin) {
         this.tapPiece = null;
-        this.g.turnPiece(d.slot);
+        if (this.g.turnPiece(d.slot)) this.saveRun();
         return;
       }
       if (tap && (this.mode === 'normal' || this.mode === 'zen') && this.inTray(x, y) && this.traySlotAt(x) === d.slot
@@ -660,7 +749,8 @@ export class GameScene extends Phaser.Scene implements Fx {
       }
       this.tapPiece = null;
       if (d.slot !== HOLD && this.inHold(x, y - d.lift * 0.5) && !this.paused) {
-        if (!this.g.stash(d.slot)) audio.play('back');
+        if (this.g.stash(d.slot)) this.saveRun();
+        else audio.play('back');
         return;
       }
       if (!this.paused && this.g.canPlaceNow() && this.g.fits(d.piece, gx, gy) && (!this.tutorial || this.tutorial.allowDrop(gx, gy))) {
@@ -687,7 +777,10 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.events.once('shutdown', () => { this.game.events.off('blur', this.autoPause, this); this.game.events.off('hidden', this.autoPause, this); });
   }
 
-  autoPause() { if (!this.paused && !this.overModal && this.mode !== 'tutorial') this.openPause(); }
+  autoPause() {
+    this.saveRun();
+    if (!this.paused && !this.overModal && this.mode !== 'tutorial') this.openPause();
+  }
 
   // 드래그 중 블록 좌상단 → 보드 칸 좌표
   private dropCell(d: Drag) {
@@ -1065,6 +1158,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   turnEnded() {
     if (this.tutorial) { this.tutorial.onTurnEnded(); return; }
     if (this.g.over) return;
+    this.saveRun();
     // 이어하기 전에 이미 프로필에 반영한 몫은 빼고 센다
     this.announce(checkAchievements(ctxFrom(sinceCommit(this.g.runStats, this.committed), this.g.score, false, this.mode)));
   }
@@ -1090,6 +1184,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   // 게임 오버 / 이어하기
   gameOver() {
     if (this.mode === 'tutorial') return;
+    clearSavedRun();
     const g = this.g;
     const daily = this.mode === 'daily', timed = this.mode === 'time', zen = this.mode === 'zen', weekly = this.mode === 'weekly';
     const stageRes = this.mode === 'stage' ? this.commitStage() : null; // 별·보상을 먼저 저장 (업적이 읽도록)
@@ -1387,6 +1482,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (this.paused || this.overModal || this.mode === 'tutorial' || this.hintPending) return;
     this.clearCardDrag();
     this.paused = true;
+    this.saveRun();
     this.handChanged();
     const zen = this.mode === 'zen' && this.g.runStats.turns > 0;
     const H = zen ? 740 : 640, T = -H / 2;

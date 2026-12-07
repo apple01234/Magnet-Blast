@@ -2123,6 +2123,53 @@ async function improvements(browser) {
     await ctx4.close();
   }
   console.log('  ✓ 시작 실패 안내 + 새로고침 버튼 (엔진 파일 못 받음, 캔버스 오류)');
+
+  // 10) 중간 저장: 게임 도중 탭을 닫았다가 새 탭으로 다시 열면 보드·점수·트레이·카드가 그대로 이어지고, 타임어택은 일시정지로 복원
+  {
+    const ctx5 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    let p5 = await ctx5.newPage();
+    watchErrors(p5, errors);
+    await p5.goto(URL);
+    await titleReady(p5);
+    await hook(p5, 'setProfile', { langChosen: true, tutorialDone: true, menuTourStep: -1 });
+    await hook(p5, 'start', 'normal');
+    await waitState(p5, 's => s.tray.length === 3');
+    await hook(p5, 'setTray', ['dot0', 'o20', 'i30']);
+    await hook(p5, 'giveCard', 'hammer');
+    await mouseDrag(p5, await hook(p5, 'slot', 0), await hook(p5, 'dropPoint', 0, 2, 2));
+    await waitState(p5, 's => !s.busy && s.anims === 0 && s.runStats.turns === 1');
+    const before = await state(p5);
+    assert.ok(await hook(p5, 'savedRun'), '턴 종료 직후 중간 저장');
+    await p5.close();
+
+    p5 = await ctx5.newPage();
+    watchErrors(p5, errors);
+    await p5.goto(URL);
+    await waitState(p5, 's => s.mode === "normal" && s.runStats.turns === 1');
+    const after = await state(p5);
+    assert.strictEqual(after.score, before.score, '중간 저장 점수 복원');
+    assert.deepStrictEqual(after.board, before.board, '중간 저장 보드 복원');
+    assert.deepStrictEqual(after.tray, before.tray, '중간 저장 트레이 복원');
+    assert.deepStrictEqual(after.hand, ['hammer'], '중간 저장 카드 복원');
+    assert.strictEqual(after.paused, false);
+
+    // 타임어택: 남은 시간 저장 후 복원 시 일시정지로 열린다
+    await hook(p5, 'start', 'time');
+    await waitState(p5, 's => s.mode === "time"');
+    await hook(p5, 'advance', 8000);
+    await p5.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    const tBefore = (await state(p5)).timeLeft;
+    await p5.close();
+
+    p5 = await ctx5.newPage();
+    watchErrors(p5, errors);
+    await p5.goto(URL);
+    await waitState(p5, 's => s.mode === "time" && s.paused');
+    const tAfter = (await state(p5)).timeLeft;
+    assert.ok(Math.abs(tAfter - tBefore) < 500, `타임어택 남은 시간 복원 ${tAfter} vs ${tBefore}`);
+    await ctx5.close();
+  }
+  console.log('  ✓ 게임 도중 탭 종료 → 새 탭 자동 이어하기(일반·타임어택 일시정지 복원)');
   return errors;
 }
 

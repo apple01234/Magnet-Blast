@@ -605,4 +605,5 @@ export const zh: Dict = {
   'share.text': "我在磁力爆破中拿到了 {n} 分！你能超过我吗？",
   'toast.perfTip': "游戏卡顿吗？",
   'toast.perfTipSub': "可在设置中开启“{s}”",
+  'g.resumed': "已继续上局！",
 };

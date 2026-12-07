@@ -605,4 +605,5 @@ export const ru: Dict = {
   'share.text': "Я набрал {n} очков в Magnet Blast! Сможешь больше?",
   'toast.perfTip': "Игра тормозит?",
   'toast.perfTipSub': "Включите «{s}» в настройках",
+  'g.resumed': "Игра продолжена!",
 };

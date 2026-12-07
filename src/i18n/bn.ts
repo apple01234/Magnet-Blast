@@ -605,4 +605,5 @@ export const bn: Dict = {
   'share.text': "আমি ম্যাগনেট ব্লাস্টে {n} পয়েন্ট পেয়েছি! তুমি কি হারাতে পারবে?",
   'toast.perfTip': "গেম ধীরে চলছে?",
   'toast.perfTipSub': "সেটিংসে '{s}' চালু করুন",
+  'g.resumed': "আবার শুরু!",
 };

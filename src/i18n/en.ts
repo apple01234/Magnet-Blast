@@ -604,6 +604,7 @@ export const en = {
   'share.text': "I scored {n} in Magnet Blast! Can you beat it?",
   'toast.perfTip': "Game running slowly?",
   'toast.perfTipSub': "Turn on “{s}” in Settings",
+  'g.resumed': "Resumed!",
 };
 
 export type Key = keyof typeof en;

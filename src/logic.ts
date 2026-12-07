@@ -5,7 +5,7 @@ import {
   CARD_INFO, CARD_TYPES, CARD_PROGRESSION, CARD_RARITY, cardDropChance, cardRarityWeights, CARD_BAG, SHAPES, SHAPE_LIST, RANKED_SHAPES, SHAPE_LIST_V1, DEAL, CLUTCH, RAMP, LATE, CARD_PTS_PER_LV, BOMB_LINES, HAMMER_SHAPE, JOKER_TURNS, JOKER_CLEAR_CHANCE, perkTier, keepChance, type CardType, type JokerOutcome,
   FEVER, SPECIAL, TIME_ATTACK, STORM_MAKE, VORTEX_R, LASER_BLOCK, HAZARD, ZEN, SITUATIONAL, FREEZE, THAW_PTS, COMPASS, FISSION, MAGNETIZE_R,
 } from './data';
-import { mulberry32 } from './rng';
+import { mulberry32, nextMulberry32 } from './rng';
 import { t } from './i18n';
 import { goalValue, type StageDef, type BossAct } from './stages';
 import type { WeeklyRule } from './weekly';
@@ -196,7 +196,7 @@ export class MagnetGame {
   spinTo: number | null = null; // 튜토리얼: 다음 룰렛에서 바늘이 멈출 방향을 정해 둔다
   private queue: (() => Promise<void>)[] = []; // 진행 중인 턴 뒤에 이어서 처리할 턴
   private specialQ: { special: Special; x: number; y: number; color: number }[] = []; // 부서진 특수 블록 (연쇄 중간에 차례로 연다)
-  private rng: () => number = mulberry32(Date.now());
+  private rngState = Date.now() >>> 0;
   // 카드 레벨 (화면 쪽이 저장 데이터로 채운다). 레벨 효과의 확률은 Math.random 을 쓴다:
   // 판 난수를 쓰면 레벨에 따라 일일 도전의 블록 순서가 달라지기 때문
   cardLevel: (type: CardType) => number = () => 1;
@@ -211,7 +211,7 @@ export class MagnetGame {
   }
 
   seed(n: number) {
-    this.rng = mulberry32(n);
+    this.rngState = n >>> 0;
     this.rewardState = n ^ 0x6a09e667;
   }
   private rewardRoll() {
@@ -219,7 +219,11 @@ export class MagnetGame {
     this.rewardState = (this.rewardState + 0x6d2b79f5) >>> 0;
     return draw;
   }
-  private rand() { return this.rng(); }
+  private rand() {
+    const [next, v] = nextMulberry32(this.rngState);
+    this.rngState = next;
+    return v;
+  }
   private randInt(n: number) { return Math.floor(this.rand() * n); }
   private pickWeighted<T extends { weight: number }>(list: T[], roll = this.rand()): T {
     let r = roll * list.reduce((s, it) => s + it.weight, 0);
@@ -2071,6 +2075,194 @@ export class MagnetGame {
     }
     return v;
   }
+
+  // 중간 저장용 직렬화·복원 (앱·탭을 날려도 진행 중인 판을 그대로 이어서 플레이)
+  exportState(): SavedLogic {
+    const { score, best, combo, mult, multTurns, fever, feverMs, frozenMs, timeLeft, timeUp, piecesLeft, bossIn, bossStep, fuseBlown, undoLeft, dry, uid, revived, marksTotal, reliefDrought, rewardState, rngState } = this;
+    return {
+      v: 1,
+      mode: this.mode === 'tutorial' ? 'normal' : this.mode,
+      board: this.board.map((r) => r.map((b) => (b && !b.dying ? cloneBlock(b) : null))),
+      tray: this.tray.map((p) => (p ? clonePiece(p) : null)),
+      hold: this.hold ? clonePiece(this.hold) : null,
+      marks: this.marks.map((r) => [...r]),
+      marksTotal,
+      hand: [...this.hand],
+      cardBag: [...this.cardBag],
+      reliefDrought, rewardState, rngState,
+      score, best, combo, mult, multTurns,
+      piecesLeft: Number.isFinite(piecesLeft) ? piecesLeft : null,
+      revived, fever, feverMs, frozenMs, timeLeft, timeUp,
+      runStats: { ...this.runStats },
+      bossIn, bossStep, fuseBlown, undoLeft, dry, uid,
+      snap: this.snap ? {
+        ...this.snap,
+        board: this.snap.board.map((r) => r.map((b) => (b ? cloneBlock(b) : null))),
+        tray: this.snap.tray.map((p) => (p ? clonePiece(p) : null)),
+        hold: this.snap.hold ? clonePiece(this.snap.hold) : null,
+        marks: this.snap.marks.map((r) => [...r]),
+        hand: [...this.snap.hand],
+        cardBag: [...this.snap.cardBag],
+        runStats: { ...this.snap.runStats },
+        nums: { ...this.snap.nums, piecesLeft: Number.isFinite(this.snap.nums.piecesLeft) ? this.snap.nums.piecesLeft : null },
+      } : null,
+    };
+  }
+
+  restoreState(s: SavedLogic, best: number, stage: StageDef | null = null, rule: WeeklyRule | null = null): boolean {
+    if (!s || s.v !== 1 || !Array.isArray(s.board) || s.board.length !== N || !Array.isArray(s.tray) || s.tray.length !== 3) return false;
+    if (!Array.isArray(s.marks) || s.marks.length !== N || !Array.isArray(s.hand) || !Array.isArray(s.cardBag)) return false;
+    if (s.mode === 'stage' && !stage) return false;
+    if (s.mode === 'weekly' && !rule) return false;
+    const validCard = (c: unknown): c is CardType => typeof c === 'string' && c in CARD_INFO;
+    const validPiece = (p: unknown): p is Piece => {
+      if (!p || typeof p !== 'object') return false;
+      const o = p as Piece;
+      return typeof o.key === 'string' && Number.isFinite(o.w) && o.w > 0 && Number.isFinite(o.h) && o.h > 0
+        && typeof o.color === 'number' && Array.isArray(o.cells) && o.cells.length > 0
+        && o.cells.every((c) => c && Number.isFinite(c.x) && Number.isFinite(c.y));
+    };
+    const validBoard = (grid: unknown): (Block | null)[][] | null => {
+      if (!Array.isArray(grid) || grid.length !== N) return null;
+      const out: (Block | null)[][] = [];
+      for (const row of grid) {
+        if (!Array.isArray(row) || row.length !== N) return null;
+        const r: (Block | null)[] = [];
+        for (const cell of row) {
+          if (cell == null) { r.push(null); continue; }
+          if (typeof cell !== 'object' || typeof (cell as Block).color !== 'number') return null;
+          const b = cloneBlock(cell as Block);
+          if (b.mag) b.mag.angle = b.mag.d * Math.PI / 4;
+          r.push(b);
+        }
+        out.push(r);
+      }
+      return out;
+    };
+    const board = validBoard(s.board);
+    if (!board) return false;
+    const tray: (Piece | null)[] = [];
+    for (const p of s.tray) {
+      if (p == null) { tray.push(null); continue; }
+      if (!validPiece(p)) return false;
+      tray.push(clonePiece(p));
+    }
+    if (s.hold != null && !validPiece(s.hold)) return false;
+    const marks: boolean[][] = [];
+    let marksTotal = 0;
+    for (const row of s.marks) {
+      if (!Array.isArray(row) || row.length !== N) return false;
+      const r = row.map(Boolean);
+      for (const on of r) if (on) marksTotal++;
+      marks.push(r);
+    }
+    const fin = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
+    const toPiecesLeft = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : Infinity);
+    const cleanStats = (rs: unknown): RunStats => {
+      const base = MagnetGame.emptyStats();
+      if (!rs || typeof rs !== 'object') return base;
+      for (const k of Object.keys(base) as (keyof RunStats)[]) base[k] = fin((rs as Record<string, unknown>)[k], 0);
+      return base;
+    };
+
+    this.mode = s.mode;
+    this.stage = s.mode === 'stage' ? stage : null;
+    this.rule = s.mode === 'weekly' ? rule : null;
+    this.stageWon = false;
+    this.busy = false;
+    this.over = false;
+    this.selectMode = null;
+    this.spinning = 0;
+    this.spinTo = null;
+    this.queue = [];
+    this.specialQ = [];
+    this.evlog.length = 0;
+    this.boost = 1;
+
+    this.board = board;
+    this.tray = tray;
+    this.hold = s.hold ? clonePiece(s.hold) : null;
+    this.marks = marks;
+    this.marksTotal = Math.max(marksTotal, fin(s.marksTotal, marksTotal));
+    this.hand = s.hand.filter(validCard).slice(0, this.handLimit());
+    this.cardBag = s.cardBag.filter((c): c is CardType | null => c === null || validCard(c));
+    this.reliefDrought = fin(s.reliefDrought, CARD_BAG.length - 1);
+    this.rewardState = (typeof s.rewardState === 'number' && Number.isFinite(s.rewardState) ? s.rewardState : Date.now()) >>> 0;
+    this.rngState = (typeof s.rngState === 'number' && Number.isFinite(s.rngState) ? s.rngState : Date.now()) >>> 0;
+    this.score = fin(s.score, 0);
+    this.best = Math.max(best, fin(s.best, 0), this.score);
+    this.combo = fin(s.combo, 0);
+    this.mult = Math.max(1, fin(s.mult, 1));
+    this.multTurns = fin(s.multTurns, 0);
+    this.piecesLeft = toPiecesLeft(s.piecesLeft);
+    this.revived = !!s.revived;
+    this.fever = Math.min(FEVER.max, fin(s.fever, 0));
+    this.feverMs = fin(s.feverMs, 0);
+    this.frozenMs = fin(s.frozenMs, 0);
+    this.timeLeft = fin(s.timeLeft, s.mode === 'time' ? TIME_ATTACK.ms : 0);
+    this.timeUp = !!s.timeUp && s.mode === 'time' && this.timeLeft <= 0;
+    this.runStats = cleanStats(s.runStats);
+    this.bossIn = fin(s.bossIn, 0);
+    this.bossStep = fin(s.bossStep, 0);
+    this.fuseBlown = !!s.fuseBlown;
+    this.undoLeft = fin(s.undoLeft, 0);
+    this.dry = fin(s.dry, 0);
+    let maxId = fin(s.uid, 0);
+    for (const r of this.board) for (const b of r) if (b && b.id > maxId) maxId = b.id;
+    this.uid = maxId;
+
+    this.snap = null;
+    if (s.snap && typeof s.snap === 'object') {
+      const sb = validBoard(s.snap.board);
+      if (sb && Array.isArray(s.snap.tray) && s.snap.tray.length === 3 && s.snap.tray.every((p) => p == null || validPiece(p))
+        && (s.snap.hold == null || validPiece(s.snap.hold)) && Array.isArray(s.snap.marks) && s.snap.marks.length === N
+        && s.snap.marks.every((r) => Array.isArray(r) && r.length === N)) {
+        for (const r of sb) for (const b of r) if (b && b.id > this.uid) this.uid = b.id;
+        const n = s.snap.nums;
+        this.snap = {
+          board: sb,
+          tray: s.snap.tray.map((p) => (p ? clonePiece(p) : null)),
+          hold: s.snap.hold ? clonePiece(s.snap.hold) : null,
+          marks: s.snap.marks.map((r) => r.map(Boolean)),
+          hand: Array.isArray(s.snap.hand) ? s.snap.hand.filter(validCard) : [],
+          cardBag: Array.isArray(s.snap.cardBag) ? s.snap.cardBag.filter((c): c is CardType | null => c === null || validCard(c)) : [],
+          reliefDrought: fin(s.snap.reliefDrought, 0),
+          rewardState: (typeof s.snap.rewardState === 'number' ? s.snap.rewardState : this.rewardState) >>> 0,
+          runStats: cleanStats(s.snap.runStats),
+          nums: {
+            score: fin(n?.score, 0), best: fin(n?.best, this.best), combo: fin(n?.combo, 0),
+            mult: Math.max(1, fin(n?.mult, 1)), multTurns: fin(n?.multTurns, 0),
+            fever: Math.min(FEVER.max, fin(n?.fever, 0)), feverMs: fin(n?.feverMs, 0),
+            piecesLeft: toPiecesLeft(n?.piecesLeft), bossIn: fin(n?.bossIn, 0), bossStep: fin(n?.bossStep, 0),
+          },
+        };
+      }
+    }
+    return true;
+  }
+}
+
+export interface SavedLogic {
+  v: 1;
+  mode: Exclude<Mode, 'tutorial'>;
+  board: (Block | null)[][];
+  tray: (Piece | null)[];
+  hold: Piece | null;
+  marks: boolean[][];
+  marksTotal: number;
+  hand: CardType[];
+  cardBag: (CardType | null)[];
+  reliefDrought: number;
+  rewardState: number;
+  rngState: number;
+  score: number; best: number; combo: number; mult: number; multTurns: number;
+  piecesLeft: number | null;
+  revived: boolean;
+  fever: number; feverMs: number; frozenMs: number; timeLeft: number; timeUp: boolean;
+  runStats: RunStats;
+  bossIn: number; bossStep: number; fuseBlown: boolean;
+  undoLeft: number; dry: number; uid: number;
+  snap: (Omit<Snapshot, 'nums'> & { nums: Omit<Snapshot['nums'], 'piecesLeft'> & { piecesLeft: number | null } }) | null;
 }
 
 interface Snapshot {

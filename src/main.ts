@@ -13,7 +13,7 @@ import { MissionsScene } from './scenes/MissionsScene';
 import { StageScene } from './scenes/StageScene';
 import { todayMissions } from './missions';
 import { audio, audioContext } from './audio';
-import { profile, save } from './save';
+import { profile, save, loadSavedRun } from './save';
 import { flushPending } from './ranking';
 import { DW, DH, ZOOM, C, applyTheme, popModal, toast } from './ui';
 import { t, setLang } from './i18n';
@@ -41,7 +41,7 @@ async function start() {
     scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene, RankScene, CardsScene, MissionsScene, StageScene],
   });
   audio.init(game);
-  if (Capacitor.getPlatform() === 'android') handleBackButton(game);
+  if (Capacitor.isNativePlatform()) handleNativeLifecycle(game);
   // 웹·데스크톱: Esc 가 안드로이드 뒤로 가기와 같다 (창 닫기 → 게임 중이면 일시정지 → 다른 화면이면 타이틀로)
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
@@ -50,8 +50,18 @@ async function start() {
   });
   window.addEventListener('online', () => { void flushPending(); });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) void flushPending();
+    if (document.hidden) {
+      if (game.scene.isActive('Game')) (game.scene.getScene('Game') as GameScene).autoPause();
+    } else {
+      void flushPending();
+    }
   });
+  // 모바일 브라우저에서 탭을 닫거나 날릴 때도 진행 중인 판을 즉시 저장한다
+  const flushRun = () => {
+    if (game.scene.isActive('Game')) (game.scene.getScene('Game') as GameScene).saveRun();
+  };
+  window.addEventListener('pagehide', flushRun);
+  window.addEventListener('beforeunload', flushRun);
   // Vercel 웹 분석 (쿠키 없는 방문 통계). 웹 배포에서만: 앱과 로컬 테스트 서버에는 수집 스크립트가 없다
   if (!Capacitor.isNativePlatform() && !['localhost', '127.0.0.1'].includes(location.hostname)) inject();
   exposeTestHooks(game);
@@ -69,19 +79,25 @@ function goBack(game: Phaser.Game, onTitle: () => void) {
   for (const s of active) s.scene.start('Title');
 }
 
-// 안드로이드 뒤로 가기: goBack, 타이틀에서는 두 번 눌러 종료
-function handleBackButton(game: Phaser.Game) {
+// 네이티브 앱(Android·iOS) 생명주기 + 안드로이드 뒤로 가기(타이틀에서는 두 번 눌러 종료)
+function handleNativeLifecycle(game: Phaser.Game) {
   let lastBackAt = 0;
+  const pauseGame = () => {
+    if (game.scene.isActive('Game')) (game.scene.getScene('Game') as GameScene).autoPause();
+  };
   import('@capacitor/app').then(async ({ App }) => {
     await App.addListener('appStateChange', ({ isActive }) => {
       if (isActive) {
         void flushPending();
         window.dispatchEvent(new Event('magnet-rank-resume'));
-      } else if (game.scene.isActive('Game')) {
-        // 홈 버튼·전화 등으로 앱이 뒤로 가면 판을 멈춘다 (웹뷰는 visibilitychange 가 안 오기도 한다)
-        (game.scene.getScene('Game') as GameScene).autoPause();
+      } else {
+        // 홈 버튼·최근 앱·전화 등으로 앱이 뒤로 가면 중간 저장 후 판을 멈춘다 (웹뷰는 visibilitychange 가 안 오기도 한다)
+        pauseGame();
       }
     });
+    // Android Activity.onPause / iOS didEnterBackground: 최근 앱 목록으로 스와이프하는 순간 즉시 저장·일시정지
+    await App.addListener('pause', pauseGame);
+    if (Capacitor.getPlatform() !== 'android') return;
     return App.addListener('backButton', () => goBack(game, () => {
       const now = Date.now();
       if (now - lastBackAt < 2000) { App.minimizeApp(); return; }
@@ -108,6 +124,7 @@ function exposeTestHooks(game: Phaser.Game) {
     go: (key: string, data?: object) => switchTo(key, data),
     start: (mode: Mode = 'normal', stage?: number) => switchTo('Game', { mode, stage }),
     profile: () => JSON.parse(JSON.stringify(profile)),
+    savedRun: () => loadSavedRun(),
     // 재생 중인 배경음악 키 목록 (겹침 검사용)
     bgm: () => game.sound.getAllPlaying().map((s) => s.key).filter((k) => k.startsWith('bgm_')),
     audioStates: () => audio.states(),

@@ -606,4 +606,5 @@ export const it: Dict = {
   'share.text': "Ho fatto {n} punti a Magnet Blast! Riesci a battermi?",
   'toast.perfTip': "Il gioco va a scatti?",
   'toast.perfTipSub': "Attiva «{s}» nelle impostazioni",
+  'g.resumed': "Partita ripresa!",
 };

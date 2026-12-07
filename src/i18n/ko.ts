@@ -605,4 +605,5 @@ export const ko: Dict = {
   'share.text': "마그넷 블라스트에서 {n}점을 냈어요! 이길 수 있나요?",
   'toast.perfTip': "화면이 버벅이나요?",
   'toast.perfTipSub': "설정에서 켜 보세요: {s}",
+  'g.resumed': "이어서 플레이!",
 };

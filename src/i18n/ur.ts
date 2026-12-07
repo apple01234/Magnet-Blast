@@ -605,4 +605,5 @@ export const ur: Dict = {
   'share.text': "میں نے Magnet Blast میں {n} پوائنٹس بنائے! کیا آپ آگے نکل سکتے ہیں؟",
   'toast.perfTip': "گیم سست چل رہی ہے؟",
   'toast.perfTipSub': "ترتیبات میں «{s}» آن کریں",
+  'g.resumed': "کھیل جاری ہے!",
 };
