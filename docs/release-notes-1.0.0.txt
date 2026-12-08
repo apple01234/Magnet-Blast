@@ -1,0 +1,112 @@
+<en-US>
+Magnet Blast v1.0.0
+• An 8×8 block puzzle with magnets: drag blocks onto the board and fill a row or column to clear it
+• N meets S — BOOM! Opposite poles explode, same poles push blocks away
+• Chain combos and Fever Time for double points
+• 100 puzzle stages in 5 worlds, plus Daily and Weekly Challenges, Time Attack and Zen mode
+• 19 cards to level up, 12 skins, missions, achievements and online rankings
+</en-US>
+<ko-KR>
+마그넷 블라스트 v1.0.0
+• 자석이 들어간 8×8 블록 퍼즐: 블록을 끌어 놓고 가로·세로 한 줄을 채우면 지워져요
+• N극과 S극이 만나면 펑! 다른 극은 터지고 같은 극은 밀어내요
+• 연쇄 콤보와 점수 2배 피버 타임
+• 5개 월드의 퍼즐 스테이지 100개, 일일·주간 도전, 타임어택, 무한 모드
+• 강화하는 카드 19종, 스킨 12종, 미션·업적·온라인 순위표
+</ko-KR>
+<ja-JP>
+マグネットブラスト v1.0.0
+• 磁石入りの8×8ブロックパズル：ブロックを置いて縦か横の1列をそろえると消えます
+• N極とS極が出会うとドカン！違う極は爆発、同じ極は押し出します
+• 連鎖コンボとスコア2倍のフィーバータイム
+• 5つのワールドに100のパズルステージ、デイリー・ウィークリーチャレンジ、タイムアタック、無限モード
+• 強化できるカード19種、スキン12種、ミッション・実績・オンラインランキング
+</ja-JP>
+<zh-CN>
+磁力爆破 v1.0.0
+• 带磁铁的8×8方块拼图：拖动方块放到棋盘上，填满一行或一列即可消除
+• N极遇上S极就会爆炸！异极相遇爆炸，同极相遇推开方块
+• 连锁连击与双倍得分的狂热时间
+• 5个世界共100个谜题关卡，还有每日与每周挑战、计时赛和无尽模式
+• 19种可升级卡牌、12款皮肤、任务、成就与在线排行榜
+</zh-CN>
+<es-ES>
+Magnet Blast v1.0.0
+• Un puzle de bloques 8×8 con imanes: arrastra bloques al tablero y completa una fila o columna para borrarla
+• ¡N y S se juntan y BUM! Los polos opuestos explotan y los iguales empujan los bloques
+• Combos en cadena y Modo Fiebre con puntos dobles
+• 100 niveles de puzle en 5 mundos, además de retos diarios y semanales, contrarreloj y modo zen
+• 19 cartas para mejorar, 12 aspectos, misiones, logros y clasificación en línea
+</es-ES>
+<pt-BR>
+Magnet Blast v1.0.0
+• Um quebra-cabeça de blocos 8×8 com ímãs: arraste blocos para o tabuleiro e complete uma linha ou coluna para limpá-la
+• N encontra S e BUM! Polos opostos explodem e polos iguais empurram os blocos
+• Combos em cadeia e Modo Febre com pontos em dobro
+• 100 fases de quebra-cabeça em 5 mundos, além de desafios diários e semanais, contra o tempo e modo zen
+• 19 cartas para evoluir, 12 skins, missões, conquistas e ranking online
+</pt-BR>
+<fr-FR>
+Magnet Blast v1.0.0
+• Un puzzle de blocs 8×8 avec des aimants : posez les blocs et remplissez une ligne ou une colonne pour l'effacer
+• N rencontre S et BOUM ! Les pôles opposés explosent, les pôles identiques repoussent les blocs
+• Combos en chaîne et mode Fièvre avec points doublés
+• 100 niveaux de puzzle dans 5 mondes, plus défis quotidiens et hebdomadaires, contre-la-montre et mode zen
+• 19 cartes à améliorer, 12 skins, missions, succès et classement en ligne
+</fr-FR>
+<it-IT>
+Magnet Blast v1.0.0
+• Un puzzle a blocchi 8×8 con le calamite: trascina i blocchi sulla griglia e completa una riga o una colonna per eliminarla
+• N incontra S e BOOM! I poli opposti esplodono, quelli uguali spingono via i blocchi
+• Combo a catena e Modalità Febbre con punti doppi
+• 100 livelli puzzle in 5 mondi, più sfide giornaliere e settimanali, contro il tempo e modalità zen
+• 19 carte da potenziare, 12 skin, missioni, obiettivi e classifica online
+</it-IT>
+<ru-RU>
+Magnet Blast v1.0.0
+• Блочная головоломка 8×8 с магнитами: ставьте блоки на поле и заполняйте ряд или столбец, чтобы его убрать
+• N встречает S — БУМ! Разные полюса взрываются, одинаковые отталкивают блоки
+• Цепные комбо и режим «Лихорадка» с двойными очками
+• 100 уровней-головоломок в 5 мирах, ежедневные и еженедельные испытания, игра на время и дзен-режим
+• 19 улучшаемых карт, 12 скинов, задания, достижения и онлайн-рейтинг
+</ru-RU>
+<id>
+Magnet Blast v1.0.0
+• Puzzle balok 8×8 dengan magnet: seret balok ke papan dan penuhi satu baris atau kolom untuk menghapusnya
+• N bertemu S, BUM! Kutub berbeda meledak, kutub sama mendorong balok
+• Kombo berantai dan Fever Time dengan poin ganda
+• 100 tahap puzzle di 5 dunia, plus tantangan harian dan mingguan, Time Attack, dan mode Zen
+• 19 kartu untuk ditingkatkan, 12 skin, misi, pencapaian, dan peringkat online
+</id>
+<hi-IN>
+मैग्नेट ब्लास्ट v1.0.0
+• चुंबकों वाली 8×8 ब्लॉक पहेली: ब्लॉक बोर्ड पर रखें और एक पंक्ति या कॉलम भरकर उसे साफ़ करें
+• N और S मिले तो धमाका! उल्टे ध्रुव फटते हैं, एक जैसे ध्रुव ब्लॉक को धकेलते हैं
+• लगातार कॉम्बो और दोगुने अंकों वाला फ़ीवर टाइम
+• 5 दुनियाओं में 100 पहेली स्टेज, साथ में दैनिक और साप्ताहिक चुनौती, टाइम अटैक और ज़ेन मोड
+• अपग्रेड होने वाले 19 कार्ड, 12 स्किन, मिशन, उपलब्धियाँ और ऑनलाइन रैंकिंग
+</hi-IN>
+<bn-BD>
+ম্যাগনেট ব্লাস্ট v1.0.0
+• চুম্বকসহ ৮×৮ ব্লক পাজল: ব্লক বোর্ডে রাখুন, একটি সারি বা কলাম ভরলে তা মুছে যায়
+• N আর S মিললেই বুম! বিপরীত মেরু ফাটে, একই মেরু ব্লক ঠেলে সরায়
+• টানা কম্বো আর দ্বিগুণ পয়েন্টের ফিভার টাইম
+• ৫টি জগতে ১০০টি পাজল স্টেজ, সঙ্গে দৈনিক ও সাপ্তাহিক চ্যালেঞ্জ, টাইম অ্যাটাক ও জেন মোড
+• আপগ্রেড করার মতো ১৯টি কার্ড, ১২টি স্কিন, মিশন, অর্জন ও অনলাইন র‍্যাংকিং
+</bn-BD>
+<ar>
+Magnet Blast v1.0.0
+• لغز مكعبات 8×8 بالمغناطيس: اسحب المكعبات إلى اللوحة واملأ صفًا أو عمودًا لمسحه
+• التقى N مع S وبوم! الأقطاب المختلفة تنفجر والمتشابهة تدفع المكعبات بعيدًا
+• سلاسل كومبو ووقت الحماس بنقاط مضاعفة
+• 100 مرحلة ألغاز في 5 عوالم، مع تحديات يومية وأسبوعية وسباق مع الزمن ووضع الاسترخاء
+• 19 بطاقة قابلة للترقية و12 مظهرًا ومهام وإنجازات وترتيب عبر الإنترنت
+</ar>
+<ur>
+Magnet Blast v1.0.0
+• مقناطیسوں والی 8×8 بلاک پزل: بلاک بورڈ پر رکھیں اور ایک قطار یا کالم بھر کر اسے صاف کریں
+• N اور S ملے تو دھماکا! مخالف قطب پھٹتے ہیں، ایک جیسے قطب بلاک دھکیلتے ہیں
+• مسلسل کومبو اور دگنے پوائنٹس والا فیور ٹائم
+• 5 دنیاؤں میں 100 پزل مراحل، ساتھ میں روزانہ اور ہفتہ وار چیلنج، ٹائم اٹیک اور زین موڈ
+• اپ گریڈ ہونے والے 19 کارڈ، 12 اسکنز، مشنز، کامیابیاں اور آن لائن رینکنگ
+</ur>
