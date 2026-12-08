@@ -4,7 +4,7 @@ Magnet Blast v1.0.0
 • N meets S — BOOM! Opposite poles explode, same poles push blocks away
 • Chain combos and Fever Time for double points
 • 100 puzzle stages in 5 worlds, plus Daily and Weekly Challenges, Time Attack and Zen mode
-• 19 cards to level up, 12 skins, missions, achievements and online rankings
+• 19 skill cards, 12 skins, missions, achievements, online rankings and more!!
 </en-US>
 <ko-KR>
 마그넷 블라스트 v1.0.0
@@ -12,7 +12,7 @@ Magnet Blast v1.0.0
 • N극과 S극이 만나면 펑! 다른 극은 터지고 같은 극은 밀어내요
 • 연쇄 콤보와 점수 2배 피버 타임
 • 5개 월드의 퍼즐 스테이지 100개, 일일·주간 도전, 타임어택, 무한 모드
-• 강화하는 카드 19종, 스킨 12종, 미션·업적·온라인 순위표
+• 스킬 카드 19종, 스킨 12종, 미션·업적·온라인 순위표 등이 있어요!!
 </ko-KR>
 <ja-JP>
 マグネットブラスト v1.0.0
@@ -20,7 +20,7 @@ Magnet Blast v1.0.0
 • N極とS極が出会うとドカン！違う極は爆発、同じ極は押し出します
 • 連鎖コンボとスコア2倍のフィーバータイム
 • 5つのワールドに100のパズルステージ、デイリー・ウィークリーチャレンジ、タイムアタック、無限モード
-• 強化できるカード19種、スキン12種、ミッション・実績・オンラインランキング
+• スキルカード19種、スキン12種、ミッション・実績・オンラインランキングなど盛りだくさん！！
 </ja-JP>
 <zh-CN>
 磁力爆破 v1.0.0
@@ -28,7 +28,7 @@ Magnet Blast v1.0.0
 • N极遇上S极就会爆炸！异极相遇爆炸，同极相遇推开方块
 • 连锁连击与双倍得分的狂热时间
 • 5个世界共100个谜题关卡，还有每日与每周挑战、计时赛和无尽模式
-• 19种可升级卡牌、12款皮肤、任务、成就与在线排行榜
+• 19种技能卡、12款皮肤、任务、成就、在线排行榜等等！！
 </zh-CN>
 <es-ES>
 Magnet Blast v1.0.0
@@ -36,7 +36,7 @@ Magnet Blast v1.0.0
 • ¡N y S se juntan y BUM! Los polos opuestos explotan y los iguales empujan los bloques
 • Combos en cadena y Modo Fiebre con puntos dobles
 • 100 niveles de puzle en 5 mundos, además de retos diarios y semanales, contrarreloj y modo zen
-• 19 cartas para mejorar, 12 aspectos, misiones, logros y clasificación en línea
+• ¡19 cartas de habilidad, 12 aspectos, misiones, logros, clasificación en línea y mucho más!!
 </es-ES>
 <pt-BR>
 Magnet Blast v1.0.0
@@ -44,7 +44,7 @@ Magnet Blast v1.0.0
 • N encontra S e BUM! Polos opostos explodem e polos iguais empurram os blocos
 • Combos em cadeia e Modo Febre com pontos em dobro
 • 100 fases de quebra-cabeça em 5 mundos, além de desafios diários e semanais, contra o tempo e modo zen
-• 19 cartas para evoluir, 12 skins, missões, conquistas e ranking online
+• 19 cartas de habilidade, 12 skins, missões, conquistas, ranking online e muito mais!!
 </pt-BR>
 <fr-FR>
 Magnet Blast v1.0.0
@@ -52,7 +52,7 @@ Magnet Blast v1.0.0
 • N rencontre S et BOUM ! Les pôles opposés explosent, les pôles identiques repoussent les blocs
 • Combos en chaîne et mode Fièvre avec points doublés
 • 100 niveaux de puzzle dans 5 mondes, plus défis quotidiens et hebdomadaires, contre-la-montre et mode zen
-• 19 cartes à améliorer, 12 skins, missions, succès et classement en ligne
+• 19 cartes de compétence, 12 skins, missions, succès, classement en ligne et bien plus !!
 </fr-FR>
 <it-IT>
 Magnet Blast v1.0.0
@@ -60,7 +60,7 @@ Magnet Blast v1.0.0
 • N incontra S e BOOM! I poli opposti esplodono, quelli uguali spingono via i blocchi
 • Combo a catena e Modalità Febbre con punti doppi
 • 100 livelli puzzle in 5 mondi, più sfide giornaliere e settimanali, contro il tempo e modalità zen
-• 19 carte da potenziare, 12 skin, missioni, obiettivi e classifica online
+• 19 carte abilità, 12 skin, missioni, obiettivi, classifica online e molto altro!!
 </it-IT>
 <ru-RU>
 Magnet Blast v1.0.0
@@ -68,7 +68,7 @@ Magnet Blast v1.0.0
 • N встречает S — БУМ! Разные полюса взрываются, одинаковые отталкивают блоки
 • Цепные комбо и режим «Лихорадка» с двойными очками
 • 100 уровней-головоломок в 5 мирах, ежедневные и еженедельные испытания, игра на время и дзен-режим
-• 19 улучшаемых карт, 12 скинов, задания, достижения и онлайн-рейтинг
+• 19 карт навыков, 12 скинов, задания, достижения, онлайн-рейтинг и многое другое!!
 </ru-RU>
 <id>
 Magnet Blast v1.0.0
@@ -76,7 +76,7 @@ Magnet Blast v1.0.0
 • N bertemu S, BUM! Kutub berbeda meledak, kutub sama mendorong balok
 • Kombo berantai dan Fever Time dengan poin ganda
 • 100 tahap puzzle di 5 dunia, plus tantangan harian dan mingguan, Time Attack, dan mode Zen
-• 19 kartu untuk ditingkatkan, 12 skin, misi, pencapaian, dan peringkat online
+• 19 kartu skill, 12 skin, misi, pencapaian, peringkat online, dan banyak lagi!!
 </id>
 <hi-IN>
 मैग्नेट ब्लास्ट v1.0.0
@@ -84,7 +84,7 @@ Magnet Blast v1.0.0
 • N और S मिले तो धमाका! उल्टे ध्रुव फटते हैं, एक जैसे ध्रुव ब्लॉक को धकेलते हैं
 • लगातार कॉम्बो और दोगुने अंकों वाला फ़ीवर टाइम
 • 5 दुनियाओं में 100 पहेली स्टेज, साथ में दैनिक और साप्ताहिक चुनौती, टाइम अटैक और ज़ेन मोड
-• अपग्रेड होने वाले 19 कार्ड, 12 स्किन, मिशन, उपलब्धियाँ और ऑनलाइन रैंकिंग
+• 19 स्किल कार्ड, 12 स्किन, मिशन, उपलब्धियाँ, ऑनलाइन रैंकिंग और भी बहुत कुछ!!
 </hi-IN>
 <bn-BD>
 ম্যাগনেট ব্লাস্ট v1.0.0
@@ -92,7 +92,7 @@ Magnet Blast v1.0.0
 • N আর S মিললেই বুম! বিপরীত মেরু ফাটে, একই মেরু ব্লক ঠেলে সরায়
 • টানা কম্বো আর দ্বিগুণ পয়েন্টের ফিভার টাইম
 • ৫টি জগতে ১০০টি পাজল স্টেজ, সঙ্গে দৈনিক ও সাপ্তাহিক চ্যালেঞ্জ, টাইম অ্যাটাক ও জেন মোড
-• আপগ্রেড করার মতো ১৯টি কার্ড, ১২টি স্কিন, মিশন, অর্জন ও অনলাইন র‍্যাংকিং
+• ১৯টি স্কিল কার্ড, ১২টি স্কিন, মিশন, অর্জন, অনলাইন র‍্যাংকিং আর আরও অনেক কিছু!!
 </bn-BD>
 <ar>
 Magnet Blast v1.0.0
@@ -100,7 +100,7 @@ Magnet Blast v1.0.0
 • التقى N مع S وبوم! الأقطاب المختلفة تنفجر والمتشابهة تدفع المكعبات بعيدًا
 • سلاسل كومبو ووقت الحماس بنقاط مضاعفة
 • 100 مرحلة ألغاز في 5 عوالم، مع تحديات يومية وأسبوعية وسباق مع الزمن ووضع الاسترخاء
-• 19 بطاقة قابلة للترقية و12 مظهرًا ومهام وإنجازات وترتيب عبر الإنترنت
+• 19 بطاقة مهارة و12 مظهرًا ومهام وإنجازات وترتيب عبر الإنترنت والمزيد!!
 </ar>
 <ur>
 Magnet Blast v1.0.0
@@ -108,5 +108,5 @@ Magnet Blast v1.0.0
 • N اور S ملے تو دھماکا! مخالف قطب پھٹتے ہیں، ایک جیسے قطب بلاک دھکیلتے ہیں
 • مسلسل کومبو اور دگنے پوائنٹس والا فیور ٹائم
 • 5 دنیاؤں میں 100 پزل مراحل، ساتھ میں روزانہ اور ہفتہ وار چیلنج، ٹائم اٹیک اور زین موڈ
-• اپ گریڈ ہونے والے 19 کارڈ، 12 اسکنز، مشنز، کامیابیاں اور آن لائن رینکنگ
+• 19 اسکل کارڈز، 12 اسکنز، مشنز، کامیابیاں، آن لائن رینکنگ اور بہت کچھ!!
 </ur>
