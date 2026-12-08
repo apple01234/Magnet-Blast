@@ -89,7 +89,7 @@ export const ja: Dict = {
   'shop.buy': '購入',
   'shop.removeAds': '広告を消す {price}',
   'shop.adsRemoved': '広告なし',
-  'shop.coins': 'コイン1,000枚 {price}',
+  'shop.coins': 'コイン5,000枚 {price}',
   'shop.processing': '処理中…',
 
   'ach.title': '実績 {a}/{b}',

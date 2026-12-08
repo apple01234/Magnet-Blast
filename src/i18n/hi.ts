@@ -90,7 +90,7 @@ export const hi: Dict = {
   'shop.buy': 'खरीदें',
   'shop.removeAds': 'विज्ञापन हटाएँ {price}',
   'shop.adsRemoved': 'विज्ञापन हटे',
-  'shop.coins': '1,000 सिक्के {price}',
+  'shop.coins': '5,000 सिक्के {price}',
   'shop.processing': 'हो रहा है…',
 
   'ach.title': 'उपलब्धियाँ {a}/{b}',

@@ -89,7 +89,7 @@ export const ru: Dict = {
   'shop.buy': 'Покупки',
   'shop.removeAds': 'Без рекламы {price}',
   'shop.adsRemoved': 'Реклама отключена',
-  'shop.coins': '1 000 монет {price}',
+  'shop.coins': '5 000 монет {price}',
   'shop.processing': 'Обработка…',
 
   'ach.title': 'Ачивки {a}/{b}',

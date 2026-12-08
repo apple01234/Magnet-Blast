@@ -89,7 +89,7 @@ export const ur: Dict = {
   'shop.buy': 'خریداری',
   'shop.removeAds': 'اشتہار ہٹائیں {price}',
   'shop.adsRemoved': 'اشتہار ہٹ گئے',
-  'shop.coins': '1,000 سکے {price}',
+  'shop.coins': '5,000 سکے {price}',
   'shop.processing': 'ہو رہا ہے…',
 
   'ach.title': 'کامیابیاں {a}/{b}',

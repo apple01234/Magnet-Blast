@@ -89,7 +89,7 @@ export const ko: Dict = {
   'shop.buy': '구매',
   'shop.removeAds': '광고 제거 {price}',
   'shop.adsRemoved': '광고 제거됨',
-  'shop.coins': '코인 1,000개 {price}',
+  'shop.coins': '코인 5,000개 {price}',
   'shop.processing': '결제 중…',
 
   'ach.title': '업적 {a}/{b}',

@@ -28,7 +28,7 @@
 | 저속한 유머 (Crude humor) | 아니요 | |
 | 사용자 간 소통·콘텐츠 공유 (Users interact / share content) | **예** | 온라인 순위표에 플레이어가 정한 이름이 보임. 채팅·메시지·업로드는 없음. 이름은 서버에서 욕설·금지어를 거름 |
 | 위치 공유 (Shares location) | 아니요 | |
-| 디지털 상품 구매 (Digital purchases) | **예** | 광고 제거, 코인 1,000개 |
+| 디지털 상품 구매 (Digital purchases) | **예** | 광고 제거, 코인 5,000개 |
 | 무작위 아이템 구매 (Loot box) | 아니요 | 돈으로 사는 건 정해진 상품뿐, 스킨도 골라서 삼 |
 | 무제한 인터넷 접근 (Unrestricted internet) | 아니요 | |
 

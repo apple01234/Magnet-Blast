@@ -90,7 +90,7 @@ export const ar: Dict = {
   'shop.buy': 'الشراء',
   'shop.removeAds': 'إزالة الإعلانات {price}',
   'shop.adsRemoved': 'بلا إعلانات',
-  'shop.coins': '1,000 عملة {price}',
+  'shop.coins': '5,000 عملة {price}',
   'shop.processing': 'جارٍ التنفيذ…',
 
   'ach.title': 'الإنجازات {a}/{b}',

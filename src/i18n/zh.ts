@@ -89,7 +89,7 @@ export const zh: Dict = {
   'shop.buy': '购买',
   'shop.removeAds': '去广告 {price}',
   'shop.adsRemoved': '已去广告',
-  'shop.coins': '1,000 金币 {price}',
+  'shop.coins': '5,000 金币 {price}',
   'shop.processing': '处理中…',
 
   'ach.title': '成就 {a}/{b}',

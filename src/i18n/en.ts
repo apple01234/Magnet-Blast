@@ -88,7 +88,7 @@ export const en = {
   'shop.buy': 'Store',
   'shop.removeAds': 'Remove ads {price}',
   'shop.adsRemoved': 'Ads removed',
-  'shop.coins': '1,000 coins {price}',
+  'shop.coins': '5,000 coins {price}',
   'shop.processing': 'Processing…',
 
   'ach.title': 'Trophies {a}/{b}',

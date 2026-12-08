@@ -89,7 +89,7 @@ export const fr: Dict = {
   'shop.buy': 'Achats',
   'shop.removeAds': 'Sans pub {price}',
   'shop.adsRemoved': 'Pubs retirées',
-  'shop.coins': '1 000 pièces {price}',
+  'shop.coins': '5 000 pièces {price}',
   'shop.processing': 'En cours…',
 
   'ach.title': 'Succès {a}/{b}',

@@ -89,7 +89,7 @@ export const id: Dict = {
   'shop.buy': 'Pembelian',
   'shop.removeAds': 'Hapus iklan {price}',
   'shop.adsRemoved': 'Iklan dihapus',
-  'shop.coins': '1.000 koin {price}',
+  'shop.coins': '5.000 koin {price}',
   'shop.processing': 'Memproses…',
 
   'ach.title': 'Pencapaian {a}/{b}',

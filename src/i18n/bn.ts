@@ -89,7 +89,7 @@ export const bn: Dict = {
   'shop.buy': 'কেনাকাটা',
   'shop.removeAds': 'বিজ্ঞাপন বন্ধ {price}',
   'shop.adsRemoved': 'বিজ্ঞাপন নেই',
-  'shop.coins': '১,০০০ কয়েন {price}',
+  'shop.coins': '৫,০০০ কয়েন {price}',
   'shop.processing': 'হচ্ছে…',
 
   'ach.title': 'অর্জন {a}/{b}',
