@@ -606,4 +606,12 @@ export const fr: Dict = {
   'toast.perfTip': "Le jeu rame ?",
   'toast.perfTipSub': "Activez « {s} » dans les réglages",
   'g.resumed': "Partie reprise !",
+  'help.title': "Comment jouer",
+  'help.1b': "Faites glisser les blocs sur la grille. Remplissez une ligne ou une colonne entière pour l'effacer et marquer des points.",
+  'help.2b': "Quand un N rouge touche un S bleu, ils s'attirent et la zone 3x3 autour explose.",
+  'help.3b': "N contre N, ou S contre S, se repoussent d'une case. Les blocs poussés hors de la grille rapportent des points bonus.",
+  'help.4b': "Les aiguilles tournent quand on les pose, puis s'arrêtent. Un pôle fixe à 2 cases ou moins les oriente vers lui, et quand la pointe rouge (N) touche un S, elles explosent.",
+  'help.5b': "Effacez des lignes et déclenchez des chaînes pour gagner des cartes. Bloqué ? Touchez une carte pour l'utiliser. Le marteau casse les blocs.",
+  'help.6t': "Mode Fièvre",
+  'help.6b': "Effacez des lignes et faites exploser des aimants pour remplir la jauge en haut : 10 secondes de points doublés ! Si aucun bloc ne rentre et que vous n'avez plus de cartes, la partie est finie.",
 };

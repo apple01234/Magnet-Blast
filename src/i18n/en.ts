@@ -605,6 +605,14 @@ export const en = {
   'toast.perfTip': "Game running slowly?",
   'toast.perfTipSub': "Turn on “{s}” in Settings",
   'g.resumed': "Resumed!",
+  'help.title': "How to play",
+  'help.1b': "Drag blocks onto the board. Fill a whole row or column and it clears for points.",
+  'help.2b': "When a red N touches a blue S, they snap together and blow up the 3x3 area around them.",
+  'help.3b': "N next to N, or S next to S, push each other one cell apart. Blocks pushed off the board give bonus points.",
+  'help.4b': "Needle magnets spin when placed, then stop. A fixed pole within 2 cells turns them toward it, and when the red tip (N) meets an S, they explode.",
+  'help.5b': "Clear lines and set off chains to earn cards. Stuck? Tap a card to use it. The Hammer smashes blocks.",
+  'help.6t': "Fever Time",
+  'help.6b': "Clear lines and blow up magnets to fill the gauge at the top: 10 seconds of double points! If no block fits and you have no cards, the game is over.",
 };
 
 export type Key = keyof typeof en;

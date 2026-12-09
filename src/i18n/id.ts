@@ -606,4 +606,12 @@ export const id: Dict = {
   'toast.perfTip': "Game terasa lambat?",
   'toast.perfTipSub': "Nyalakan “{s}” di Pengaturan",
   'g.resumed': "Dilanjutkan!",
+  'help.title': "Cara bermain",
+  'help.1b': "Seret balok ke papan. Penuhi satu baris atau kolom untuk menghapusnya dan dapat poin.",
+  'help.2b': "Saat N merah menyentuh S biru, keduanya saling tarik dan area 3x3 di sekitarnya meledak.",
+  'help.3b': "N di sebelah N, atau S di sebelah S, saling dorong satu kotak. Balok yang terdorong keluar papan memberi poin bonus.",
+  'help.4b': "Jarum magnet berputar saat diletakkan lalu berhenti. Kutub tetap dalam jarak 2 kotak membuatnya menghadap ke sana, dan saat ujung merah (N) menyentuh S, keduanya meledak.",
+  'help.5b': "Hapus baris dan picu reaksi berantai untuk dapat kartu. Buntu? Ketuk kartu untuk memakainya. Palu menghancurkan balok.",
+  'help.6t': "Fever Time",
+  'help.6b': "Hapus baris dan ledakkan magnet untuk mengisi bar di atas: 10 detik poin ganda! Jika tidak ada balok yang muat dan kartu habis, permainan berakhir.",
 };

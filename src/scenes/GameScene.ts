@@ -13,6 +13,7 @@ import { hashSeed, todayKey } from '../rng';
 import { ACHIEVEMENTS, checkAchievements, ctxFrom, achName, addRun } from '../achievements';
 import { Backdrop } from '../backdrop';
 import { openSettings } from '../settings';
+import { openHelp } from '../help';
 import { Tutorial } from '../tutorial';
 import { DW, C, FONT, BODY, text, button, modal, toast, inkBox, inkOn, hex, reduced, lowSpec, fmt, easeOut, setupView, bakeGraphics, type Button } from '../ui';
 import { t, lang, type Key } from '../i18n';
@@ -1485,7 +1486,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.saveRun();
     this.handChanged();
     const zen = this.mode === 'zen' && this.g.runStats.turns > 0;
-    const H = zen ? 740 : 640, T = -H / 2;
+    const H = zen ? 840 : 740, T = -H / 2;
     const m = modal(this, 520, H);
     m.layer.setName('pause');
     const b = m.box;
@@ -1500,6 +1501,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     add(button(this, 0, 0, 380, 80, t('pause.resume'), resume, { color: C.red, size: 32 }).setName('resume'), 104);
     add(button(this, 0, 0, 380, 76, t('pause.restart'), () => { m.close(); this.paused = false; this.startRun(this.mode); }, { color: C.blue, size: 28 }).setName('pauseRestart'), 100);
     if (zen) add(button(this, 0, 0, 380, 76, t('pause.zenEnd'), () => { m.close(); this.paused = false; this.g.endGame(); }, { color: C.green, size: 28 }).setName('zenEnd'), 100);
+    add(button(this, 0, 0, 380, 76, t('help.title'), () => openHelp(this), { color: C.card, icon: 'k-question', size: 28 }).setName('pauseHelp'), 100);
     add(button(this, 0, 0, 380, 76, t('pause.settings'), () => openSettings(this, { onLayout: () => this.layoutTools() }), { color: C.card, icon: 'k-gear', size: 28 }), 100);
     // 점수가 있는 판을 나가면 그냥 버리지 않고 끝낸 판으로 기록한다 (코인·최고 기록·미션·순위 제출이 남고, 결과 창에서 홈으로)
     const quit = () => {

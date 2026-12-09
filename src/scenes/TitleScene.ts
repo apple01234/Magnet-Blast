@@ -6,6 +6,7 @@ import { ads, iap, closeWebTutorial, openWebTutorial } from '../monetization';
 import { ensureCellAtlas, CELL_IN_TEX } from '../textures';
 import { Backdrop } from '../backdrop';
 import { openSettings, openLanguage, shouldAskRate, openRatePrompt } from '../settings';
+import { openHelp } from '../help';
 import { APP_VERSION } from '../config';
 import { ACHIEVEMENTS } from '../achievements';
 import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView, inkBox, inkOn, modal } from '../ui';
@@ -85,7 +86,11 @@ export class TitleScene extends Phaser.Scene {
       openSettings(this, { onTutorial: () => this.startGame('tutorial', true), onLanguage: redraw, onClose: refreshGuide });
     }, { color: C.blue, icon: 'k-gear', iconOnly: true }).setName('settings');
     targets.settings = { button: settings, label: t('set.title'), icon: 'k-gear' };
-    root.add([coins, language, settings]);
+    const help = button(this, 473, 0, 84, 80, '', () => {
+      guide?.setVisible(false);
+      openHelp(this, { onTutorial: () => this.startGame('tutorial', true), onClose: refreshGuide });
+    }, { color: C.blue, icon: 'k-question', iconOnly: true }).setName('helpOpen');
+    root.add([coins, help, language, settings]);
     setupView(this, (ox, oy, vw, vh) => {
       root.setPosition(ox, oy);
       this.backdrop.resize(vw, vh);
@@ -94,6 +99,7 @@ export class TitleScene extends Phaser.Scene {
       // The canvas already excludes the system bars. The header follows its top edge.
       const headerY = 58 - oy;
       coins.setY(headerY);
+      help.setY(headerY);
       language.setY(headerY);
       settings.setY(headerY);
       if (guide?.visible && menuTourStop() === 'settings') refreshGuide();

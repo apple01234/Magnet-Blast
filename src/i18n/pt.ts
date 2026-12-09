@@ -607,4 +607,12 @@ export const pt: Dict = {
   'toast.perfTip': "O jogo está lento?",
   'toast.perfTipSub': "Ative “{s}” nas configurações",
   'g.resumed': "Partida retomada!",
+  'help.title': "Como jogar",
+  'help.1b': "Arraste blocos para o tabuleiro. Complete uma linha ou coluna inteira e ela some, dando pontos.",
+  'help.2b': "Quando um N vermelho encosta num S azul, eles se atraem e a área 3x3 ao redor explode.",
+  'help.3b': "N ao lado de N, ou S ao lado de S, se empurram uma casa. Blocos empurrados para fora do tabuleiro dão pontos extras.",
+  'help.4b': "As agulhas giram ao serem colocadas e depois param. Um polo fixo a até 2 casas as vira para ele, e quando a ponta vermelha (N) toca um S, elas explodem.",
+  'help.5b': "Limpe linhas e faça reações em cadeia para ganhar cartas. Travou? Toque numa carta para usá-la. O martelo quebra blocos.",
+  'help.6t': "Modo Febre",
+  'help.6b': "Limpe linhas e exploda ímãs para encher a barra no topo: 10 segundos de pontos em dobro! Se nenhum bloco couber e você não tiver cartas, o jogo acaba.",
 };

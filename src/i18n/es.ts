@@ -606,4 +606,12 @@ export const es: Dict = {
   'toast.perfTip': "¿El juego va lento?",
   'toast.perfTipSub': "Activa «{s}» en Ajustes",
   'g.resumed': "¡Partida retomada!",
+  'help.title': "Cómo jugar",
+  'help.1b': "Arrastra bloques al tablero. Completa una fila o columna entera y se borra dando puntos.",
+  'help.2b': "Cuando una N roja toca una S azul, se atraen y explota la zona de 3x3 a su alrededor.",
+  'help.3b': "N junto a N, o S junto a S, se empujan una casilla. Los bloques que salen del tablero dan puntos extra.",
+  'help.4b': "Las agujas giran al colocarlas y luego se detienen. Un polo fijo a 2 casillas o menos las orienta hacia él, y cuando la punta roja (N) toca una S, explotan.",
+  'help.5b': "Borra líneas y provoca cadenas para ganar cartas. ¿Atascado? Toca una carta para usarla. El martillo rompe bloques.",
+  'help.6t': "Modo Fiebre",
+  'help.6b': "Borra líneas y haz explotar imanes para llenar la barra de arriba: ¡10 segundos de puntos dobles! Si no cabe ningún bloque y no tienes cartas, la partida termina.",
 };

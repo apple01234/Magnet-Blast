@@ -607,4 +607,12 @@ export const it: Dict = {
   'toast.perfTip': "Il gioco va a scatti?",
   'toast.perfTipSub': "Attiva «{s}» nelle impostazioni",
   'g.resumed': "Partita ripresa!",
+  'help.title': "Come si gioca",
+  'help.1b': "Trascina i blocchi sulla griglia. Completa un'intera riga o colonna per eliminarla e fare punti.",
+  'help.2b': "Quando una N rossa tocca una S blu, si attraggono e l'area 3x3 intorno esplode.",
+  'help.3b': "N accanto a N, o S accanto a S, si spingono di una casella. I blocchi spinti fuori dalla griglia danno punti bonus.",
+  'help.4b': "Gli aghi magnetici girano quando li posi e poi si fermano. Un polo fisso entro 2 caselle li orienta verso di sé, e quando la punta rossa (N) tocca una S, esplodono.",
+  'help.5b': "Elimina righe e crea catene per ottenere carte. Bloccato? Tocca una carta per usarla. Il martello distrugge i blocchi.",
+  'help.6t': "Modalità Febbre",
+  'help.6b': "Elimina righe e fai esplodere calamite per riempire la barra in alto: 10 secondi di punti doppi! Se nessun blocco entra e non hai carte, la partita finisce.",
 };
