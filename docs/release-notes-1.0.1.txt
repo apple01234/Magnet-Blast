@@ -1,0 +1,70 @@
+<en-US>
+Magnet Blast v1.0.1
+• New "How to play" window: picture cards explain lines, N+S blasts, pushes, needle magnets, cards and Fever
+• Open it from the ? button on the title screen, the pause menu, or during the tutorial
+</en-US>
+<ko-KR>
+마그넷 블라스트 v1.0.1
+• 새 도움말 창: 줄 지우기, N+S 펑, 밀어내기, 바늘 자석, 카드, 피버를 그림 카드로 알려 줘요
+• 타이틀의 ? 버튼, 일시정지 메뉴, 튜토리얼 도중에도 열 수 있어요
+</ko-KR>
+<ja-JP>
+マグネットブラスト v1.0.1
+• 新しい「遊び方」画面：列消し、N+Sの爆発、押し出し、針磁石、カード、フィーバーを絵カードで紹介
+• タイトルの？ボタン、ポーズメニュー、チュートリアル中にも開けます
+</ja-JP>
+<zh-CN>
+磁力爆破 v1.0.1
+• 新增“玩法说明”窗口：用图卡介绍消行、N+S 爆炸、推开、指针磁铁、卡牌和狂热时间
+• 可从标题界面的 ? 按钮、暂停菜单或教程中打开
+</zh-CN>
+<es-ES>
+Magnet Blast v1.0.1
+• Nueva ventana "Cómo jugar": tarjetas ilustradas explican líneas, explosiones N+S, empujes, imanes aguja, cartas y Fiebre
+• Ábrela con el botón ? de la pantalla de título, el menú de pausa o durante el tutorial
+</es-ES>
+<pt-BR>
+Magnet Blast v1.0.1
+• Nova janela "Como jogar": cartões ilustrados explicam linhas, explosões N+S, empurrões, ímãs agulha, cartas e Febre
+• Abra pelo botão ? da tela inicial, pelo menu de pausa ou durante o tutorial
+</pt-BR>
+<fr-FR>
+Magnet Blast v1.0.1
+• Nouvelle fenêtre « Comment jouer » : des cartes illustrées expliquent les lignes, les explosions N+S, les poussées, les aimants aiguilles, les cartes et la Fièvre
+• Ouvrez-la avec le bouton ? de l'écran titre, le menu pause ou pendant le tutoriel
+</fr-FR>
+<it-IT>
+Magnet Blast v1.0.1
+• Nuova finestra "Come si gioca": schede illustrate spiegano linee, esplosioni N+S, spinte, magneti ad ago, carte e Febbre
+• Aprila dal pulsante ? nella schermata iniziale, dal menu di pausa o durante il tutorial
+</it-IT>
+<ru-RU>
+Magnet Blast v1.0.1
+• Новое окно «Как играть»: карточки с рисунками объясняют линии, взрывы N+S, отталкивание, магниты-стрелки, карты и Лихорадку
+• Открывается кнопкой ? на титульном экране, в меню паузы и во время обучения
+</ru-RU>
+<id>
+Magnet Blast v1.0.1
+• Jendela "Cara bermain" baru: kartu bergambar menjelaskan baris, ledakan N+S, dorongan, magnet jarum, kartu, dan Fever
+• Buka dari tombol ? di layar judul, menu jeda, atau saat tutorial
+</id>
+<hi-IN>
+मैग्नेट ब्लास्ट v1.0.1
+• नई "कैसे खेलें" विंडो: चित्र कार्ड लाइनें, N+S धमाके, धक्का, सुई चुंबक, कार्ड और फ़ीवर समझाते हैं
+• इसे टाइटल स्क्रीन के ? बटन, पॉज़ मेनू या ट्यूटोरियल के दौरान खोलें
+</hi-IN>
+<bn-BD>
+ম্যাগনেট ব্লাস্ট v1.0.1
+• নতুন "কীভাবে খেলবেন" উইন্ডো: ছবির কার্ডে লাইন, N+S বিস্ফোরণ, ধাক্কা, সুই চুম্বক, কার্ড আর ফিভার বোঝানো হয়েছে
+• টাইটেল স্ক্রিনের ? বোতাম, পজ মেনু বা টিউটোরিয়ালের মধ্যেও খুলুন
+</bn-BD>
+<ar>
+Magnet Blast v1.0.1
+• نافذة جديدة "طريقة اللعب": بطاقات مصوّرة تشرح الصفوف وانفجار N+S والدفع والإبرة المغناطيسية والبطاقات ووقت الحماس
+• افتحها من زر ؟ في شاشة البداية أو قائمة الإيقاف المؤقت أو أثناء الدرس التعليمي
+</ar>
+<ur>
+Magnet Blast v1.0.1
+• نئی "کیسے کھیلیں" ونڈو: تصویری کارڈ لائنیں، N+S دھماکے، دھکا، سوئی مقناطیس، کارڈ اور فیور سمجھاتے ہیں
+• ٹائٹل اسکرین کے ? بٹن، توقف مینو یا ٹیوٹوریل کے دوران کھولیں
+</ur>

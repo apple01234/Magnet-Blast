@@ -1,16 +1,16 @@
 # Google Play 등록 정보 모음 · 등록 방법
 
-패키지 `com.magnetblast.game` · 버전 1.0.0 (versionCode 55, 정식 출시 첫 버전 · 테스트 트랙에는 1.9.5 (54)까지 올라가 있어 versionCode 는 55 부터) · 무료 + 광고 + 인앱 구매
+패키지 `com.magnetblast.game` · 버전 1.0.1 (versionCode 56, 도움말 창 추가 · 정식 출시 첫 버전은 1.0.0 (55) · 테스트 트랙에는 1.9.5 (54)까지 올라가 있어 versionCode 는 55 부터) · 무료 + 광고 + 인앱 구매
 
 ## 0. 준비물 (파일 위치)
 
 | 항목 | 파일 | 규격 |
 | --- | --- | --- |
-| 앱 번들 | GitHub 릴리즈 `v1.0.0` 의 `MagnetBlast-1.0.0.aab` (또는 로컬 `android:release`) | 업로드 키로 서명됨 |
+| 앱 번들 | GitHub 릴리즈 `v1.0.1` 의 `MagnetBlast-1.0.1.aab` (또는 로컬 `android:release`) | 업로드 키로 서명됨 |
 | 앱 아이콘 | `release/store/icon-512.png` (또는 `public/icon-512.png`) | 512×512 PNG |
 | 그래픽 이미지 | `release/store/feature-graphic-en.png`, `feature-graphic-ko.png` | 1024×500 PNG |
 | 휴대폰 스크린샷 | `release/store/screenshots/ko/*.png`, `en/*.png` | 1080×1920, 8장씩 |
-| 출시 노트 | `docs/release-notes-1.0.0.txt` (업데이트 내역이 아닌 게임 소개) | 14개 언어, 언어 태그 형식, 언어마다 500자 이하 |
+| 출시 노트 | `docs/release-notes-1.0.1.txt` (1.0.0 은 게임 소개 `docs/release-notes-1.0.0.txt`) | 14개 언어, 언어 태그 형식, 언어마다 500자 이하 |
 | 홍보 영상 (선택) | `release/store/video/magnet-blast-trailer-en-landscape.mp4`, `-ko-landscape.mp4` | YouTube 에 올린 뒤 주소만 입력 |
 | 개인정보처리방침 | https://magnet-blast-fp.vercel.app/privacy.html | 연락처 copycats0324@gmail.com |
 | 서비스 약관 | https://magnet-blast-fp.vercel.app/terms.html | 영어·한국어, 준거법 대한민국 |
