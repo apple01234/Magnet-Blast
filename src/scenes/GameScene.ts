@@ -1479,6 +1479,14 @@ export class GameScene extends Phaser.Scene implements Fx {
     })();
   }
 
+  // 튜토리얼 도중 ? 버튼: 도움말을 보는 동안 판을 멈춘다
+  openTutorialHelp() {
+    if (this.paused || this.overModal || this.hintPending || this.drag) return;
+    this.clearCardDrag();
+    this.paused = true;
+    openHelp(this, { onClose: () => { this.paused = false; this.handChanged(); } });
+  }
+
   openPause() {
     if (this.paused || this.overModal || this.mode === 'tutorial' || this.hintPending) return;
     this.clearCardDrag();

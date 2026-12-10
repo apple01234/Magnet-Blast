@@ -77,7 +77,10 @@ export class Tutorial {
     }, {
       color: C.paper2, size: 23, sound: 'back',
     }).setName('tutSkip');
-    this.panel.add([this.progress, this.diagram, this.check, this.guide, this.hand, skip]);
+    const help = button(s, lang().rtl ? 222 : DW - 222, 1232, 60, 60, '', () => s.openTutorialHelp(), {
+      color: C.blue, icon: 'k-question', iconOnly: true,
+    }).setName('tutHelp');
+    this.panel.add([this.progress, this.diagram, this.check, this.guide, this.hand, skip, help]);
     s.root.add(this.panel);
     this.loadStep();
   }
