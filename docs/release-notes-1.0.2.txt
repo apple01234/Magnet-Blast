@@ -1,0 +1,98 @@
+<en-US>
+Magnet Blast v1.0.2
+• Google Account cloud save: play as Guest or link Google to sync progress across devices
+• Push preview arrows and edge-break markers while dragging magnets
+• Fairer rankings: Lv 1 cards in Daily & Time Attack, revived runs excluded from leaderboards
+• Opt-in daily check-in ad, Ice Cave stages 21–30 polish, and cleaner card descriptions
+</en-US>
+<ko-KR>
+마그넷 블라스트 v1.0.2
+• 구글 계정 클라우드 저장: 게스트 플레이 또는 구글 계정 연동으로 기기 간 기록 동기화
+• 드래그 중 같은 극 밀어내기 방향 화살표·판 밖 파괴 미리보기 추가
+• 순위 공정성 강화: 일일 도전·타임어택 카드 Lv 1 통일, 이어하기 판 순위표 제외
+• 출석 광고 선택형 전환, 챕터 2 얼음 기믹 및 카드 설명·HUD 개선
+</ko-KR>
+<ja-JP>
+マグネットブラスト v1.0.2
+• Googleアカウント連携によるクラウド保存に対応（ゲストプレイも可）
+• ドラッグ中の押し出し方向矢印と盤外破壊プレビューを追加
+• ランキング公平化：デイリー・タイムアタックはカードLv1統一、コンティニュー記録は除外
+• ログイン広告の任意化、チャプター2氷ギミック・カード説明とUIを改善
+</ja-JP>
+<zh-CN>
+磁力爆破 v1.0.2
+• 新增 Google 账号云端存档：支持游客畅玩或关联 Google 账号跨设备同步进度
+• 拖动方块时新增同极推开方向箭头与出界破坏预览
+• 排行榜更公平：每日挑战与限时模式统一为 1 级卡牌，复活对局不计入榜单
+• 签到广告改为手动选择，优化第 2 章冰块关卡、卡牌说明与界面布局
+</zh-CN>
+<es-ES>
+Magnet Blast v1.0.2
+• Guardado en la nube con Google: juega como invitado o vincula Google para sincronizar
+• Flechas de empuje y marcas de caída fuera del tablero al arrastrar imanes
+• Clasificaciones más justas: cartas Nv 1 en Diario y Contrarreloj, sin partidas revividas
+• Anuncio de registro opcional, hielo en niveles 21–30 y mejoras de interfaz
+</es-ES>
+<pt-BR>
+Magnet Blast v1.0.2
+• Salvamento na nuvem com Google: jogue como visitante ou vincule o Google para sincronizar
+• Setas de empurrão e marcações de queda para fora ao arrastar ímãs
+• Rankings mais justos: cartas Nv 1 no Diário e Contra o Tempo, sem partidas revividas
+• Anúncio de check-in opcional, gelo nos estágios 21–30 e melhorias na interface
+</pt-BR>
+<fr-FR>
+Magnet Blast v1.0.2
+• Sauvegarde cloud Google : jouez en invité ou associez Google pour synchroniser vos progrès
+• Flèches de poussée et repères d'éjection hors du plateau en déplaçant les aimants
+• Classements plus équitables : cartes Niv 1 en Défi quotidien et Chrono, sans parties continuées
+• Pub de connexion facultative, glace dans les niveaux 21–30 et interface affinée
+</fr-FR>
+<it-IT>
+Magnet Blast v1.0.2
+• Salvataggio cloud con Google: gioca come ospite o collega Google per sincronizzare
+• Frecce di spinta e indicatori di uscita dal bordo mentre trascini i magneti
+• Classifiche più eque: carte Lv 1 in Giornaliera e A tempo, partite continuate escluse
+• Annuncio giornaliero facoltativo, ghiaccio nei livelli 21–30 e interfaccia migliorata
+</it-IT>
+<ru-RU>
+Magnet Blast v1.0.2
+• Облачное сохранение Google: играйте как гость или привяжите Google для синхронизации
+• Стрелки отталкивания и метки вылета за край при перетаскивании магнитов
+• Честный рейтинг: карты 1 ур. в Ежедневном и На время, без продолжений за рекламу
+• Необязательная реклама при входе, лед на уровнях 21–30 и улучшения интерфейса
+</ru-RU>
+<id>
+Magnet Blast v1.0.2
+• Simpan cloud Akun Google: main sebagai tamu atau tautkan Google untuk sinkronisasi
+• Panah pratinjau dorongan dan tanda jatuh ke luar papan saat menyeret magnet
+• Peringkat lebih adil: kartu Lv 1 di Harian & Time Attack, ronde lanjut tidak masuk peringkat
+• Iklan check-in opsional, es di stage 21–30, serta perbaikan deskripsi kartu dan UI
+</id>
+<hi-IN>
+मैग्नेट ब्लास्ट v1.0.2
+• Google खाता क्लाउड सेव: गेस्ट के रूप में खेलें या प्रोग्रेस सिंक करने के लिए Google लिंक करें
+• चुंबक खींचते समय धक्का तीर और बोर्ड से बाहर टूटने का प्रीव्यू
+• निष्पक्ष रैंकिंग: डेली व टाइम अटैक में Lv 1 कार्ड, रिवाइव गेम रैंक से बाहर
+• वैकल्पिक चेक-इन विज्ञापन, स्टेज 21–30 में बर्फ और कार्ड व UI सुधार
+</hi-IN>
+<bn-BD>
+ম্যাগনেট ব্লাস্ট v1.0.2
+• Google অ্যাকাউন্ট ক্লাউড সেভ: গেস্ট হিসেবে খেলুন বা সিঙ্ক করতে Google লিংক করুন
+• চুম্বক টানার সময় ধাক্কার তীর এবং বোর্ডের বাইরে ভাঙার প্রিভিউ
+• ন্যায্য র‍্যাঙ্কিং: ডেইলি ও টাইম অ্যাটাকে Lv 1 কার্ড, রিভাইভ খেলা র‍্যাঙ্ক থেকে বাদ
+• ঐচ্ছিক চেক-ইন বিজ্ঞাপন, স্টেজ ২১–৩০ বরফ ও কার্ড-ইউআই উন্নতি
+</bn-BD>
+<ar>
+Magnet Blast v1.0.2
+• حفظ سحابي عبر حساب Google: العب كضيف أو اربط Google لمزامنة تقدمك
+• أسهم معاينة الدفع وعلامات الخروج من اللوحة أثناء سحب المغناطيس
+• تصنيفات أكثر عدلاً: بطاقات مستوى 1 في اليومي والزمني واستبعاد الجولات المستأنفة
+• إعلان تسجيل الدخول اختياري، وتحسين مراحل الجليد 21–30 والواجهة
+</ar>
+<ur>
+Magnet Blast v1.0.2
+• Google اکاؤنٹ کلاؤڈ سیو: گیسٹ کے طور پر کھیلیں یا پیشرفت سنک کرنے کے لیے Google لنک کریں
+• مقناطیس گھسیٹتے وقت دھکے کے تیر اور بورڈ سے باہر ٹوٹنے کا پیش نظارہ
+• منصفانہ رینکنگ: ڈیلی اور ٹائم اٹیک میں Lv 1 کارڈز، ریوائیو گیمز رینک سے باہر
+• اختیاری چیک ان اشتہار، اسٹیج 21–30 میں برف اور کارڈ و UI بہتری
+</ur>
