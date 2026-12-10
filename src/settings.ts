@@ -1,20 +1,22 @@
 // 설정, 언어, 크레딧, 별점 안내 창 (타이틀·일시정지에서 같이 씀)
 import Phaser from 'phaser';
 import { Capacitor } from '@capacitor/core';
-import { profile, save, exportCode, importCode, clearSavedRun } from './save';
+import { profile, save } from './save';
+import { auth } from './auth';
+import { ensureSkin } from './textures';
 import { audio } from './audio';
 import { ads, iap } from './monetization';
 import { APP_VERSION, PRIVACY_URL, TERMS_URL, SUPPORT_EMAIL, PLAY_STORE_URL } from './config';
 import { GOLD_HEX } from './logic';
 import { t, LANGS, lang, setLang } from './i18n';
-import { modal, text, button, slider, toggle, toast, C, BODY } from './ui';
+import { modal, text, button, slider, toggle, toast, applyTheme, C, BODY } from './ui';
 
 function openUrl(url: string) {
   if (url.startsWith('mailto:')) { location.href = url; return; }
   window.open(url, '_blank', 'noopener');
 }
 
-export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => void; onClose?: () => void; onLanguage?: () => void; onLayout?: () => void } = {}) {
+export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => void; onClose?: () => void; onLanguage?: (toastMsg?: string) => void; onLayout?: () => void } = {}) {
   // 아래쪽 버튼 목록. 개수에 맞춰 창 높이를 정한다
   const items: [string, string, () => void, string?][] = [];
   if (opts.onLanguage) items.push(['langBtn', `${t('set.language')}: ${lang().name}`, () => { m.close(); openLanguage(scene, opts.onLanguage!); }, 'globe']);
@@ -31,10 +33,13 @@ export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => voi
   if (ads.privacyOptionsRequired()) {
     items.push(['adPrivacy', t('set.adPrivacy'), () => { void ads.showPrivacyOptions(); }]);
   }
-  if (opts.onTutorial && PLAY_STORE_URL) {
+  if (Capacitor.isNativePlatform() && opts.onTutorial && PLAY_STORE_URL) {
     items.push(['rateBtn', t('set.rate'), () => { profile.rated = true; save(); openUrl(PLAY_STORE_URL); }, 'k-star']);
   }
-  items.push(['backupBtn', t('set.backup'), () => openBackup(scene), 'k-return']);
+  items.push(['accountBtn', t('set.account'), () => openAccount(scene, (msg) => {
+    if (opts.onLanguage) opts.onLanguage(msg);
+    else scene.scene.start('Title', msg ? { toast: msg } : {});
+  }), auth.isSignedIn() ? 'k-checkmark' : 'gi-two-shadows']);
   if (SUPPORT_EMAIL) {
     items.push(['supportBtn', t('set.support'), () => openUrl(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Magnet Blast v${APP_VERSION}`)}`)]);
   }
@@ -107,33 +112,162 @@ export function openLanguage(scene: Phaser.Scene, onPicked: () => void) {
   return m;
 }
 
-// 백업 코드: 기기를 바꿀 때 코인·스킨·기록을 옮긴다 (서버 없이 코드 한 줄로)
-export function openBackup(scene: Phaser.Scene) {
-  const m = modal(scene, 600, 560, 260);
-  m.layer.setName('backup');
+// 구글 클라우드 기록을 불러온 뒤 스킨·언어·음악을 즉시 새 프로필에 맞춘다
+function applyLoadedProfile(scene: Phaser.Scene) {
+  applyTheme(profile.skin);
+  setLang(profile.settings.lang);
+  ensureSkin(scene, profile.skin);
+  audio.updateVolumes();
+  audio.music(audio.musicKind());
+}
+
+// 첫 실행(언어 선택 직후): 일반 로그인·회원가입 없이 1. 게스트로 플레이하기 / 2. 구글 계정 연동하기 2가지만 제시
+export function openAccountChoice(scene: Phaser.Scene, onDone: (toastMsg?: string) => void) {
+  const m = modal(scene, 600, 520, 260);
+  m.layer.setName('accountChoice');
   const b = m.box;
-  b.add(text(scene, 0, -206, t('backup.title'), 44, C.text, { maxW: 520 }));
-  b.add(text(scene, 0, -100, t('backup.sub'), 22, C.dim, { font: BODY, bold: true, wrap: 520, maxW: 520, lineSpacing: 6 }));
-  const copy = async () => {
-    const code = exportCode();
-    try {
-      await navigator.clipboard.writeText(code);
-      if (scene.sys.isActive()) toast(scene, t('toast.backupCopied'), '', 'k-checkmark');
-    } catch {
-      window.prompt(t('backup.title'), code); // 클립보드를 못 쓰면 직접 복사하게 보여 준다
+  b.add(text(scene, 0, -186, t('auth.startTitle'), 42, C.text, { maxW: 520 }));
+  b.add(text(scene, 0, -86, t('auth.startSub'), 22, C.dim, { font: BODY, bold: true, wrap: 510, maxW: 510, lineSpacing: 8 }));
+  let busy = false;
+  const pickGuest = () => {
+    if (busy) return;
+    profile.accountChosen = true;
+    save();
+    m.close();
+    onDone();
+  };
+  const pickGoogle = async () => {
+    if (busy) return;
+    busy = true;
+    const res = await auth.signInWithGoogle();
+    busy = false;
+    if (!scene.sys.isActive()) return;
+    if (!res.ok) {
+      if (res.reason === 'not_configured') toast(scene, t('toast.authSetup'), '', 'k-information');
+      else if (res.reason !== 'cancelled' && res.reason !== 'redirect') { audio.ui('error'); toast(scene, t('toast.authFail'), '', 'k-cross'); }
+      return;
     }
+    let toastMsg: string | undefined;
+    if (res.source === 'cloud') {
+      applyLoadedProfile(scene);
+      toastMsg = t('toast.authLoaded');
+    } else {
+      toastMsg = t('toast.authLinked');
+    }
+    m.close();
+    onDone(toastMsg);
   };
-  const restore = () => {
-    const code = window.prompt(t('backup.prompt'));
-    if (!code) return;
-    if (!importCode(code)) { audio.ui('error'); toast(scene, t('toast.backupBad'), '', 'k-cross'); return; }
-    clearSavedRun(true);
-    toast(scene, t('toast.backupOk'), '', 'k-checkmark');
-    scene.time.delayedCall(900, () => location.reload()); // 모든 화면·언어·스킨을 새 진행으로 다시 그린다
+  b.add(button(scene, 0, 52, 460, 82, t('auth.guest'), pickGuest, { color: C.yellow, size: 26 }).setName('authGuest'));
+  b.add(button(scene, 0, 160, 460, 82, t('auth.google'), () => void pickGoogle(), { color: C.blue, icon: 'globe', size: 26 }).setName('authGoogle'));
+  m.onOutside(pickGuest);
+  m.onBack(pickGuest);
+  return m;
+}
+
+// 설정 → 구글 계정: 게스트 상태에서는 2가지 선택(게스트 / 구글 연동), 연동 상태에서는 동기화·로그아웃·클라우드 데이터 삭제
+export function openAccount(scene: Phaser.Scene, onRefresh: (toastMsg?: string) => void) {
+  const user = auth.user();
+  if (!user) {
+    const m = modal(scene, 600, 580, 260);
+    m.layer.setName('account');
+    const b = m.box;
+    b.add(text(scene, 0, -218, t('auth.title'), 44, C.text, { maxW: 520 }));
+    b.add(text(scene, 0, -158, t('auth.statusGuest'), 22, C.redS, { font: BODY, bold: true, maxW: 500 }));
+    b.add(text(scene, 0, -82, t('auth.guestSub'), 21, C.dim, { font: BODY, bold: true, wrap: 510, maxW: 510, lineSpacing: 7 }));
+    let busy = false;
+    const stayGuest = () => {
+      if (busy) return;
+      profile.accountChosen = true;
+      save();
+      m.close();
+    };
+    const linkGoogle = async () => {
+      if (busy) return;
+      busy = true;
+      const res = await auth.signInWithGoogle();
+      busy = false;
+      if (!scene.sys.isActive()) return;
+      if (!res.ok) {
+        if (res.reason === 'not_configured') toast(scene, t('toast.authSetup'), '', 'k-information');
+        else if (res.reason !== 'cancelled' && res.reason !== 'redirect') { audio.ui('error'); toast(scene, t('toast.authFail'), '', 'k-cross'); }
+        return;
+      }
+      if (res.source === 'cloud') {
+        applyLoadedProfile(scene);
+        const msg = t('toast.authLoaded');
+        m.close();
+        onRefresh(msg);
+        return;
+      }
+      toast(scene, t('toast.authLinked'), '', 'k-checkmark');
+      m.close();
+      openAccount(scene, onRefresh);
+    };
+    b.add(button(scene, 0, 28, 450, 76, t('auth.guest'), stayGuest, { color: C.yellow, size: 25 }).setName('authGuest'));
+    b.add(button(scene, 0, 124, 450, 76, t('auth.google'), () => void linkGoogle(), { color: C.blue, icon: 'globe', size: 25 }).setName('authGoogle'));
+    b.add(button(scene, 0, 232, 240, 68, t('common.close'), stayGuest, { color: C.strong, sound: 'back' }).setName('accountClose'));
+    m.onBack(stayGuest);
+    return m;
+  }
+
+  const m = modal(scene, 600, 610, 260);
+  m.layer.setName('account');
+  const b = m.box;
+  b.add(text(scene, 0, -234, t('auth.title'), 44, C.text, { maxW: 520 }));
+  b.add(text(scene, 0, -168, t('auth.statusGoogle'), 24, C.blueS, { font: BODY, bold: true, maxW: 500 }));
+  b.add(text(scene, 0, -118, user.email || user.displayName || user.uid, 22, C.dim, { font: BODY, bold: true, maxW: 520 }));
+  let busy = false;
+  const doSync = async () => {
+    if (busy) return;
+    busy = true;
+    const ok = await auth.syncNow();
+    busy = false;
+    if (!scene.sys.isActive()) return;
+    if (ok) toast(scene, t('toast.authSynced'), '', 'k-checkmark');
+    else { audio.ui('error'); toast(scene, t('toast.authFail'), '', 'k-cross'); }
   };
-  b.add(button(scene, 0, 30, 440, 76, t('backup.copy'), () => void copy(), { color: C.yellow, size: 26 }).setName('backupCopy'));
-  b.add(button(scene, 0, 128, 440, 76, t('backup.restore'), restore, { color: C.card, size: 26 }).setName('backupRestore'));
-  b.add(button(scene, 0, 226, 240, 68, t('common.close'), () => m.close(), { color: C.strong, sound: 'back' }).setName('backupClose'));
+  const doSignOut = async () => {
+    if (busy) return;
+    busy = true;
+    await auth.signOutGoogle();
+    busy = false;
+    if (!scene.sys.isActive()) return;
+    toast(scene, t('toast.authSignedOut'), '', 'k-information');
+    m.close();
+    openAccount(scene, onRefresh);
+  };
+  const askDelete = () => {
+    if (busy) return;
+    const c = modal(scene, 560, 380, 290);
+    c.layer.setName('accountDeleteConfirm');
+    c.box.add(text(scene, 0, -112, t('auth.deleteData'), 34, C.redS, { maxW: 480 }));
+    c.box.add(text(scene, 0, -20, t('auth.deleteConfirm'), 21, C.text, { font: BODY, bold: true, wrap: 480, maxW: 480, lineSpacing: 7 }));
+    const cancel = () => c.close();
+    c.onBack(cancel);
+    c.box.add(button(scene, -124, 118, 216, 68, t('common.close'), cancel, { color: C.card, size: 24, sound: 'back' }).setName('authDeleteCancel'));
+    c.box.add(button(scene, 124, 118, 216, 68, t('auth.deleteYes'), async () => {
+      if (busy) return;
+      busy = true;
+      const ok = await auth.deleteCloudAccount();
+      busy = false;
+      if (!scene.sys.isActive()) return;
+      c.close();
+      if (ok) {
+        toast(scene, t('toast.authDeleted'), '', 'k-checkmark');
+        m.close();
+        openAccount(scene, onRefresh);
+      } else {
+        audio.ui('error');
+        toast(scene, t('toast.authFail'), '', 'k-cross');
+      }
+    }, { color: C.red, size: 24 }).setName('authDeleteConfirm'));
+  };
+  b.add(button(scene, 0, -28, 440, 74, t('auth.syncNow'), () => void doSync(), { color: C.yellow, size: 25 }).setName('authSync'));
+  b.add(button(scene, 0, 62, 440, 74, t('auth.signOut'), () => void doSignOut(), { color: C.card, size: 24 }).setName('authSignOut'));
+  b.add(button(scene, 0, 152, 440, 66, t('auth.deleteData'), askDelete, { color: C.paper2, size: 21 }).setName('authDelete'));
+  const close = () => m.close();
+  m.onBack(close);
+  b.add(button(scene, 0, 246, 240, 66, t('common.close'), close, { color: C.strong, sound: 'back' }).setName('accountClose'));
   return m;
 }
 

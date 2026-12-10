@@ -30,6 +30,7 @@ export interface RunStats {
 export const HOLD = 3; // placePiece 의 slot 으로 넘기면 보관 칸의 블록
 export interface Move { slot: number; gx: number; gy: number }
 export type BoardCell = [number, number];
+export interface PushPreview { cells: BoardCell[]; dx: number; dy: number; oob: boolean; pole: Pole }
 interface CardMove { from: BoardCell; to: BoardCell }
 export interface CardPreview {
   cells: BoardCell[];
@@ -704,14 +705,32 @@ export class MagnetGame {
       const via = srcOf.get(b);
       needles.push({ x, y, d: b.mag.d, src: via?.src ?? null, pole: via?.pole ?? null, mine, turned });
     }
-    return { needles, bombs: this.attractPairsOn(board) };
+    return { needles, ...this.magnetPreviewOn(board) };
   }
-  private attractPairsOn(board: (Block | null)[][]): [BoardCell, BoardCell][] {
+  private magnetPreviewOn(board: (Block | null)[][]): { bombs: [BoardCell, BoardCell][]; pushes: PushPreview[] } {
     const saved = this.board;
     this.board = board;
-    const bombs = this.findInteractions().filter((it) => it.type === 'attract').map((it) => [[it.ax, it.ay], [it.bx, it.by]] as [BoardCell, BoardCell]);
+    const hits = this.findInteractions();
+    const bombs = hits.filter((it) => it.type === 'attract').map((it) => [[it.ax, it.ay], [it.bx, it.by]] as [BoardCell, BoardCell]);
+    const pushes: PushPreview[] = [];
+    const seen = new Set<string>();
+    for (const it of hits) {
+      if (it.type !== 'repel') continue;
+      const pole = it.a.fixed ?? this.facingPole(it.a, it.dir) ?? 'N';
+      for (const ch of [this.planPushOn(board, it.bx, it.by, it.dir), this.planPushOn(board, it.ax, it.ay, (it.dir + 4) % 8)]) {
+        if (!ch.cells.length) continue;
+        const key = `${ch.dx},${ch.dy}:${ch.cells.map(([cx, cy]) => `${cx},${cy}`).join(';')}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const [lx, ly] = ch.cells[ch.cells.length - 1];
+        pushes.push({ cells: ch.cells, dx: ch.dx, dy: ch.dy, oob: !inb(lx + ch.dx, ly + ch.dy), pole });
+      }
+    }
     this.board = saved;
-    return bombs;
+    return { bombs, pushes };
+  }
+  private attractPairsOn(board: (Block | null)[][]): [BoardCell, BoardCell][] {
+    return this.magnetPreviewOn(board).bombs;
   }
   private newLook(color: number, d: number | null, fixed: Pole | null): Block {
     return { id: 0, color, gold: false, fixed, special: null, mag: d == null ? null : { d, angle: d * Math.PI / 4 }, ice: 0, stone: false, chain: false, fuse: 0, ox: 0, oy: 0, scale: 1, flash: 0, sx: 1, sy: 1, rot: 0 };
@@ -853,11 +872,15 @@ export class MagnetGame {
   }
 
   private planPush(x: number, y: number, dir: number) {
+    return this.planPushOn(this.board, x, y, dir);
+  }
+
+  private planPushOn(board: (Block | null)[][], x: number, y: number, dir: number) {
     const [dx, dy] = DIRS[dir];
-    const cells: [number, number][] = [];
+    const cells: BoardCell[] = [];
     let cx = x, cy = y;
-    while (inb(cx, cy) && this.board[cy][cx]) {
-      if (this.board[cy][cx]!.chain) return { cells: [], dx, dy }; // 사슬 블록이 줄 전체를 붙잡는다
+    while (inb(cx, cy) && board[cy][cx]) {
+      if (board[cy][cx]!.chain) return { cells: [], dx, dy }; // 사슬 블록이 줄 전체를 붙잡는다
       cells.push([cx, cy]); cx += dx; cy += dy;
     }
     return { cells, dx, dy };

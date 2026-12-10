@@ -18,7 +18,7 @@ const SCIENCE: CardType[] = ['magnetize', 'electro', 'fission', 'tunnel'];
 const slotX = (i: number) => (i - 1) * 116;
 
 export function openCardPractice(scene: Phaser.Scene, initial: CardType, onClose: () => void) {
-  const m = modal(scene, 620, 1016, 160);
+  const m = modal(scene, 620, 1068, 160);
   m.layer.setName('cardPractice');
   let type = initial, level = levelOf(initial), outcome: JokerOutcome = 0;
   let closed = false, aim: BoardCell | undefined, dragId: number | undefined;
@@ -32,7 +32,7 @@ export function openCardPractice(scene: Phaser.Scene, initial: CardType, onClose
   const cue = text(scene, 0, 245, '', 23, C.text, { maxW: 555 });
   const perk = text(scene, 0, 297, '', 19, C.dim, { maxW: 555 });
   const cameo = scene.add.image(0, -95, 'joker-face').setDisplaySize(142, 142).setVisible(false);
-  const cardIcon = scene.add.image(0, 359, CARD_INFO[type].icon).setDisplaySize(33, 33).setTint(C.ink);
+  const cardIcon = scene.add.image(0, 352, CARD_INFO[type].icon).setDisplaySize(33, 33).setTint(C.ink);
   const magnet = (x: number, y: number, color: number) => {
     board.fillStyle(C.ink).fillCircle(x, y, 10);
     board.fillStyle(color).fillCircle(x, y, 7);
@@ -177,7 +177,7 @@ export function openCardPractice(scene: Phaser.Scene, initial: CardType, onClose
     reset();
   }
 
-  const castButton = button(scene, 0, 359, 310, 75, t('cards.practice'), () => {
+  const castButton = button(scene, 0, 352, 310, 64, t('cards.practice'), () => {
     if (g.busy) return;
     if (spent) reset();
     if (!g.selectMode) g.useCard(0);
@@ -188,13 +188,13 @@ export function openCardPractice(scene: Phaser.Scene, initial: CardType, onClose
   function rebuildOptions() {
     tools.removeAll(true);
     if (type === 'joker') {
-      JOKER_LABELS.forEach((icon, i) => tools.add(button(scene, (i - 2) * 87, 421, 69, 50, '', () => {
+      JOKER_LABELS.forEach((icon, i) => tools.add(button(scene, (i - 2) * 87, 424, 69, 44, '', () => {
         if (g.busy) return;
         outcome = i as JokerOutcome;
         reset();
       }, { icon, iconOnly: true, color: i === outcome ? C.yellow : C.paper2 }).setName('practiceJoker-' + i)));
     } else {
-      [1, ...CARD_PERK_LV].forEach((lv, i) => tools.add(button(scene, (i - 1.5) * 103, 421, 90, 50, String(lv), () => {
+      [1, ...CARD_PERK_LV].forEach((lv, i) => tools.add(button(scene, (i - 1.5) * 103, 424, 90, 44, String(lv), () => {
         if (g.busy) return;
         level = lv;
         reset();
@@ -246,7 +246,7 @@ export function openCardPractice(scene: Phaser.Scene, initial: CardType, onClose
   });
   const close = () => { m.close(); onClose(); };
   m.onBack(close);
-  const done = button(scene, 0, 474, 287, 48, t('common.close'), close, { color: C.paper2, size: 21 }).setName('practiceDone');
+  const done = button(scene, 0, 492, 287, 48, t('common.close'), close, { color: C.paper2, size: 21 }).setName('practiceDone');
   m.box.add([text(scene, 0, -458, t('cards.practice'), 43, C.text, { maxW: 548 }), name, previous, next, board, scope, ...trayZones,
     boardZone, pixels, cameo, cue, perk, castButton, cardIcon, tools, done]);
   reset();

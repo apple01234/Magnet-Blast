@@ -1,7 +1,7 @@
 // 카드 레벨 목록: 카드마다 레벨, 경험치 바(쓴 횟수), 지금 강화, 다음 레벨에 생기는 것.
 // 쓴 횟수를 다 채운 카드는 코인을 내고 레벨을 올린다
 import Phaser from 'phaser';
-import { CARD_INFO, CARD_TYPES, CARD_XP, CARD_MAX_LV, type CardType } from '../data';
+import { CARD_INFO, CARD_TYPES, CARD_XP, CARD_MAX_LV, BOMB_LINES, perkTier, type CardType } from '../data';
 import { cardXp, levelOf, perksAt, nextPerk, canLevel, levelCost, buyLevel, bulkUpgradePlan, buyBulkLevels } from '../cards';
 import { profile } from '../save';
 import { audio } from '../audio';
@@ -12,6 +12,12 @@ import { checkAchievements, ctxFrom, achName } from '../achievements';
 import { MagnetGame } from '../logic';
 import { openCardPractice } from '../cardPractice';
 import { menuTourStop, tapCue, visitMenuStop } from '../menuTour';
+
+function cardDesc(type: CardType, lv: number): string {
+  if (type === 'bomb') return t('sel.bomb', { m: BOMB_LINES[perkTier(lv)], n: 0 }).replace(/\s*[（(]0\/\d+[)）]\s*$/, '');
+  if (CARD_INFO[type].pick) return t(`sel.${type}` as Key);
+  return t(`cardHint.${type}` as Key);
+}
 
 export class CardsScene extends Phaser.Scene {
   private backdrop!: Backdrop;
@@ -31,7 +37,7 @@ export class CardsScene extends Phaser.Scene {
     const headBg = this.add.graphics();
     head.add(headBg);
     r.add([list, head]);
-    const TOP = 216, ROW = 150; // 칸 높이 126 + 사이 여백 // 목록이 시작하는 높이, 줄 간격
+    const TOP = 216, ROW = 172; // 칸 높이 148 + 사이 여백 // 목록이 시작하는 높이, 줄 간격
     let viewH = 1280, scroll = 0, vel = 0, maxScroll = 0;
     const clamp = () => { scroll = Phaser.Math.Clamp(scroll, 0, maxScroll); list.y = -scroll; };
     setupView(this, (ox, oy, vw, vh) => {
@@ -94,33 +100,34 @@ export class CardsScene extends Phaser.Scene {
       const y = TOP + 16 + ROW / 2 + i * ROW, info = CARD_INFO[type];
       const xp = cardXp(type), lv = levelOf(type), max = lv >= CARD_MAX_LV, ready = canLevel(type);
       const row = this.add.container(0, y).setName('cardRow-' + type);
-      row.add(inkBox(this.add.graphics(), 36, -63, DW - 78, 126, C.card, { shadow: 5, line: 3 }));
+      row.add(inkBox(this.add.graphics(), 36, -74, DW - 78, 148, C.card, { shadow: 5, line: 3 }));
       row.add(button(this, 98, 0, 88, 92, '', () => { if (!this.moved) openPractice(type); },
         { color: C.paper2, icon: info.icon, iconOnly: true }).setName('try-' + type));
-      const nameT = text(this, 166, -34, t(`card.${type}` as Key), 28, C.text, { origin: [0, 0.5], maxW: 280 });
+      const nameT = text(this, 166, -46, t(`card.${type}` as Key), 28, C.text, { origin: [0, 0.5], maxW: 280 });
       row.add(nameT);
+      row.add(text(this, 166, -18, cardDesc(type, lv), 16, C.dim, { origin: [0, 0.5], font: BODY, bold: true, maxW: 320 }));
       const lvText = max ? t('cards.max') : ready ? t('cards.lvUp', { a: lv, b: lv + 1 }) : t('cards.lv', { n: lv });
-      const lvT = text(this, DW - 64, -34, lvText, 28, C.redS, { origin: [1, 0.5], maxW: 160 }).setName('lv');
+      const lvT = text(this, DW - 64, -46, lvText, 28, C.redS, { origin: [1, 0.5], maxW: 160 }).setName('lv');
       row.add(lvT);
       // 경험치 바: 이번 레벨 구간에서 얼마나 찼는지
       const lo = CARD_XP[lv - 1], hi = max ? lo : CARD_XP[lv];
       const p = max ? 1 : Math.min(1, (xp - lo) / (hi - lo));
       const BW = 300;
       const bar = this.add.graphics();
-      roundRect(bar, 166, -12, BW, 16, 8, C.paper2);
-      if (p > 0) roundRect(bar, 166, -12, Math.max(16, BW * p), 16, 8, C.yellow);
-      bar.lineStyle(3, C.ink).strokeRoundedRect(166, -12, BW, 16, 8);
+      roundRect(bar, 166, -4, BW, 16, 8, C.paper2);
+      if (p > 0) roundRect(bar, 166, -4, Math.max(16, BW * p), 16, 8, C.yellow);
+      bar.lineStyle(3, C.ink).strokeRoundedRect(166, -4, BW, 16, 8);
       row.add(bar);
       // 횟수를 다 채웠으면 그 자리에 코인 버튼
       if (ready) {
-        row.add(button(this, DW - 132, 14, 136, 42, fmt(levelCost(lv)), () => { if (!this.moved) this.levelUp(type); }, { color: C.yellow, icon: 'gi-two-coins', size: 22, sound: null }).setName('levelUp-' + type));
+        row.add(button(this, DW - 132, 16, 136, 42, fmt(levelCost(lv)), () => { if (!this.moved) this.levelUp(type); }, { color: C.yellow, icon: 'gi-two-coins', size: 22, sound: null }).setName('levelUp-' + type));
       } else {
-        row.add(text(this, DW - 64, -4, max ? String(xp) : t('cards.xp', { a: xp, b: hi }), 19, C.dim, { origin: [1, 0.5], font: BODY, bold: true, maxW: 170 }));
+        row.add(text(this, DW - 64, 4, max ? String(xp) : t('cards.xp', { a: xp, b: hi }), 19, C.dim, { origin: [1, 0.5], font: BODY, bold: true, maxW: 170 }));
       }
       // 지금 강화와 다음 레벨에 생기는 것 (한 줄씩)
       const next = nextPerk(type, lv);
-      row.add(text(this, 166, 22, perksAt(type, lv).join('  ·  '), 18, C.text, { origin: [0, 0.5], font: BODY, bold: true, maxW: ready ? 300 : 470 }));
-      if (next) row.add(text(this, 166, 44, '▸ ' + t('cards.next', { n: lv + 1, perk: next }), 15, C.dim, { origin: [0, 0.5], font: BODY, bold: true, maxW: ready ? 300 : 470 }));
+      row.add(text(this, 166, 32, perksAt(type, lv).join('  ·  '), 18, C.text, { origin: [0, 0.5], font: BODY, bold: true, maxW: ready ? 300 : 470 }));
+      if (next) row.add(text(this, 166, 54, '▸ ' + t('cards.next', { n: lv + 1, perk: next }), 15, C.dim, { origin: [0, 0.5], font: BODY, bold: true, maxW: ready ? 300 : 470 }));
       list.add(row);
     });
     // 레벨을 올린 뒤 다시 그릴 때 보던 자리 그대로

@@ -58,7 +58,7 @@
   <li>If no fixed pole is within two cells, the needle simply stays where it stopped.</li>
   <li>Needles never turn each other. A needle only reacts with the cell its tips point at: tip meeting an opposite pole makes a bomb, tip meeting an equal pole makes a push.</li>
 </ul>
-<p>While you drag a block, the board shows a preview: dotted lines and arrows for needles that will follow a nearby pole, and the cells that will explode. Needles that will stop at random are not shown, because nobody knows yet where they will land.</p>
+<p>While you drag a block, the board shows a preview: dotted lines and arrows for needles that will follow a nearby pole, the cells that will explode, and push arrows (with edge break markers) for blocks that will be shoved by equal poles. Needles that will stop at random are not shown, because nobody knows yet where they will land.</p>
 <h3>Order of events</h3>
 <p>After you place a block, full lines clear first. Then magnets react. If the explosions or pushes complete new lines, those clear, needles spin again, and magnets react again. This can repeat up to ten times in one turn, and every step counts toward the chain bonus.</p>
 
@@ -101,7 +101,7 @@
   <tr><td>Copy</td><td>Copies a magnet onto the cell next to it.</td></tr>
   <tr><td>Time Stop</td><td>Pauses or extends timers, such as time bombs and the Time Attack clock.</td></tr>
 </table>
-<p><strong>Card levels:</strong> using a card fills its experience bar. On the Cards screen you can spend coins to level it up, to a maximum of level 10. Each level adds 10% to the points that card earns, and levels 4, 7 and 10 add a special upgrade, such as a bigger hammer or a chance to keep the card after use.</p>
+<p><strong>Card levels:</strong> using a card fills its experience bar. On the Cards screen you can spend coins to level it up, to a maximum of level 10. Each level adds 10% to the points that card earns, and levels 4, 7 and 10 add a special upgrade, such as a bigger hammer or a chance to keep the card after use. In Daily Challenge and Time Attack, all cards are equalized to level 1 for fair leaderboards.</p>
 
 <h2 id="special">5. Fever, treasure chests and prisms</h2>
 <ul>
@@ -113,7 +113,7 @@
 <h2 id="modes">6. Game modes</h2>
 <ul>
   <li><strong>Normal:</strong> the classic endless game with online rankings.</li>
-  <li><strong>Daily Challenge:</strong> everyone in the world gets the same 40 blocks that day. Compare your score on the daily leaderboard.</li>
+  <li><strong>Daily Challenge:</strong> everyone in the world gets the same 40 blocks that day. Cards are set to level 1 and revives are disabled so everyone competes on equal footing.</li>
   <li><strong>Time Attack:</strong> score as much as you can in 60 seconds. If you get stuck, you lose 5 seconds and the fullest lines are cleared for you.</li>
   <li><strong>Stages:</strong> 100 hand-made puzzles in five chapters (Magnet Workshop, Ice Cave, Stone Desert, Chain Factory and Storm Tower). Each stage has a fixed starting board, a limited number of blocks and a goal, such as clearing lines, setting off bombs, freeing ice or beating a boss. Each chapter introduces a new obstacle: ice, stone, chains, time bombs, paint and lightning. Stages 40, 60, 80 and 100 are boss stages. Finish with blocks to spare to earn two or three stars.</li>
   <li><strong>Weekly Challenge:</strong> a twist that changes every week, such as magnets everywhere, big blocks only, blocks that arrive frozen, no cards, or a 30-block sprint.</li>
@@ -159,7 +159,7 @@
   <li>2칸 안에 고정 극이 없으면 멈춘 방향 그대로 있습니다.</li>
   <li>바늘끼리는 서로를 돌리지 않습니다. 바늘 끝이 가리키는 칸과 맞닿을 때만 반응해, 끌리면 폭탄, 밀리면 밀어내기가 됩니다.</li>
 </ul>
-<p>블록을 끄는 동안 미리 보기가 보입니다. 극을 따라갈 바늘의 방향(점선·화살표)과 터질 칸이 표시되고, 무작위로 멈출 바늘은 표시되지 않습니다.</p>
+<p>블록을 끄는 동안 미리 보기가 보입니다. 극을 따라갈 바늘의 방향(점선·화살표), 터질 칸, 같은 극끼리 밀어낼 방향 화살표(판 밖으로 깨지는 칸은 X 표시)가 나타나고, 무작위로 멈출 바늘은 표시되지 않습니다.</p>
 <h3>일어나는 순서</h3>
 <p>블록을 놓으면 먼저 꽉 찬 줄이 지워지고, 그다음 자석이 반응합니다. 폭발이나 밀기로 새 줄이 차면 다시 지워지고, 바늘이 다시 돌고, 자석이 다시 반응합니다. 한 턴에 최대 10번까지 이어지며 모두 연쇄로 칩니다.</p>
 
@@ -180,7 +180,7 @@
 <h2>4. 카드</h2>
 <p>줄을 지우면 30%, 자석 2연쇄부터는 45% 이상의 확률로 카드를 받습니다. 연쇄가 길수록 희귀 카드가 잘 나옵니다. 카드는 다섯 장까지 들 수 있고, 칸을 고르는 카드는 판으로 끌어다 놓거나 카드를 탭한 뒤 칸을 탭합니다. 쓰기 전에 영향을 받는 칸이 표시됩니다.</p>
 <p>일반 모드는 망치·십자 폭탄·블록 교체 세 종류로 시작하고, 블록을 8개, 18개 놓을 때마다 새 카드가 열립니다. 카드는 모두 19종입니다. 망치(2×2 부수기), 십자 폭탄(가로·세로 한 줄씩), 줄 폭탄(고른 줄 2개 지우기), 페인트(고른 색 모두 지우기), 블록 교체, 블록 회전, 자력 전환(N·S 뒤집기), 중력, 조커, 자기 폭풍(바늘 다시 돌리기), 소용돌이(5×5 블록을 가운데로 빨아들여 빈틈을 메움), 레이저(X자 대각선), 자화, 전자석, 핵분열 연쇄 반응, 양자 터널링, 얼음 깨기, 자석 복사, 시간 정지가 있습니다.</p>
-<p><strong>카드 레벨:</strong> 카드를 쓰면 경험치가 쌓이고, 카드 화면에서 코인을 내면 최대 10레벨까지 올릴 수 있습니다. 레벨마다 그 카드로 얻는 점수가 10%씩 늘고, 4·7·10레벨에서는 더 큰 망치나 쓰고도 남을 확률 같은 특수 강화가 붙습니다.</p>
+<p><strong>카드 레벨:</strong> 카드를 쓰면 경험치가 쌓이고, 카드 화면에서 코인을 내면 최대 10레벨까지 올릴 수 있습니다. 레벨마다 그 카드로 얻는 점수가 10%씩 늘고, 4·7·10레벨에서는 더 큰 망치나 쓰고도 남을 확률 같은 특수 강화가 붙습니다. 단, 일일 도전과 타임어택에서는 순위 공정성을 위해 모든 카드가 1레벨로 통일됩니다.</p>
 
 <h2>5. 피버, 보물상자, 프리즘</h2>
 <ul>
@@ -192,7 +192,7 @@
 <h2>6. 게임 모드</h2>
 <ul>
   <li><strong>일반:</strong> 끝없이 이어지는 기본 게임. 온라인 순위표가 있습니다.</li>
-  <li><strong>일일 도전:</strong> 그날은 전 세계가 같은 블록 40개를 받습니다. 일일 순위표에서 점수를 겨룹니다.</li>
+  <li><strong>일일 도전:</strong> 그날은 전 세계가 같은 블록 40개를 받습니다. 공정한 경쟁을 위해 카드 레벨은 1로 고정되고 이어하기는 제공하지 않습니다.</li>
   <li><strong>타임어택:</strong> 60초 동안 최고 점수. 막히면 5초를 깎는 대신 가장 꽉 찬 줄을 비워 줍니다.</li>
   <li><strong>스테이지:</strong> 손으로 짠 퍼즐 100개(자석 공방·얼음 동굴·돌 사막·사슬 공장·폭풍의 탑). 처음 판, 블록 수, 목표가 정해져 있고 챕터마다 얼음·돌·사슬·시한폭탄·페인트·번개 같은 새 장애물이 나옵니다. 40·60·80·100번은 보스 스테이지입니다. 블록을 남기고 깨면 별을 더 받습니다.</li>
   <li><strong>주간 도전:</strong> 자석이 가득, 큰 블록만, 얼어서 나오는 블록, 카드 없음, 30블록 스프린트처럼 매주 바뀌는 규칙으로 겨룹니다.</li>

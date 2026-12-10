@@ -247,7 +247,7 @@ export function toast(scene: Phaser.Scene, title: string, sub = '', icon = 'k-tr
   c.add(scene.add.image(-196, 0, icon).setDisplaySize(46, 46).setTint(parseInt(fg.slice(1), 16)));
   c.add(text(scene, -160, sub ? -15 : 0, title, 26, fg, { origin: [0, 0.5], maxW: 380 }));
   if (sub) c.add(text(scene, -160, 17, sub, 18, fg, { font: BODY, bold: true, origin: [0, 0.5], maxW: 380 }));
-  scene.tweens.add({ targets: c, y: 74, duration: 360, ease: 'Back.Out', hold: 2000, yoyo: true, onComplete: () => c.destroy() });
+  scene.tweens.add({ targets: c, y: 160, duration: 360, ease: 'Back.Out', hold: 2000, yoyo: true, onComplete: () => c.destroy() });
   return c;
 }
 

@@ -14,6 +14,7 @@ import { StageScene } from './scenes/StageScene';
 import { todayMissions } from './missions';
 import { audio, audioContext } from './audio';
 import { profile, save, loadSavedRun } from './save';
+import { auth, type AuthUser } from './auth';
 import { flushPending } from './ranking';
 import { DW, DH, ZOOM, C, applyTheme, popModal, toast } from './ui';
 import { t, setLang } from './i18n';
@@ -41,6 +42,7 @@ async function start() {
     scene: [BootScene, TitleScene, GameScene, ShopScene, AchievementsScene, RankScene, CardsScene, MissionsScene, StageScene],
   });
   audio.init(game);
+  void auth.init();
   if (Capacitor.isNativePlatform()) handleNativeLifecycle(game);
   // 웹·데스크톱: Esc 가 안드로이드 뒤로 가기와 같다 (창 닫기 → 게임 중이면 일시정지 → 다른 화면이면 타이틀로)
   window.addEventListener('keydown', (e) => {
@@ -52,6 +54,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (game.scene.isActive('Game')) (game.scene.getScene('Game') as GameScene).autoPause();
+      auth.flushCloudSave();
     } else {
       void flushPending();
     }
@@ -59,6 +62,7 @@ async function start() {
   // 모바일 브라우저에서 탭을 닫거나 날릴 때도 진행 중인 판을 즉시 저장한다
   const flushRun = () => {
     if (game.scene.isActive('Game')) (game.scene.getScene('Game') as GameScene).saveRun();
+    auth.flushCloudSave();
   };
   window.addEventListener('pagehide', flushRun);
   window.addEventListener('beforeunload', flushRun);
@@ -84,6 +88,7 @@ function handleNativeLifecycle(game: Phaser.Game) {
   let lastBackAt = 0;
   const pauseGame = () => {
     if (game.scene.isActive('Game')) (game.scene.getScene('Game') as GameScene).autoPause();
+    auth.flushCloudSave();
   };
   import('@capacitor/app').then(async ({ App }) => {
     await App.addListener('appStateChange', ({ isActive }) => {
@@ -125,6 +130,11 @@ function exposeTestHooks(game: Phaser.Game) {
     start: (mode: Mode = 'normal', stage?: number) => switchTo('Game', { mode, stage }),
     profile: () => JSON.parse(JSON.stringify(profile)),
     savedRun: () => loadSavedRun(),
+    authUser: () => auth.user(),
+    setFakeIdentity: (u: AuthUser) => auth.setFakeIdentity(u),
+    fakeCloud: () => auth.getFakeCloud(),
+    setFakeCloud: (uid: string, doc: unknown) => auth.setFakeCloud(uid, doc as never),
+    syncNow: () => auth.syncNow(),
     // 재생 중인 배경음악 키 목록 (겹침 검사용)
     bgm: () => game.sound.getAllPlaying().map((s) => s.key).filter((k) => k.startsWith('bgm_')),
     audioStates: () => audio.states(),

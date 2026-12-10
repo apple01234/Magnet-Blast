@@ -154,7 +154,7 @@ export const ads = {
   // 화면 안내에 같이 보여 준다. AdMob 코드: 0 내부 오류, 1 잘못된 요청, 2 네트워크, 3 보여 줄 광고 없음
   lastFailed: '',
   rewardedAvailable: () => native || fakeAds,
-  rewardedInterstitialAvailable: () => (native || fakeAds) && !isMenuTourActive(),
+  rewardedInterstitialAvailable: () => (native || fakeAds) && !profile.removeAds && !isMenuTourActive(),
   privacyOptionsRequired: () => native && privacyOptionsRequired,
   async showPrivacyOptions(): Promise<boolean> {
     if (!native) return false;

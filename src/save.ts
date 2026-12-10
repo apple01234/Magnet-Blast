@@ -1,6 +1,6 @@
 // 저장 데이터. localStorage 키 하나에 JSON 으로 넣는다
 // (앱에서도 WebView localStorage 가 유지됨)
-import { todayKey, hashSeed } from './rng';
+import { todayKey } from './rng';
 import { cardLevel } from './data';
 import { skinById } from './skins';
 import { LANGS } from './i18n';
@@ -26,6 +26,7 @@ export interface Profile {
   tutorialDone: boolean;
   menuTourStep: number | null; // null: 아직 안 봄, -1: 완료 또는 건너뜀
   langChosen: boolean; // 처음 켰을 때 언어 선택창을 한 번 보여 줬는지
+  accountChosen: boolean; // 처음 켰을 때 게스트·구글 계정 선택창을 한 번 보여 줬는지
   removeAds: boolean;
   gamesSinceAd: number;
   stageGamesSinceAd: number; // 스테이지 모드는 전면 광고 횟수를 따로 센다
@@ -46,6 +47,7 @@ export interface Profile {
   ratePromptedAt: number; // '나중에'를 누른 시각(ms). 최소 7일 뒤 다시 한 번만 제안
   perfTipShown: boolean; // 버벅임 안내(효과 줄이기 권유)를 이미 보여 줬는지 (한 번만)
   iapTx: string[]; // 이미 지급한 인앱 결제 거래 ID (최근 30개). 앱이 꺼졌다 켜져 같은 결제가 다시 와도 두 번 주지 않는다
+  cloudUpdatedAt: number; // 마지막 구글 클라우드 동기화 시각(ms)
 }
 export interface MissionState { date: string; progress: number[]; claimed: boolean[]; bonus: boolean; ids?: string[] } // ids: 그날 정해진 미션 (목록이 바뀌어도 하루 동안 그대로)
 export interface PendingScore { mode: 'normal' | 'daily' | 'time'; score: number; turns: number; seconds: number; day?: string }
@@ -118,12 +120,12 @@ function fresh(): Profile {
       ice: 0, stones: 0, defused: 0, bosses: 0, maxCombo: 0, maxChain: 0, bestHit: 0, playMs: 0 },
     daily: { date: '', best: 0, plays: 0, rewarded: false },
     streak: { last: '', count: 0 },
-    tutorialDone: false, menuTourStep: null, langChosen: false, removeAds: false, gamesSinceAd: 0, stageGamesSinceAd: 0,
+    tutorialDone: false, menuTourStep: null, langChosen: false, accountChosen: false, removeAds: false, gamesSinceAd: 0, stageGamesSinceAd: 0,
     rankId: '', nick: '', rankPending: [], cardXp: {}, cardLv: {},
     timeBest: 0, missions: { date: '', progress: [0, 0, 0], claimed: [false, false, false], bonus: false },
     stages: {}, chapters: [], login: { last: '', day: 0, total: 0 },
     weekly: { week: '', best: 0, plays: 0, rewarded: false }, zenBest: 0, title: '',
-    rated: false, ratePromptedAt: 0, perfTipShown: false, iapTx: [],
+    rated: false, ratePromptedAt: 0, perfTipShown: false, iapTx: [], cloudUpdatedAt: 0,
   };
 }
 
@@ -132,8 +134,13 @@ const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite
 const arr = <T>(v: unknown, d: T[]): T[] => (Array.isArray(v) ? v as T[] : d);
 const obj = <T extends object>(v: unknown, d: T): T => (v && typeof v === 'object' && !Array.isArray(v) ? v as T : d);
 function sanitize(p: Profile, base: Profile): Profile {
-  for (const k of ['best', 'coins', 'gamesSinceAd', 'stageGamesSinceAd', 'timeBest', 'zenBest', 'ratePromptedAt'] as const) p[k] = num(p[k], base[k]);
+  for (const k of ['best', 'coins', 'gamesSinceAd', 'stageGamesSinceAd', 'timeBest', 'zenBest', 'ratePromptedAt', 'cloudUpdatedAt'] as const) p[k] = num(p[k], base[k]);
+  p.best = Math.floor(p.best);
   p.coins = Math.floor(p.coins);
+  p.cloudUpdatedAt = Math.floor(p.cloudUpdatedAt);
+  p.accountChosen = Boolean(p.accountChosen);
+  p.rankId = typeof p.rankId === 'string' ? p.rankId.slice(0, 128) : '';
+  p.nick = typeof p.nick === 'string' ? p.nick.slice(0, 32) : '';
   for (const k of Object.keys(base.totals) as (keyof Totals)[]) p.totals[k] = num(p.totals[k], 0);
   p.skins = arr<string>(p.skins, base.skins).filter((s) => typeof s === 'string');
   if (!p.skins.includes('classic')) p.skins.unshift('classic');
@@ -195,7 +202,10 @@ export function isMenuTourActive() {
 }
 
 let lastBackupAt = 0;
-export function save() {
+let cloudSaveHook: (() => void) | null = null;
+export function setCloudSaveHook(fn: () => void) { cloudSaveHook = fn; }
+
+export function save(opts: { skipCloud?: boolean } = {}) {
   try {
     const raw = JSON.stringify(profile);
     localStorage.setItem(KEY, raw);
@@ -203,26 +213,25 @@ export function save() {
     const now = Date.now();
     if (now - lastBackupAt > 60_000) { localStorage.setItem(BACKUP, raw); lastBackupAt = now; }
   } catch { /* 저장소 사용 불가 */ }
+  if (!opts.skipCloud) cloudSaveHook?.();
 }
 
-// 백업 코드: 기기를 바꿀 때 진행을 옮긴다. 'MB1.' + base64(JSON) + '.' + 검사값 (잘못 붙여 넣거나 고친 코드를 거른다)
-const check = (s: string) => (hashSeed('magnet-backup:' + s) >>> 0).toString(36);
-export function exportCode(): string {
-  const body = btoa(unescape(encodeURIComponent(JSON.stringify({ ...profile, rankPending: [] }))));
-  return `MB1.${body}.${check(body)}`;
+// 클라우드 저장용 스냅샷 (미전송 순위표 큐 제외, 정수·필드 정리 상태)
+export function exportProfileData(): Profile {
+  const copy = JSON.parse(JSON.stringify({ ...profile, rankPending: [] })) as Profile;
+  return sanitize(copy, fresh());
 }
-// 코드를 읽어 지금 프로필을 바꾼다. 성공하면 true (다시 시작해야 모든 화면에 반영된다)
-export function importCode(code: string): boolean {
-  const m = /^MB1\.([A-Za-z0-9+/=]+)\.([0-9a-z]+)$/.exec(code.replace(/\s+/g, ''));
-  if (!m || check(m[1]) !== m[2]) return false;
-  let raw: string;
-  try { raw = decodeURIComponent(escape(atob(m[1]))); } catch { return false; }
-  const next = parse(raw, fresh());
+
+// 구글 클라우드에서 불러온 프로필을 현재 기기에 적용한다
+export function applyProfileData(raw: unknown): boolean {
+  let str: string;
+  try { str = typeof raw === 'string' ? raw : JSON.stringify(raw); } catch { return false; }
+  const next = parse(str, fresh());
   if (!next) return false;
-  Object.assign(profile, next, { langChosen: true });
+  Object.assign(profile, next, { langChosen: true, accountChosen: true });
   lastBackupAt = 0;
   clearSavedRun();
-  save();
+  save({ skipCloud: true });
   return true;
 }
 

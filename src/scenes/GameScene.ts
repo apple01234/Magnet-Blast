@@ -106,6 +106,7 @@ export class GameScene extends Phaser.Scene implements Fx {
   private feverIcon!: Phaser.GameObjects.Image;
   private feverShown = -1;
   private feverPulse = 0;
+  private activeBanners: { c: Phaser.GameObjects.Container; slot: number }[] = [];
   private beat = 0; private beatN = 0; // 위기 때 배경 심장 박동
   private timerText!: Phaser.GameObjects.Text;
   private timerIcon!: Phaser.GameObjects.Image;
@@ -168,11 +169,12 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.trayRefs = [null, null, null];
     this.particles = []; this.rings = []; this.floats = []; this.tweensQ = []; this.uiAnims = [];
     this.drag = null; this.cardDrag = null; this.paused = false; this.overModal = null;
+    this.activeBanners = [];
     this.holdView = null; this.holdRef = null; this.hint = null; this.marks = []; this.bossShown = '';
     this.skinId = profile.skin;
     this.cells = ensureCellAtlas(this, this.skinId);
     this.g = new MagnetGame(this);
-    this.g.cardLevel = (type) => this.mode === 'tutorial' ? 1 : levelOf(type);
+    this.g.cardLevel = (type) => (this.mode === 'tutorial' || this.mode === 'daily' || this.mode === 'time') ? 1 : levelOf(type);
     this.backdrop = new Backdrop(this);
     this.root = this.add.container(0, 0);
     this.buildHud();
@@ -218,6 +220,8 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.cardPress = this.cardPointer = this.cardCast = this.currentCardPreview = null;
     this.cardAimId = null;
     this.cardCue.setVisible(false);
+    this.activeBanners.forEach((b) => b.c.destroy());
+    this.activeBanners = [];
     this.overModal?.close();
     this.overModal = null;
     for (const v of this.views.values()) v.c.destroy();
@@ -272,6 +276,8 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.cardPress = this.cardPointer = this.cardCast = this.currentCardPreview = null;
     this.cardAimId = null;
     this.cardCue.setVisible(false);
+    this.activeBanners.forEach((b) => b.c.destroy());
+    this.activeBanners = [];
     this.overModal?.close();
     this.overModal = null;
     for (const v of this.views.values()) v.c.destroy();
@@ -379,6 +385,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.undoBtn.setVisible(undo).setX(TOOLS_EDGE);
     this.hintBtn.setVisible(hint).setX(TOP_TOOL_X - TOP_TOOL_GAP);
     this.bossC.setVisible(!!this.g.stage?.boss);
+    this.scoreText.setY(this.g.stage?.boss ? 142 : 153);
     this.bossShown = '';
   }
 
@@ -446,15 +453,22 @@ export class GameScene extends Phaser.Scene implements Fx {
   private drawFever() {
     const g = this.g, on = g.feverMs > 0;
     const v = on ? g.feverMs / FEVER.ms : g.fever / FEVER.max;
-    const key = Math.round(v * 200) + (on ? 1000 : 0);
+    const hasChips = g.piecesLeft !== Infinity || g.frozenMs > 0;
+    const layout = g.stage?.boss ? 2 : hasChips ? 1 : 0;
+    const key = Math.round(v * 200) + (on ? 1000 : 0) + layout * 10000;
     if (key === this.feverShown) return;
     this.feverShown = key;
-    const x = DW / 2 - 96, w = 192, b = this.feverBar;
+    const b = this.feverBar;
     b.clear();
     this.feverIcon.setVisible(v > 0);
     if (!v) return;
-    inkBox(b, x, 203, w, 16, C.paper2, { r: 8, shadow: 0, line: 2 });
-    b.fillStyle(on ? 0xffc83d : 0xff7a1a).fillRoundedRect(x + 3, 206, Math.max(10, (w - 6) * v), 10, 5);
+    const w = layout === 2 ? 172 : layout === 1 ? 184 : 192;
+    const h = layout === 2 ? 14 : 16;
+    const x = layout === 1 ? DW - 50 - w : DW / 2 - w / 2;
+    const y = layout === 2 ? 188 : layout === 1 ? 214 : 203;
+    this.feverIcon.setPosition(x - (layout ? 20 : 24), y + h / 2);
+    inkBox(b, x, y, w, h, C.paper2, { r: 8, shadow: 0, line: 2 });
+    b.fillStyle(on ? 0xffc83d : 0xff7a1a).fillRoundedRect(x + 3, y + 3, Math.max(10, (w - 6) * v), h - 6, 5);
   }
   private drawTimer() {
     if (this.mode !== 'time') return;
@@ -840,10 +854,20 @@ export class GameScene extends Phaser.Scene implements Fx {
     this.textLayer.add(t);
     this.floats.push({ obj: t, t: 0, rot: (Math.random() - 0.5) * 0.3, x: t.x, y: t.y });
   }
-  // 가운데 배너. 글자가 하나씩 튀어나온다
+  // 가운데 배너. 글자가 하나씩 튀어나온다 (동시에 여러 배너가 뜨면 세로로 쌓아 겹치지 않게 한다)
   banner(str: string, kind: BannerKind = '') {
     if (this.mode === 'tutorial') return;
-    const c = this.add.container(0, -BS / 2 + BS * 0.42);
+    const slots = [0, -72, 72, -144];
+    const used = new Set(this.activeBanners.map((b) => b.slot));
+    const slot = slots.find((s) => !used.has(s)) ?? 0;
+    const c = this.add.container(0, -BS / 2 + BS * 0.42 + slot);
+    const entry = { c, slot };
+    this.activeBanners.push(entry);
+    const release = () => {
+      const idx = this.activeBanners.indexOf(entry);
+      if (idx >= 0) this.activeBanners.splice(idx, 1);
+    };
+    c.once('destroy', release);
     this.bannerLayer.add(c);
     if (kind === 'info') {
       const t = text(this, 0, 0, str, 28, inkOn(C.yellow), { maxW: BS - 40 });
@@ -1234,7 +1258,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     }));
     if (newBest) this.time.delayedCall(700, () => audio.sample('jingle_best', 0.8));
     if (stageRes) { this.showStageResult(stageRes); return; } // 스테이지는 순위표에 보내지 않는다
-    if (zen || weekly) { this.showGameOver(earned + bonus, bonus, newBest, null, records); return; }
+    if (zen || weekly || g.revived) { this.showGameOver(earned + bonus, bonus, newBest, null, records); return; }
     // 순위표에 보낸다 (결과는 게임 오버 창에 나중에 채운다)
     const pending: PendingScore = { mode: daily ? 'daily' : timed ? 'time' : 'normal', score: g.score, turns: Math.max(1, run.turns), seconds: Math.round(playMs / 1000), day: daily ? this.runDay : undefined };
     this.showGameOver(earned + bonus, bonus, newBest, pending, records);
@@ -1334,7 +1358,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     const g = this.g, daily = this.mode === 'daily', timed = this.mode === 'time', zen = this.mode === 'zen', weekly = this.mode === 'weekly';
     // 광고·이어하기 버튼 수에 맞춰 창 높이를 정한다 (타임어택·무한·주간은 이어하기 없음)
     const showDouble = ads.rewardedAvailable() && coins > 0;
-    const showRevive = !g.revived && !timed && !zen && !weekly && !this.quitting && ads.rewardedAvailable();
+    const showRevive = !g.revived && !daily && !timed && !zen && !weekly && !this.quitting && ads.rewardedAvailable();
     const H = 830 + ((showDouble ? 1 : 0) + (showRevive ? 1 : 0)) * 92, T = -H / 2;
     const m = modal(this, 600, H);
     this.overModal = m;
@@ -1376,7 +1400,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (bonus) coinRow.add(text(this, 0, 38, t(weekly ? 'over.weeklyBonus' : 'over.dailyBonus', { n: bonus }), 18, C.dim, { font: BODY, bold: true }));
     b.add(coinRow);
     if (!pending) {
-      const note = weekly ? t('over.weeklyNote', { n: profile.weekly.plays }) : t('over.zenNote', { n: g.runStats.turns });
+      const note = g.revived ? t('over.rankRevived') : weekly ? t('over.weeklyNote', { n: profile.weekly.plays }) : t('over.zenNote', { n: g.runStats.turns });
       b.add(text(this, 0, T + 650, note, 20, C.dim, { font: BODY, bold: true, maxW: 500 }));
     }
     let leaving = false;
@@ -1504,6 +1528,7 @@ export class GameScene extends Phaser.Scene implements Fx {
     if (sub) b.add(text(this, 0, T + 132, sub, 19, C.dim, { font: BODY, bold: true, maxW: 460 }));
     const resume = () => { m.close(); this.paused = false; this.handChanged(); };
     m.onBack(resume);
+    m.onOutside(resume);
     let y = T + 200;
     const add = (btn: Button, h: number) => { btn.y = y; b.add(btn); y += h; };
     add(button(this, 0, 0, 380, 80, t('pause.resume'), resume, { color: C.red, size: 32 }).setName('resume'), 104);
@@ -1784,9 +1809,9 @@ export class GameScene extends Phaser.Scene implements Fx {
   private drawCompass(pv: Phaser.GameObjects.Graphics, piece: Piece, gx: number, gy: number) {
     const g = this.g;
     if (!piece.cells.some((c) => c.d != null || c.fixed) && !g.board.some((r) => r.some((b) => b?.mag))) return;
-    const key = `${piece.key}:${piece.cells.map((c) => `${c.d}${c.fixed}`).join('')}:${gx},${gy}:${g.board.map((r) => r.map((b) => (b ? `${b.id}${b.fixed ?? ''}${b.mag?.d ?? ''}` : '.')).join(',')).join('/')}`;
+    const key = `${piece.key}:${piece.cells.map((c) => `${c.d}${c.fixed}`).join('')}:${gx},${gy}:${g.board.map((r) => r.map((b) => (b ? `${b.id}${b.fixed ?? ''}${b.mag?.d ?? ''}${b.chain ? 'k' : ''}` : '.')).join(',')).join('/')}`;
     if (key !== this.compassKey) { this.compassKey = key; this.compassMemo = g.compassPreview(piece, gx, gy); }
-    const { needles, bombs } = this.compassMemo!;
+    const { needles, bombs, pushes } = this.compassMemo!;
     const mid = (x: number, y: number) => ({ x: this.cellX(x) + CS / 2, y: this.cellY(y) + CS / 2 });
     const beat = 0.6 + 0.4 * Math.sin(this.clock / 140);
     for (const nd of needles) {
@@ -1813,6 +1838,39 @@ export class GameScene extends Phaser.Scene implements Fx {
     for (const pair of bombs) for (const [x, y] of pair) {
       pv.lineStyle(6, 0xffc83d, beat).strokeRoundedRect(this.cellX(x) + 2, this.cellY(y) + 2, CS - 4, CS - 4, CS * 0.16);
       pv.fillStyle(0xffc83d, 0.18 * beat).fillRoundedRect(this.cellX(x) + 2, this.cellY(y) + 2, CS - 4, CS - 4, CS * 0.16);
+    }
+    // 같은 극 척력: 밀릴 블록들의 이동 방향 화살표와 판 밖 파괴 예고
+    for (const push of pushes) {
+      const color = push.oob ? 0xff7a1a : push.pole === 'N' ? C.red : C.blue;
+      const arrowColor = push.oob ? C.yellow : color;
+      const len = Math.hypot(push.dx, push.dy);
+      const ux = push.dx / len, uy = push.dy / len;
+      const ang = Math.atan2(uy, ux);
+      const shift = reduced() ? 0 : (beat - 0.5) * 6;
+      const head = CS * 0.19;
+      for (const [x, y] of push.cells) {
+        pv.lineStyle(4, color, 0.45 + 0.35 * beat).strokeRoundedRect(this.cellX(x) + 3, this.cellY(y) + 3, CS - 6, CS - 6, CS * 0.14);
+        const c = mid(x, y);
+        const sx = c.x - ux * CS * 0.18 + ux * shift, sy = c.y - uy * CS * 0.18 + uy * shift;
+        const ex = c.x + ux * CS * 0.28 + ux * shift, ey = c.y + uy * CS * 0.28 + uy * shift;
+        const tip = { x: ex + ux * 5, y: ey + uy * 5 };
+        const p1 = { x: ex - Math.cos(ang - 0.72) * head, y: ey - Math.sin(ang - 0.72) * head };
+        const p2 = { x: ex - Math.cos(ang + 0.72) * head, y: ey - Math.sin(ang + 0.72) * head };
+        pv.lineStyle(8, C.ink, 0.9).lineBetween(sx, sy, ex, ey);
+        pv.lineStyle(4, arrowColor, 1).lineBetween(sx, sy, ex, ey);
+        pv.fillStyle(arrowColor, 1).fillTriangle(tip.x, tip.y, p1.x, p1.y, p2.x, p2.y);
+        pv.lineStyle(3, C.ink, 1).strokeTriangle(tip.x, tip.y, p1.x, p1.y, p2.x, p2.y);
+      }
+      if (push.oob) {
+        const [lx, ly] = push.cells[push.cells.length - 1];
+        const last = mid(lx, ly);
+        const ox = last.x + push.dx * CS * 0.5, oy = last.y + push.dy * CS * 0.5;
+        const r = CS * 0.15 * (0.9 + 0.15 * beat);
+        pv.fillStyle(0xff5268, 0.95).fillCircle(ox, oy, r + 3);
+        pv.lineStyle(3, C.ink, 1).strokeCircle(ox, oy, r + 3);
+        pv.lineStyle(3.5, C.yellow, 1).lineBetween(ox - r * 0.55, oy - r * 0.55, ox + r * 0.55, oy + r * 0.55);
+        pv.lineStyle(3.5, C.yellow, 1).lineBetween(ox + r * 0.55, oy - r * 0.55, ox - r * 0.55, oy + r * 0.55);
+      }
     }
   }
 

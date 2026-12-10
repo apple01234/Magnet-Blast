@@ -3,7 +3,7 @@
 // 시드가 고정이라 매번 같은 블록 순서로 시작한다 (자석이 도는 결과는 놓는 순서에 따라 달라진다).
 import type { RunStats } from './logic';
 import type { CardType } from './data';
-import { t, type Key } from './i18n';
+import { t, lang, type Key } from './i18n';
 import { mulberry32 } from './rng';
 import { profile } from './save';
 
@@ -193,9 +193,27 @@ export const STAGES: StageDef[] = [
     'aaaa..aa',
     'aaa...aa',
   ] }),
-  // 21~25
-  S(21, 36, 'lines', 11, [5, 10], { mag: 0.25 }),
-  S(22, 17, 'chests', 4, [5, 9], { special: 0.16, board: [
+  // 21~25 (챕터 2 · 얼음 동굴 전반: 얼음 기믹 도입)
+  S(21, 36, 'lines', 11, [5, 10], { mag: 0.25, hint: 'stage.hint.ice', drop: { ice: 0.08 }, board: [
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    'bb.bb.bb',
+    'ddd..ddd',
+  ], layer: [
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '........',
+    '.i....i.',
+    '..i..i..',
+  ] }),
+  S(22, 20, 'chests', 4, [5, 9], { special: 0.16, drop: { ice: 0.08 }, board: [
     '........',
     '........',
     '........',
@@ -215,7 +233,7 @@ export const STAGES: StageDef[] = [
     '........',
     's.s..n.n',
   ] }),
-  S(24, 24, 'combo', 5, [8, 12], { mag: 0.1, board: [
+  S(24, 24, 'combo', 5, [8, 12], { mag: 0.1, drop: { ice: 0.08 }, board: [
     '........',
     '........',
     '.aaaaaaa',
@@ -236,8 +254,8 @@ export const STAGES: StageDef[] = [
     '........',
   ] }),
   // 26~30
-  S(26, 36, 'score', 8000, [6, 10]),
-  S(27, 42, 'lines', 11, [5, 10], { mag: 0.3 }),
+  S(26, 36, 'score', 8000, [6, 10], { drop: { ice: 0.08 } }),
+  S(27, 42, 'lines', 11, [5, 10], { mag: 0.3, drop: { ice: 0.08 } }),
   S(28, 24, 'allClear', 1, [11, 15], { mag: 0, special: 0, cards: ['reroll', 'cross'], board: [
     '........',
     '........',
@@ -248,8 +266,8 @@ export const STAGES: StageDef[] = [
     'cccc...e',
     'ccc....e',
   ] }),
-  S(29, 32, 'shatter', 10, [6, 10], { mag: 0.6 }),
-  S(30, 44, 'score', 10000, [8, 12]),
+  S(29, 34, 'shatter', 10, [6, 10], { mag: 0.6, drop: { ice: 0.08 } }),
+  S(30, 44, 'score', 10000, [8, 12], { drop: { ice: 0.08 } }),
   ...chapterStages(),
 ];
 
@@ -284,7 +302,23 @@ export function starsFor(st: StageDef, piecesLeft: number) {
 
 // 화면에 보이는 문구
 const num = (n: number) => n.toLocaleString('en-US');
-export const stageGoalText = (st: StageDef) => t(`stage.g.${st.goal.kind}` as Key, { n: num(st.goal.n), c: t(`color.${st.goal.color ?? 0}` as Key) });
+export const stageGoalText = (st: StageDef) => {
+  const c = t(`color.${st.goal.color ?? 0}` as Key);
+  if (lang().code === 'en' && st.goal.n === 1) {
+    switch (st.goal.kind) {
+      case 'lines': return 'Clear 1 line';
+      case 'bombs': return 'Set off 1 magnet bomb';
+      case 'shatter': return 'Knock 1 block off';
+      case 'chests': return 'Open 1 chest';
+      case 'prisms': return 'Set off 1 prism';
+      case 'color': return `Clear 1 ${c} block`;
+      case 'marks': return 'Clear 1 marked cell';
+      case 'stones': return 'Smash 1 stone';
+      case 'defuse': return 'Defuse 1 timer';
+    }
+  }
+  return t(`stage.g.${st.goal.kind}` as Key, { n: num(st.goal.n), c });
+};
 export const starRuleText = (st: StageDef) => t('stage.rule', { a: st.stars[0], b: st.stars[1] });
 
 // ---- 31~100: 장애물 챕터 ----

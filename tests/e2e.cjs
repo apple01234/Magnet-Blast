@@ -54,7 +54,7 @@ async function openGame(page, { tutorialDone = true } = {}) {
   const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
   const today = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
   // 버벅임 안내는 따로 검사한다 (헤드리스 렌더링은 느려서 다른 검사 중에 안내가 뜨지 않게)
-  await hook(page, 'setProfile', { langChosen: true, perfTipShown: true, login: { last: today, day: 1, total: 1 }, ...(tutorialDone ? { tutorialDone: true } : {}) });
+  await hook(page, 'setProfile', { langChosen: true, accountChosen: true, perfTipShown: true, login: { last: today, day: 1, total: 1 }, ...(tutorialDone ? { tutorialDone: true } : {}) });
   await hook(page, 'go', 'Title');
   await page.waitForTimeout(300);
 }
@@ -751,6 +751,8 @@ async function tutorial(browser) {
   const adPaused = () => page.evaluate(() => window.adsbygoogle && window.adsbygoogle.pauseAdRequests);
   await page.goto(URL);
   await clickButton(page, 'lang-en');
+  await waitFn(page, "mb => mb.button('authGuest') && mb.button('authGoogle')");
+  await clickButton(page, 'authGuest');
   await clickButton(page, 'play');
   await waitState(page, 's => s.tutorial && s.tray[0] === "dot0"');
   const lessonFrames = () => page.evaluate(() => window.__mbScene.tutorial.diagram.list
@@ -916,25 +918,37 @@ async function fakeAds(browser) {
     s.runStart = performance.now() - 19000;
     s.g.endGame();
   });
-  await waitFn(page, "mb => mb.texts().some((t) => t.startsWith('This week #'))");
+  await waitFn(page, "mb => mb.texts().includes('Continued run · not submitted to rankings')");
   const submits = fake.calls.filter(({ fn }) => fn === 'submit_score');
-  assert.strictEqual(submits.length, 2);
-  const firstSeconds = submits[0].body.p_seconds, secondSeconds = submits[1].body.p_seconds;
-  assert.ok(firstSeconds >= 42 && secondSeconds >= firstSeconds + 19 && secondSeconds < firstSeconds + 23);
-  console.log('  ✓ 이어하기 전후 실제 플레이 시간을 순위표에 합산');
+  assert.strictEqual(submits.length, 1, '이어하기한 판은 순위표에 제출하지 않음');
+  assert.ok(submits[0].body.p_seconds >= 42);
+  console.log('  ✓ 이어하기한 판은 순위표 미제출(안내 문구 표시)');
 
-  // 출석 보상 뒤 보상형 전면 광고 안내: 건너뛰면 그대로, 보면 같은 코인을 한 번 더
+  // 일일 도전은 광고 모드에서도 이어하기 버튼 없음
+  await hook(page, 'start', 'daily');
+  await waitState(page, 's => s.mode === "daily" && s.tray.length === 3');
+  await hook(page, 'setBoard', checker);
+  await hook(page, 'setScore', 500);
+  await hook(page, 'setTray', ['dot0', 'o20', 'o20']);
+  await mouseDrag(page, await hook(page, 'slot', 0), await hook(page, 'dropPoint', 0, 1, 0));
+  await waitState(page, 's => s.over');
+  assert.strictEqual(await hook(page, 'button', 'revive'), null, '일일 도전은 이어하기 없음');
+  console.log('  ✓ 일일 도전: 광고 이어하기 비활성');
+
+  // 출석 보상 뒤 보상형 전면 광고 안내: 자동 시작 없음(선택형), 건너뛰면 그대로, 보면 코인 한 번 더, 광고 제거 구매 시 미표시
   const checkIn = async () => {
-    await hook(page, 'setProfile', { login: { last: '', day: 0, total: 0 } });
+    await hook(page, 'setProfile', { removeAds: false, login: { last: '', day: 0, total: 0 } });
     await hook(page, 'go', 'Title');
     await waitFn(page, 'mb => mb.button("loginClaim")');
     const before = (await hook(page, 'profile')).coins;
     await clickButton(page, 'loginClaim');
     await waitFn(page, 'mb => mb.button("loginAd") && mb.button("loginSkip")');
-    assert.ok((await hook(page, 'texts')).includes('Watch ad: +30 (5)'), '보상과 남은 초를 보여 줌');
+    assert.ok((await hook(page, 'texts')).includes('Watch ad: +30'), '카운트다운 없이 보상 금액만 표시');
     return before;
   };
   let before = await checkIn();
+  await page.waitForTimeout(1500);
+  assert.strictEqual(await page.$('#fake-ad'), null, '자동으로 광고가 시작되지 않음');
   await clickButton(page, 'loginSkip');
   await waitFn(page, 'mb => !mb.button("loginSkip")');
   assert.strictEqual(await page.$('#fake-ad'), null, '건너뛰면 광고 없음');
@@ -944,7 +958,14 @@ async function fakeAds(browser) {
   await page.waitForSelector('#fake-ad');
   await waitFn(page, 'mb => !mb.button("loginAd")');
   assert.strictEqual((await hook(page, 'profile')).coins, before + 60, '광고를 보면 출석 코인 한 번 더');
-  console.log('  ✓ 출석 보상 뒤 보상형 전면 광고 안내(건너뛰기 / 보면 코인 한 번 더)');
+  await hook(page, 'setProfile', { removeAds: true, login: { last: '', day: 0, total: 0 } });
+  await hook(page, 'go', 'Title');
+  await waitFn(page, 'mb => mb.button("loginClaim")');
+  await clickButton(page, 'loginClaim');
+  await waitFn(page, 'mb => !mb.button("loginClaim")', 10000);
+  await page.waitForTimeout(400);
+  assert.strictEqual(await hook(page, 'button', 'loginAd'), null, '광고 제거 구매자에게는 출석 광고 안내 없음');
+  console.log('  ✓ 출석 보상 뒤 선택형 광고 안내(자동 시작 없음 / 건너뛰기 / 시청 / 광고 제거 시 미표시)');
   await ctx.close();
   return errors;
 }
@@ -1357,6 +1378,24 @@ async function cardLevels(browser) {
   assert.strictEqual(s.board[7], '......#.', '범위 밖은 그대로');
   assert.strictEqual(s.score, Math.round(50 * 9 * 1.3), `망치 9칸 × 50 × 1.3 = ${s.score}`);
   console.log('  ✓ 망치 Lv4: 3x3 범위, 카드 점수 +30%');
+
+  // 2-1) 일일 도전·타임어택은 순위 공정성을 위해 카드 레벨이 Lv1 로 고정된다
+  await hook(page, 'start', 'daily');
+  await waitState(page, 's => s.mode === "daily" && s.tray.length === 3');
+  await hook(page, 'setBoard', [EMPTY, '.###....', '.###....', '.###....', EMPTY, EMPTY, EMPTY, EMPTY]);
+  await use('hammer');
+  await waitState(page, 's => s.select');
+  await tapCell(page, 2, 2);
+  await idle(page);
+  s = await state(page);
+  assert.strictEqual(s.score, 50 * 4, `일일 도전 망치는 Lv1(2x2, 1.0x) = ${s.score}`);
+  assert.strictEqual(s.board[1][1], '#', 'Lv1 2x2 범위 밖 칸은 유지');
+  await hook(page, 'start', 'time');
+  await waitState(page, 's => s.mode === "time"');
+  assert.strictEqual(await page.evaluate(() => window.__mbScene.g.cardLevel('hammer')), 1, '타임어택도 카드 Lv1 고정');
+  await hook(page, 'start', 'normal');
+  await waitState(page, 's => s.mode === "normal" && s.tray.length === 3');
+  console.log('  ✓ 일일 도전·타임어택: 카드 Lv1 공정 고정');
 
   // 3) 줄 폭탄 Lv4: 줄 3개를 고른다
   await hook(page, 'setProfile', { cardXp: { bomb: 9 }, cardLv: { bomb: 4 } });
@@ -1800,6 +1839,20 @@ async function compassAndScience(browser) {
   assert.strictEqual(await page.evaluate(() => window.__mbScene.g.spinTo), null);
   console.log('  ✓ 나침반 미리 보기 = 실제 결과, 무작위 바늘은 숨김');
 
+  // 2-1) 척력(밀어내기) 미리 보기: 같은 극이 맞닿으면 밀림 방향·판 밖 깨짐(oob)을 보여 주고, 사슬로 막히면 제외
+  await hook(page, 'restart');
+  await hook(page, 'setBoard', [EMPTY, EMPTY, EMPTY, '.......n', EMPTY, EMPTY, EMPTY, EMPTY]);
+  await hook(page, 'setTray', ['dot0', 'dot0', 'dot0'], [[{ fixed: 'N' }]]);
+  const pushPred = await page.evaluate(() => window.__mbScene.g.compassPreview(window.__mbScene.g.tray[0], 6, 3));
+  const oobPush = pushPred.pushes.find((u) => u.dx === 1 && u.dy === 0);
+  const inPush = pushPred.pushes.find((u) => u.dx === -1 && u.dy === 0);
+  assert.ok(oobPush && oobPush.oob === true, `판 끝 N→N 밀어내기 oob=true (${JSON.stringify(pushPred.pushes)})`);
+  assert.ok(inPush && inPush.oob === false, `안쪽 반발 밀어내기 oob=false (${JSON.stringify(pushPred.pushes)})`);
+  await page.evaluate(() => { window.__mbScene.g.board[3][7].chain = true; });
+  const chainedPred = await page.evaluate(() => window.__mbScene.g.compassPreview(window.__mbScene.g.tray[0], 6, 3));
+  assert.ok(!chainedPred.pushes.some((u) => u.dx === 1 && u.dy === 0), '사슬 블록은 밀림 미리 보기에서 제외');
+  console.log('  ✓ 척력 미리 보기: 밀림 방향·판 밖 oob·사슬 제외');
+
   // 3) 자기 폭풍: 판의 바늘이 모두 무작위로 다시 돈다
   await hook(page, 'restart');
   await hook(page, 'setBoard', [EMPTY, '.0....4.', EMPTY, EMPTY, EMPTY, EMPTY, '.2......', EMPTY]);
@@ -1967,42 +2020,75 @@ async function improvements(browser) {
   assert.deepStrictEqual([prof.coins, prof.best, prof.skins, prof.skin, prof.totals.games, prof.settings.lang, prof.settings.bgm], [0, 0, ['classic'], 'classic', 0, 'en', 1]);
   console.log('  ✓ 깨진 저장은 백업에서 복구, 이상한 값은 그 칸만 정리');
 
-  // 3) 백업 코드: 복사 → 다른 기기(새 창)에서 입력하면 진행이 옮겨진다. 잘못된 코드는 거절
+  // 3) 구글 계정 연동 (백업 코드 대체): 첫 실행(언어 선택 직후) 2개 버튼(게스트 / 구글 연동)만 노출,
+  //    기존 구글 클라우드 기록이 있으면 구글 기록만 로드, 로그아웃(게스트 전환), 클라우드 데이터 삭제
   await hook(page, 'setProfile', { coins: 4321, skins: ['classic', 'neon'], skin: 'neon', best: 9876, nick: 'Mover' });
   await hook(page, 'go', 'Title');
   await clickButton(page, 'settings');
-  await clickButton(page, 'backupBtn');
-  await clickButton(page, 'backupCopy');
-  await waitFn(page, "mb => mb.texts().includes('Backup code copied')");
-  const code = await page.evaluate(() => navigator.clipboard.readText());
-  assert.match(code, /^MB1\.[A-Za-z0-9+/=]+\.[0-9a-z]+$/);
+  assert.strictEqual(await hook(page, 'button', 'rateBtn'), null, '웹 설정에서는 앱 평점 버튼 숨김');
+  assert.strictEqual(await hook(page, 'button', 'backupBtn'), null, '기존 백업 코드 버튼은 제거됨');
+  await clickButton(page, 'accountBtn');
+  await waitFn(page, "mb => mb.button('authGuest') && mb.button('authGoogle')");
   // Esc: 위 창부터 하나씩 닫는다
   await page.keyboard.press('Escape');
-  await waitFn(page, "mb => !mb.button('backupClose') && mb.button('settingsClose')");
+  await waitFn(page, "mb => !mb.button('accountClose') && mb.button('settingsClose')");
   await page.keyboard.press('Escape');
   await waitFn(page, "mb => !mb.button('settingsClose')");
   {
-    const ctx2 = await browser.newContext({ viewport: { width: 900, height: 900 } });
-    const page2 = await ctx2.newPage();
-    watchErrors(page2, errors);
-    await openGame(page2);
-    await clickButton(page2, 'settings');
-    await clickButton(page2, 'backupBtn');
-    const broken = code.slice(0, -1) + (code.endsWith('a') ? 'b' : 'a');
-    page2.once('dialog', (d) => d.accept(broken));
-    await clickButton(page2, 'backupRestore');
-    await waitFn(page2, "mb => mb.texts().includes(\"That code doesn't work\")");
-    assert.strictEqual((await hook(page2, 'profile')).coins, 0, '잘못된 코드는 진행을 바꾸지 않음');
-    page2.once('dialog', (d) => d.accept(`  ${code}\n`)); // 붙여 넣을 때 섞인 공백·줄바꿈은 무시
-    const nav = page2.waitForNavigation({ timeout: 15000 });
-    await clickButton(page2, 'backupRestore');
-    await nav;
-    await titleReady(page2);
-    const p2 = await hook(page2, 'profile');
-    assert.deepStrictEqual([p2.coins, p2.best, p2.skin, p2.nick, p2.langChosen, p2.rankId], [4321, 9876, 'neon', 'Mover', true, prof.rankId]);
-    await ctx2.close();
+    // 기기 A (?fakeauth=1): 첫 실행에서 언어 선택 → 직후 2개 선택창(게스트 / 구글) 확인 → 게스트로 시작 후 설정에서 구글 연동
+    const ctxA = await browser.newContext({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+    const pageA = await ctxA.newPage();
+    watchErrors(pageA, errors);
+    await pageA.goto(URL + '?fakeauth=1');
+    await titleReady(pageA);
+    await clickButton(pageA, 'lang-en');
+    await waitFn(pageA, "mb => mb.button('authGuest') && mb.button('authGoogle')");
+    assert.strictEqual(await pageA.$('input[type="email"], input[type="password"]'), null, '일반 이메일/비밀번호 입력창 없음');
+    await clickButton(pageA, 'authGuest');
+    await waitFn(pageA, "mb => !mb.button('authGuest') && mb.profile().accountChosen === true");
+    assert.strictEqual(await hook(pageA, 'authUser'), null, '게스트 선택 시 미연동');
+
+    await hook(pageA, 'setProfile', { coins: 4321, skins: ['classic', 'neon'], skin: 'neon', best: 9876, nick: 'Mover', tutorialDone: true, perfTipShown: true, login: { last: '2099-01-01', day: 1, total: 1 } });
+    await hook(pageA, 'go', 'Title');
+    await clickButton(pageA, 'settings');
+    await clickButton(pageA, 'accountBtn');
+    await clickButton(pageA, 'authGoogle');
+    await waitFn(pageA, "mb => !!mb.authUser() && mb.button('authSync') && mb.button('authSignOut') && mb.button('authDelete')");
+    const cloudMap = await hook(pageA, 'fakeCloud');
+    const savedDoc = cloudMap['fake-google-uid'];
+    assert.ok(savedDoc && savedDoc.profile.coins === 4321 && savedDoc.profile.skin === 'neon', '신규 구글 연동 시 클라우드 저장 생성');
+
+    // 로그아웃(게스트 전환) 확인
+    await clickButton(pageA, 'authSignOut');
+    await waitFn(pageA, "mb => !mb.authUser() && mb.button('authGoogle')");
+    await ctxA.close();
+
+    // 기기 B: 로컬 게스트 기록(코인 77, classic)이 있는 상태에서 같은 구글 계정 연동 → 구글 클라우드 기록만 불러옴
+    const ctxB = await browser.newContext({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+    const pageB = await ctxB.newPage();
+    watchErrors(pageB, errors);
+    await pageB.goto(URL + '?fakeauth=1');
+    await titleReady(pageB);
+    await hook(pageB, 'setFakeCloud', 'fake-google-uid', savedDoc);
+    await hook(pageB, 'setProfile', { langChosen: true, accountChosen: true, tutorialDone: true, perfTipShown: true, login: { last: '2099-01-01', day: 1, total: 1 }, coins: 77, skin: 'classic', best: 50, nick: 'LocalGuest' });
+    await hook(pageB, 'go', 'Title');
+    await clickButton(pageB, 'settings');
+    await clickButton(pageB, 'accountBtn');
+    await clickButton(pageB, 'authGoogle');
+    await waitFn(pageB, "mb => mb.profile().coins === 4321 && mb.profile().skin === 'neon'");
+    const pB = await hook(pageB, 'profile');
+    assert.deepStrictEqual([pB.coins, pB.best, pB.skin, pB.nick, pB.accountChosen], [4321, 9876, 'neon', 'Mover', true], '구글 기존 기록만 그대로 복원');
+    assert.strictEqual((await hook(pageB, 'theme')).id, 'neon', '복원된 스킨 테마 즉시 반영');
+
+    // 클라우드 데이터 삭제 (Play 정책 대응)
+    await clickButton(pageB, 'settings');
+    await clickButton(pageB, 'accountBtn');
+    await clickButton(pageB, 'authDelete');
+    await clickButton(pageB, 'authDeleteConfirm');
+    await waitFn(pageB, "mb => !mb.authUser() && !mb.fakeCloud()['fake-google-uid']");
+    await ctxB.close();
   }
-  console.log('  ✓ 백업 코드: 복사 → 새 기기에서 입력하면 코인·스킨·기록·순위표 이름 이전, 틀린 코드 거절, Esc 로 창 닫기');
+  console.log('  ✓ 구글 계정 연동(게스트 / 구글 2종, 기존 구글 기록 로드, 로그아웃, 클라우드 삭제, Esc 창 닫기)');
 
   // 4) Esc: 다른 화면은 타이틀로, 게임 중에는 일시정지 ↔ 이어 하기. 탭을 바꾸면 저절로 멈춘다
   await hook(page, 'go', 'Shop');
@@ -2035,7 +2121,8 @@ async function improvements(browser) {
   assert.strictEqual(prof.best, before.best + 5000, '나가도 최고 기록');
   assert.ok(prof.coins > before.coins, '나가도 코인');
   assert.strictEqual(prof.totals.games, before.totals.games + 1);
-  assert.strictEqual(await hook(page, 'button', 'overShare'), null, '공유 창이 없는 브라우저에는 공유 버튼 없음');
+  const hasShare = await page.evaluate(() => typeof navigator.share === 'function');
+  assert.strictEqual(Boolean(await hook(page, 'button', 'overShare')), hasShare, '공유 창 지원 여부에 따라 공유 버튼 노출');
   await clickButton(page, 'restart');
   await waitState(page, 's => !s.over && s.score === 0 && s.tray.length === 3');
   await page.keyboard.press('Escape');
@@ -2131,7 +2218,7 @@ async function improvements(browser) {
     watchErrors(p5, errors);
     await p5.goto(URL);
     await titleReady(p5);
-    await hook(p5, 'setProfile', { langChosen: true, tutorialDone: true, menuTourStep: -1 });
+    await hook(p5, 'setProfile', { langChosen: true, accountChosen: true, tutorialDone: true, menuTourStep: -1 });
     await hook(p5, 'start', 'normal');
     await waitState(p5, 's => s.tray.length === 3');
     await hook(p5, 'setTray', ['dot0', 'o20', 'i30']);
@@ -2180,7 +2267,7 @@ async function improvements(browser) {
   const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
   // 모든 테스트 창에서 순위표 요청을 가짜 서버로 (실제 순위표에 점수를 남기지 않게)
   const newContext = browser.newContext.bind(browser);
-  browser.newContext = async (o) => { const c = await newContext(o); await fake.attach(c); return c; };
+  browser.newContext = async (o) => { const c = await newContext({ locale: 'en-US', ...o }); await fake.attach(c); return c; };
   let failed = false;
   try {
     const skinSounds = await skinAudio(browser);

@@ -80,26 +80,20 @@ export function openLogin(scene: Phaser.Scene, onDone: () => void) {
   const btn = button(scene, 0, 222, 420, 84, t('login.claim'), take, { color: C.red, size: 30 }).setName('loginClaim');
   b.add(btn);
 
-  // 보상형 전면 광고 안내: 보상(코인 한 번 더)과 건너뛰기를 보여 주고 5초 뒤 저절로 광고를 띄운다 (AdMob 정책상 안내 화면 필수)
+  // 보상형 전면 광고 안내: 플레이어가 원할 때만 버튼을 눌러 광고를 보고 코인을 한 번 더 받는다 (자동 실행 없음)
   const offerAd = (coins: number) => {
     if (!m.layer.scene) return;
     btn.destroy();
-    let left = 5, started = false;
-    const cancel = () => { if (!started) { timer.remove(); finish(); } };
-    const adBtn = button(scene, -95, 222, 320, 84, t('login.adMore', { n: coins, s: left }), () => watch(), { color: C.red, size: 24 }).setName('loginAd');
+    let started = false;
+    const cancel = () => { if (!started) finish(); };
+    const adBtn = button(scene, -95, 222, 320, 84, t('login.adMore', { n: coins }), () => watch(), { color: C.red, size: 24 }).setName('loginAd');
     const skip = button(scene, 172, 222, 176, 84, t('login.skip'), cancel, { color: C.card, size: 24, sound: 'back' }).setName('loginSkip');
     b.add([adBtn, skip]);
     m.onBack(cancel);
-    const timer = scene.time.addEvent({ delay: 1000, repeat: left - 1, callback: () => {
-      left--;
-      if (left > 0) adBtn.setLabel(t('login.adMore', { n: coins, s: left }));
-      else watch();
-    } });
-    m.layer.once('destroy', () => timer.remove());
+    m.onOutside(cancel);
     const watch = async () => {
       if (started || !m.layer.scene) return;
       started = true;
-      timer.remove();
       adBtn.setEnabled(false);
       skip.setEnabled(false);
       if (await ads.showRewardedInterstitial(t('login.title'))) {

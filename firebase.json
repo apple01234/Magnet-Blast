@@ -1,0 +1,24 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json",
+    "database": "(default)",
+    "location": "asia-northeast3"
+  },
+  "auth": {
+    "providers": {
+      "anonymous": false,
+      "emailPassword": false,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Magnet Blast",
+        "supportEmail": "copycats0324@gmail.com",
+        "authorizedRedirectUris": [
+          "https://magnet-blast-51b71.firebaseapp.com/__/auth/handler",
+          "https://magnet-blast-fp.vercel.app",
+          "http://localhost:5173",
+          "http://localhost:4173"
+        ]
+      }
+    }
+  }
+}

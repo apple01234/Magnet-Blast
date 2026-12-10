@@ -12,7 +12,12 @@ export default defineConfig(({ mode }) => ({
     // 이름에 내용 해시가 붙는 JS 는 assets/js/ 에 모은다. vercel.json 이 이 폴더만 '바뀌지 않는 파일'로 오래 캐시한다
     rolldownOptions: {
       output: {
-        codeSplitting: { groups: [{ name: 'phaser', test: /node_modules[\\/]phaser[\\/]/ }] },
+        codeSplitting: {
+          groups: [
+            { name: 'phaser', test: /node_modules[\\/]phaser[\\/]/ },
+            { name: 'firebase', test: /node_modules[\\/](@?firebase)[\\/]/ },
+          ],
+        },
         entryFileNames: 'assets/js/[name]-[hash].js',
         chunkFileNames: 'assets/js/[name]-[hash].js',
       },

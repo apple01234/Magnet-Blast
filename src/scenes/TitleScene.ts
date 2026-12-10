@@ -3,16 +3,17 @@ import Phaser from 'phaser';
 import { profile, dailyToday, isMenuTourActive } from '../save';
 import { audio } from '../audio';
 import { ads, iap, closeWebTutorial, openWebTutorial } from '../monetization';
-import { ensureCellAtlas, CELL_IN_TEX } from '../textures';
+import { ensureCellAtlas, ensureSkin, CELL_IN_TEX } from '../textures';
 import { Backdrop } from '../backdrop';
-import { openSettings, openLanguage, shouldAskRate, openRatePrompt } from '../settings';
+import { openSettings, openLanguage, openAccountChoice, shouldAskRate, openRatePrompt } from '../settings';
+import { auth } from '../auth';
 import { openHelp } from '../help';
 import { APP_VERSION } from '../config';
 import { ACHIEVEMENTS } from '../achievements';
-import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView, inkBox, inkOn, modal } from '../ui';
+import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView, inkBox, inkOn, modal, applyTheme, toast } from '../ui';
 import { GOLD_HEX } from '../logic';
 import { totalStars } from './StageScene';
-import { t, type Key } from '../i18n';
+import { t, setLang, type Key } from '../i18n';
 import { flushPending } from '../ranking';
 import { missionsDone } from '../missions';
 import { thisWeek, WEEKLY_REWARD } from '../weekly';
@@ -50,7 +51,7 @@ export class TitleScene extends Phaser.Scene {
 
   constructor() { super('Title'); }
 
-  create(data: { menuTour?: boolean; checkRate?: boolean } = {}) {
+  create(data: { menuTour?: boolean; checkRate?: boolean; toast?: string } = {}) {
     this.sys.settings.data = {};
     if (data.menuTour) startMenuTour();
     closeWebTutorial();
@@ -77,7 +78,7 @@ export class TitleScene extends Phaser.Scene {
       openLanguage(this, redraw);
     };
 
-    const redraw = () => this.scene.restart();
+    const redraw = (toastMsg?: string) => this.scene.restart(toastMsg ? { toast: toastMsg } : {});
     const coins = coinPill(this, 110, 0, profile.coins).setName('titleCoins');
     const language = button(this, 565, 0, 84, 80, '', showLanguage, { color: C.blue, icon: 'globe', iconOnly: true }).setName('langOpen');
     const settings = button(this, 657, 0, 84, 80, '', () => {
@@ -185,12 +186,24 @@ export class TitleScene extends Phaser.Scene {
       root.add(target);
       root.add(text(this, x, 1186, label, 18, C.text, { font: BODY, bold: true, maxW: 128 }));
     });
-    // 처음 켰을 때 한 번 언어를 고르게 한다 (기본은 영어)
+    // 처음 켰을 때 언어 선택 → 직후 게스트/구글 계정 선택 (일반 로그인·회원가입 없음)
     root.add(text(this, 40, 1256, `v${APP_VERSION}`, 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    auth.onCloudLoaded(() => {
+      if (!this.sys.isActive()) return;
+      applyTheme(profile.skin);
+      setLang(profile.settings.lang);
+      ensureSkin(this, profile.skin);
+      audio.updateVolumes();
+      audio.music('title');
+      redraw();
+    });
+    this.events.once('shutdown', () => auth.onCloudLoaded(null));
     if (!profile.langChosen) showLanguage();
+    else if (!profile.accountChosen && !auth.isSignedIn()) openAccountChoice(this, redraw);
     else if (isMenuTourActive()) refreshGuide();
     else if (profile.tutorialDone && loginPending()) this.time.delayedCall(reduced() ? 0 : 350, () => openLogin(this, redraw));
     else if (data.checkRate && shouldAskRate()) this.time.delayedCall(reduced() ? 0 : 450, () => openRatePrompt(this));
+    if (data.toast) toast(this, data.toast, '', 'k-checkmark');
 
     audio.music('title');
     flushPending();

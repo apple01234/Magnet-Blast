@@ -47,3 +47,17 @@ export const ECONOMY = {
 export const RANKING = {
   url: 'https://magnet-blast-fp.vercel.app/api/rpc',
 };
+
+// Firebase 설정 (Authentication: Google 로그인 전용 + Cloud Firestore: 클라우드 저장).
+// 프로젝트 magnet-blast-51b71 웹 앱 공개 클라이언트 설정 (보안은 firestore.rules 와 승인 도메인이 담당).
+// 필요 시 VITE_FIREBASE_* 환경 변수로 덮어쓸 수 있다.
+const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
+export const FIREBASE_CONFIG = {
+  apiKey: env.VITE_FIREBASE_API_KEY || 'AIzaSyDHppe3VJHkMVUsQwlxgKVHgn9OAnJVpg0',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'magnet-blast-51b71.firebaseapp.com',
+  projectId: env.VITE_FIREBASE_PROJECT_ID || 'magnet-blast-51b71',
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || 'magnet-blast-51b71.firebasestorage.app',
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || '190014816714',
+  appId: env.VITE_FIREBASE_APP_ID || '1:190014816714:web:b5ef5a9ed1bbd668924f33',
+};
+export const hasFirebaseConfig = () => Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.appId);

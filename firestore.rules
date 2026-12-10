@@ -1,0 +1,324 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID of a Google-authenticated user)
+// Purpose: Single-document cloud save for Magnet Blast (Google Sign-In only;
+//          no anonymous auth, no email/password auth, no cross-user access).
+//
+// Top-level Fields:
+//   - v: int (required, must equal 1) - cloud save document schema version
+//   - profile: map (required, size <= 45, strict Profile schema below)
+//   - updatedAt: timestamp (required, must equal request.time / serverTimestamp())
+//   - clientUpdatedAt: int (required, > 0) - client Unix timestamp in ms
+//   - email: string | null (optional, if non-null size <= 320) - PII, owner-only
+//   - displayName: string | null (optional, if non-null size <= 120) - PII, owner-only
+//
+// Nested `profile` Map Fields (all keys restricted via hasOnly):
+//   Required:
+//     - v: int (== 1)
+//     - best: int (0 .. 100000000)
+//     - coins: int (0 .. 100000000)
+//     - skins: list (size 1 .. 50; first entry string 1 .. 32)
+//     - skin: string (size 1 .. 32)
+//     - settings: map (known audio/accessibility/language settings)
+//     - totals: map (known non-negative cumulative stat counters)
+//     - achievements: map (size <= 100)
+//     - stages: map (size <= 500)
+//     - cardXp: map (size <= 100)
+//     - cardLv: map (size <= 100)
+//     - rankId: string (size <= 128)
+//     - nick: string (size <= 32)
+//   Optional:
+//     - daily: map ({ date, best, plays, rewarded })
+//     - streak: map ({ last, count })
+//     - tutorialDone: bool
+//     - menuTourStep: int (-1 .. 100) | null
+//     - langChosen: bool
+//     - accountChosen: bool
+//     - removeAds: bool
+//     - gamesSinceAd: int (0 .. 1000000)
+//     - stageGamesSinceAd: int (0 .. 1000000)
+//     - rankPending: list (size <= 50)
+//     - timeBest: int (0 .. 100000000)
+//     - missions: map ({ date, progress, claimed, bonus, ids })
+//     - chapters: list (size <= 50)
+//     - login: map ({ last, day, total })
+//     - weekly: map ({ week, best, plays, rewarded })
+//     - zenBest: int (0 .. 100000000)
+//     - title: string (size <= 64)
+//     - rated: bool
+//     - ratePromptedAt: int (>= 0)
+//     - perfTipShown: bool
+//     - iapTx: list (size <= 50)
+//     - cloudUpdatedAt: int (>= 0) | null
+//
+// Access Pattern (src/auth.ts):
+//   - getDoc(doc(db, 'users', uid))    -> allow get (Google owner only)
+//   - collection list / queries        -> explicitly denied (no user enumeration)
+//   - setDoc(doc(db, 'users', uid), .) -> allow create, update (Google owner + full schema validator)
+//   - deleteDoc(doc(db, 'users', uid)) -> allow delete (Google owner; Play account deletion compliance)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request carries a valid Firebase Auth token
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user matches the target document UID
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // Check if the user signed in strictly via Google (blocks anonymous & email/password)
+    function isGoogleAuth() {
+      return isAuthenticated()
+        && 'firebase' in request.auth.token
+        && request.auth.token.firebase is map
+        && 'sign_in_provider' in request.auth.token.firebase
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    // Combined owner + Google sign-in provider authorization check
+    function isGoogleOwner(uid) {
+      return isGoogleAuth() && isOwner(uid);
+    }
+
+    // Validate optional field that may be omitted, null, or a bounded string
+    function isOptionalNullableString(data, field, maxLen) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // Validate optional field that may be omitted or a bounded string
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // Validate optional field that may be omitted or a bool
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    // Validate optional field that may be omitted or an int within [minVal, maxVal]
+    function isOptionalIntRange(data, field, minVal, maxVal) {
+      return !(field in data)
+        || (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    // Validate optional field that may be omitted or a non-negative number
+    function isOptionalNonNegNumber(data, field) {
+      return !(field in data)
+        || (data[field] is number && data[field] >= 0);
+    }
+
+    // Validate optional field that may be omitted or a bounded list
+    function isOptionalList(data, field, maxSize) {
+      return !(field in data)
+        || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update)
+    // ===============================================================
+
+    function isValidSettings(s) {
+      return s is map
+        && s.size() <= 8
+        && s.keys().hasOnly([
+          'bgm', 'sfx', 'vibrate', 'reduceMotion',
+          'lang', 'lefty', 'colorblind', 'lowSpec'
+        ])
+        && (!('bgm' in s) || (s.bgm is number && s.bgm >= 0 && s.bgm <= 1))
+        && (!('sfx' in s) || (s.sfx is number && s.sfx >= 0 && s.sfx <= 1))
+        && isOptionalBool(s, 'vibrate')
+        && isOptionalBool(s, 'reduceMotion')
+        && isOptionalString(s, 'lang', 16)
+        && isOptionalBool(s, 'lefty')
+        && isOptionalBool(s, 'colorblind')
+        && isOptionalBool(s, 'lowSpec');
+    }
+
+    function isValidTotals(t) {
+      return t is map
+        && t.size() <= 18
+        && t.keys().hasOnly([
+          'games', 'lines', 'bombs', 'shatter', 'cards', 'overloads',
+          'fevers', 'chests', 'prisms', 'allClears', 'ice', 'stones',
+          'defused', 'bosses', 'maxCombo', 'maxChain', 'bestHit', 'playMs'
+        ])
+        && isOptionalNonNegNumber(t, 'games')
+        && isOptionalNonNegNumber(t, 'lines')
+        && isOptionalNonNegNumber(t, 'bombs')
+        && isOptionalNonNegNumber(t, 'shatter')
+        && isOptionalNonNegNumber(t, 'cards')
+        && isOptionalNonNegNumber(t, 'overloads')
+        && isOptionalNonNegNumber(t, 'fevers')
+        && isOptionalNonNegNumber(t, 'chests')
+        && isOptionalNonNegNumber(t, 'prisms')
+        && isOptionalNonNegNumber(t, 'allClears')
+        && isOptionalNonNegNumber(t, 'ice')
+        && isOptionalNonNegNumber(t, 'stones')
+        && isOptionalNonNegNumber(t, 'defused')
+        && isOptionalNonNegNumber(t, 'bosses')
+        && isOptionalNonNegNumber(t, 'maxCombo')
+        && isOptionalNonNegNumber(t, 'maxChain')
+        && isOptionalNonNegNumber(t, 'bestHit')
+        && isOptionalNonNegNumber(t, 'playMs');
+    }
+
+    function isValidDaily(d) {
+      return d is map
+        && d.size() <= 4
+        && d.keys().hasOnly(['date', 'best', 'plays', 'rewarded'])
+        && isOptionalString(d, 'date', 16)
+        && isOptionalIntRange(d, 'best', 0, 100000000)
+        && isOptionalIntRange(d, 'plays', 0, 1000000)
+        && isOptionalBool(d, 'rewarded');
+    }
+
+    function isValidStreak(s) {
+      return s is map
+        && s.size() <= 2
+        && s.keys().hasOnly(['last', 'count'])
+        && isOptionalString(s, 'last', 16)
+        && isOptionalIntRange(s, 'count', 0, 100000);
+    }
+
+    function isValidMissions(m) {
+      return m is map
+        && m.size() <= 5
+        && m.keys().hasOnly(['date', 'progress', 'claimed', 'bonus', 'ids'])
+        && isOptionalString(m, 'date', 16)
+        && isOptionalList(m, 'progress', 10)
+        && isOptionalList(m, 'claimed', 10)
+        && isOptionalBool(m, 'bonus')
+        && (!('ids' in m) || m.ids == null || (m.ids is list && m.ids.size() <= 10));
+    }
+
+    function isValidLogin(l) {
+      return l is map
+        && l.size() <= 3
+        && l.keys().hasOnly(['last', 'day', 'total'])
+        && isOptionalString(l, 'last', 16)
+        && isOptionalIntRange(l, 'day', 0, 365)
+        && isOptionalIntRange(l, 'total', 0, 100000);
+    }
+
+    function isValidWeekly(w) {
+      return w is map
+        && w.size() <= 4
+        && w.keys().hasOnly(['week', 'best', 'plays', 'rewarded'])
+        && isOptionalString(w, 'week', 16)
+        && isOptionalIntRange(w, 'best', 0, 100000000)
+        && isOptionalIntRange(w, 'plays', 0, 1000000)
+        && isOptionalBool(w, 'rewarded');
+    }
+
+    function isValidProfile(p) {
+      return p is map
+        && p.size() <= 45
+        && p.keys().hasAll([
+          'v', 'best', 'coins', 'skins', 'skin', 'settings',
+          'totals', 'achievements', 'stages', 'cardXp', 'cardLv',
+          'rankId', 'nick'
+        ])
+        && p.keys().hasOnly([
+          'v', 'best', 'coins', 'skins', 'skin', 'settings',
+          'achievements', 'totals', 'daily', 'streak', 'tutorialDone',
+          'menuTourStep', 'langChosen', 'accountChosen', 'removeAds',
+          'gamesSinceAd', 'stageGamesSinceAd', 'rankId', 'nick',
+          'rankPending', 'cardXp', 'cardLv', 'timeBest', 'missions',
+          'stages', 'chapters', 'login', 'weekly', 'zenBest', 'title',
+          'rated', 'ratePromptedAt', 'perfTipShown', 'iapTx',
+          'cloudUpdatedAt'
+        ])
+        // Required fields
+        && p.v is int && p.v == 1
+        && p.best is int && p.best >= 0 && p.best <= 100000000
+        && p.coins is int && p.coins >= 0 && p.coins <= 100000000
+        && p.skins is list && p.skins.size() >= 1 && p.skins.size() <= 50
+        && p.skins[0] is string && p.skins[0].size() >= 1 && p.skins[0].size() <= 32
+        && p.skin is string && p.skin.size() >= 1 && p.skin.size() <= 32
+        && isValidSettings(p.settings)
+        && isValidTotals(p.totals)
+        && p.achievements is map && p.achievements.size() <= 100
+        && p.stages is map && p.stages.size() <= 500
+        && p.cardXp is map && p.cardXp.size() <= 100
+        && p.cardLv is map && p.cardLv.size() <= 100
+        && p.rankId is string && p.rankId.size() <= 128
+        && p.nick is string && p.nick.size() <= 32
+        // Optional fields
+        && (!('daily' in p) || isValidDaily(p.daily))
+        && (!('streak' in p) || isValidStreak(p.streak))
+        && isOptionalBool(p, 'tutorialDone')
+        && (!('menuTourStep' in p) || p.menuTourStep == null || (p.menuTourStep is int && p.menuTourStep >= -1 && p.menuTourStep <= 100))
+        && isOptionalBool(p, 'langChosen')
+        && isOptionalBool(p, 'accountChosen')
+        && isOptionalBool(p, 'removeAds')
+        && isOptionalIntRange(p, 'gamesSinceAd', 0, 1000000)
+        && isOptionalIntRange(p, 'stageGamesSinceAd', 0, 1000000)
+        && isOptionalList(p, 'rankPending', 50)
+        && isOptionalIntRange(p, 'timeBest', 0, 100000000)
+        && (!('missions' in p) || isValidMissions(p.missions))
+        && isOptionalList(p, 'chapters', 50)
+        && (!('login' in p) || isValidLogin(p.login))
+        && (!('weekly' in p) || isValidWeekly(p.weekly))
+        && isOptionalIntRange(p, 'zenBest', 0, 100000000)
+        && isOptionalString(p, 'title', 64)
+        && isOptionalBool(p, 'rated')
+        && (!('ratePromptedAt' in p) || (p.ratePromptedAt is int && p.ratePromptedAt >= 0))
+        && isOptionalBool(p, 'perfTipShown')
+        && isOptionalList(p, 'iapTx', 50)
+        && (!('cloudUpdatedAt' in p) || p.cloudUpdatedAt == null || (p.cloudUpdatedAt is int && p.cloudUpdatedAt >= 0));
+    }
+
+    function isValidUserSave(data) {
+      return data is map
+        && data.keys().hasAll(['v', 'profile', 'updatedAt', 'clientUpdatedAt'])
+        && data.keys().hasOnly(['v', 'profile', 'updatedAt', 'clientUpdatedAt', 'email', 'displayName'])
+        && data.v is int && data.v == 1
+        && data.updatedAt is timestamp && data.updatedAt == request.time
+        && data.clientUpdatedAt is int && data.clientUpdatedAt > 0
+        && isOptionalNullableString(data, 'email', 320)
+        && isOptionalNullableString(data, 'displayName', 120)
+        && isValidProfile(data.profile);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User cloud save document (strictly Google-authenticated owner only)
+    match /users/{uid} {
+      // Allow direct document get by Google owner only; disallow collection list
+      allow get: if isGoogleOwner(uid);
+      allow list: if false;
+
+      // Enforce full schema validation on BOTH create and update
+      allow create: if isGoogleOwner(uid) && isValidUserSave(request.resource.data);
+      allow update: if isGoogleOwner(uid) && isValidUserSave(request.resource.data);
+
+      // Required for Google Play account & cloud data deletion compliance
+      allow delete: if isGoogleOwner(uid);
+    }
+
+    // Default deny on all unmatched paths and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
