@@ -12,7 +12,28 @@
           "package_name": "com.magnetblast.game"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "190014816714-3d7id7g1985do1sbvs8ahetl0rmqueds.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.magnetblast.game",
+            "certificate_hash": "3fff4831e92193b0cd36d0b00d6a3f2888fdaf7d"
+          }
+        },
+        {
+          "client_id": "190014816714-iv2iau1sjida5l7gbeem7keik6kcmo4o.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.magnetblast.game",
+            "certificate_hash": "c24e1dc661a490b895a978da997589a0d2cc3327"
+          }
+        },
+        {
+          "client_id": "190014816714-k1pd6sj0k35h1q373l37g9g16n4gsrtp.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDfPzVOEBeNa81_A0uKOtivhGRupVqbkWI"
@@ -20,7 +41,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "190014816714-k1pd6sj0k35h1q373l37g9g16n4gsrtp.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
