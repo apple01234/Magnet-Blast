@@ -1,5 +1,5 @@
 // 앱 버전 (android/app/build.gradle 의 versionName 과 맞춘다)
-export const APP_VERSION = '1.0.2';
+export const APP_VERSION = '1.0.3';
 
 // 출시 전에 바꿀 값들.
 // 광고 ID: Android 는 실제 AdMob ID (앱 ID 는 AndroidManifest.xml 의 APPLICATION_ID).

@@ -8,6 +8,12 @@ const config: CapacitorConfig = {
   backgroundColor: '#f2ead8',
   android: { allowMixedContent: false },
   ios: { contentInset: 'never' },
+  plugins: {
+    SystemBars: {
+      insetsHandling: 'css',
+      initialViewportFitValueHint: 'cover',
+    },
+  },
 };
 
 export default config;

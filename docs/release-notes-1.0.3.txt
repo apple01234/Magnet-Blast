@@ -1,0 +1,70 @@
+<en-US>
+Magnet Blast v1.0.3
+• Full edge-to-edge display support across Android versions
+• Improved performance and lower memory usage with R8 optimization
+</en-US>
+<ko-KR>
+마그넷 블라스트 v1.0.3
+• 모든 안드로이드 버전에서 더 넓은 화면(Edge-to-Edge) 지원
+• R8 최적화 적용으로 앱 성능 향상 및 메모리 사용량 절감
+</ko-KR>
+<ja-JP>
+マグネットブラスト v1.0.3
+• すべてのAndroidバージョンでエッジツーエッジ表示に対応
+• R8最適化によりパフォーマンス向上とメモリ使用量を削減
+</ja-JP>
+<zh-CN>
+磁力爆破 v1.0.3
+• 全面适配各 Android 版本的全面屏（Edge-to-Edge）显示
+• 启用 R8 优化，提升性能并降低内存占用
+</zh-CN>
+<es-ES>
+Magnet Blast v1.0.3
+• Compatibilidad completa con pantalla de borde a borde en Android
+• Mejor rendimiento y menor uso de memoria con optimización R8
+</es-ES>
+<pt-BR>
+Magnet Blast v1.0.3
+• Suporte completo à tela de ponta a ponta no Android
+• Melhor desempenho e menor uso de memória com otimização R8
+</pt-BR>
+<fr-FR>
+Magnet Blast v1.0.3
+• Prise en charge complète de l'affichage bord à bord sur Android
+• Meilleures performances et consommation mémoire réduite grâce à R8
+</fr-FR>
+<it-IT>
+Magnet Blast v1.0.3
+• Supporto completo allo schermo edge-to-edge su Android
+• Prestazioni migliorate e minor uso di memoria con ottimizzazione R8
+</it-IT>
+<ru-RU>
+Magnet Blast v1.0.3
+• Полная поддержка полноэкранного режима Edge-to-Edge на Android
+• Повышена производительность и снижено потребление памяти благодаря R8
+</ru-RU>
+<id>
+Magnet Blast v1.0.3
+• Dukungan penuh layar tepi-ke-tepi (Edge-to-Edge) di Android
+• Performa lebih cepat dan penggunaan memori lebih hemat dengan optimasi R8
+</id>
+<hi-IN>
+मैग्नेट ब्लास्ट v1.0.3
+• सभी Android संस्करणों में पूर्ण एज-टू-एज डिस्प्ले समर्थन
+• R8 ऑप्टिमाइज़ेशन के साथ बेहतर प्रदर्शन और कम मेमोरी उपयोग
+</hi-IN>
+<bn-BD>
+ম্যাগনেট ব্লাস্ট v1.0.3
+• সব Android সংস্করণে পূর্ণ এজ-টু-এজ ডিসপ্লে সমর্থন
+• R8 অপ্টিমাইজেশনের মাধ্যমে দ্রুত পারফরম্যান্স ও কম মেমরি ব্যবহার
+</bn-BD>
+<ar>
+Magnet Blast v1.0.3
+• دعم كامل للعرض من الحافة إلى الحافة على جميع إصدارات Android
+• تحسين الأداء وتقليل استهلاك الذاكرة باستخدام تحسين R8
+</ar>
+<ur>
+Magnet Blast v1.0.3
+• تمام Android ورژنز پر مکمل ایج ٹو ایج ڈسپلے سپورٹ
+• R8 آپٹیمائزیشن کے ساتھ بہتر کارکردگی اور کم میموری کا استعمال
+</ur>

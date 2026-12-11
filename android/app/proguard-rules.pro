@@ -1,21 +1,25 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 optimization & keep rules for Magnet Blast (Capacitor 8 + AdMob + Cordova Purchase)
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep line numbers and annotations for Play Console crash deobfuscation & reflection
+-keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Main activity
+-keep public class com.magnetblast.game.MainActivity { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Capacitor WebView JS bridge & reflection-loaded plugins
+-keepclassmembers class com.getcapacitor.** {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep public class com.getcapacitor.community.admob.** { *; }
+-keep public class com.capacitorjs.plugins.** { *; }
+
+# Cordova & cordova-plugin-purchase (Google Play Billing)
+-keep public class cc.fovea.** { *; }
+-keep public class org.apache.cordova.** { *; }
+-keep public class * extends org.apache.cordova.CordovaPlugin { *; }
+
+# Prevent R8 failures on optional/compile-only references inside third-party plugins
+-dontwarn org.apache.cordova.**
+-dontwarn com.getcapacitor.community.admob.**
+-dontwarn javax.annotation.**
