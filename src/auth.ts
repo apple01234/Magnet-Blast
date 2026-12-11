@@ -97,6 +97,21 @@ let initialized = false;
 let syncTimer: number | null = null;
 let signingIn = false;
 let cloudLoadedCb: (() => void) | null = null;
+let lastErrorDetail = '';
+
+function errorCodeOf(e: unknown): string {
+  const obj = e as { code?: string; message?: string } | null | undefined;
+  const code = typeof obj?.code === 'string' && obj.code.trim() ? obj.code.trim() : '';
+  const msg = typeof obj?.message === 'string' && obj.message.trim() ? obj.message.trim() : '';
+  return code || msg || String(e || 'error');
+}
+
+function stageError(stage: string, e: unknown): Error & { code: string } {
+  const detail = `${stage}: ${errorCodeOf(e)}`;
+  const err = new Error(detail) as Error & { code: string };
+  err.code = detail;
+  return err;
+}
 
 function toAuthUser(u: import('firebase/auth').User): AuthUser {
   return {
@@ -129,15 +144,17 @@ async function writeCloudDoc(user: AuthUser): Promise<boolean> {
     return true;
   }
   const fb = await loadFirebase();
-  if (!fb || !fb.auth.currentUser || fb.auth.currentUser.uid !== user.uid) return false;
+  if (!fb || !fb.auth.currentUser || fb.auth.currentUser.uid !== user.uid) {
+    throw stageError('cloud-write', 'no-auth-user');
+  }
   const ref = fb.fsMod.doc(fb.db, 'users', user.uid);
   await fb.fsMod.setDoc(ref, {
     v: 1,
     profile: snapProfile,
     updatedAt: fb.fsMod.serverTimestamp(),
     clientUpdatedAt: now,
-    email: user.email || null,
-    displayName: user.displayName || null,
+    email: user.email ? user.email.slice(0, 320) : null,
+    displayName: user.displayName ? user.displayName.slice(0, 120) : null,
   });
   return true;
 }
@@ -164,15 +181,25 @@ async function readCloudDoc(user: AuthUser): Promise<CloudDoc | null> {
 
 // 로그인 완료 처리: 구글 클라우드에 기존 기록이 있으면 구글 기록만 그대로 불러오고, 처음 연동이면 현재 기록을 초기 클라우드 저장으로 올린다
 async function finishSignIn(user: AuthUser): Promise<{ source: 'cloud' | 'created'; user: AuthUser }> {
-  currentUser = user;
-  const remote = await readCloudDoc(user);
+  let remote: CloudDoc | null = null;
+  try {
+    remote = await readCloudDoc(user);
+  } catch (e) {
+    throw stageError('cloud-read', e);
+  }
   if (remote && applyProfileData(remote.profile)) {
     profile.cloudUpdatedAt = Math.max(remote.clientUpdatedAt || 0, profile.cloudUpdatedAt || 0);
     save({ skipCloud: true });
+    currentUser = user;
     return { source: 'cloud', user };
   }
   profile.accountChosen = true;
-  await writeCloudDoc(user);
+  try {
+    await writeCloudDoc(user);
+  } catch (e) {
+    throw stageError('cloud-write', e);
+  }
+  currentUser = user;
   return { source: 'created', user };
 }
 
@@ -189,8 +216,11 @@ export async function syncNow(): Promise<boolean> {
   if (!currentUser) return false;
   if (syncTimer !== null) { window.clearTimeout(syncTimer); syncTimer = null; }
   try {
-    return await writeCloudDoc(currentUser);
+    const ok = await writeCloudDoc(currentUser);
+    if (ok) lastErrorDetail = '';
+    return ok;
   } catch (e) {
+    lastErrorDetail = stageError('cloud-sync', e).code;
     console.error('cloud sync failed', e);
     return false;
   }
@@ -238,13 +268,13 @@ export async function initAuth(): Promise<void> {
   }
 
   fb.authMod.onAuthStateChanged(fb.auth, async (u) => {
+    if (signingIn) return;
     if (!isGoogleProviderUser(u)) {
       currentUser = null;
       return;
     }
     const au = toAuthUser(u!);
     currentUser = au;
-    if (signingIn) return;
     try {
       const remote = await readCloudDoc(au);
       if (remote && remote.clientUpdatedAt > profile.cloudUpdatedAt && applyProfileData(remote.profile)) {
@@ -300,11 +330,21 @@ export async function signInWithGoogle(): Promise<SignInResult> {
 
     let user: import('firebase/auth').User | null = null;
     if (Capacitor.isNativePlatform()) {
-      const nat = await nativeGoogleIdToken();
+      let nat: { idToken?: string; cancelled?: boolean };
+      try {
+        nat = await nativeGoogleIdToken();
+      } catch (e) {
+        if (isNativeCancelError(e)) return { ok: false, reason: 'cancelled' };
+        throw stageError('native-google', e);
+      }
       if (nat.cancelled || !nat.idToken) return { ok: false, reason: 'cancelled' };
-      const cred = fb.authMod.GoogleAuthProvider.credential(nat.idToken);
-      const res = await fb.authMod.signInWithCredential(fb.auth, cred);
-      user = res.user;
+      try {
+        const cred = fb.authMod.GoogleAuthProvider.credential(nat.idToken);
+        const res = await fb.authMod.signInWithCredential(fb.auth, cred);
+        user = res.user;
+      } catch (e) {
+        throw stageError('firebase-cred', e);
+      }
     } else {
       const provider = new fb.authMod.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
@@ -320,20 +360,29 @@ export async function signInWithGoogle(): Promise<SignInResult> {
           await fb.authMod.signInWithRedirect(fb.auth, provider);
           return { ok: false, reason: 'redirect' };
         }
-        throw e;
+        throw stageError('web-popup', e);
       }
     }
 
     if (!user) return { ok: false, reason: 'error', detail: 'no_user' };
-    const done = await finishSignIn(toAuthUser(user));
-    return { ok: true, ...done };
+    try {
+      const done = await finishSignIn(toAuthUser(user));
+      lastErrorDetail = '';
+      return { ok: true, ...done };
+    } catch (e) {
+      // 클라우드 읽기/쓰기가 실패한 경우 반쪽 연동 상태가 남지 않도록 인증을 되돌린다
+      currentUser = null;
+      await fb.authMod.signOut(fb.auth).catch(() => {});
+      throw e;
+    }
   } catch (e) {
-    const code = (e as { code?: string; message?: string })?.code ?? (e as Error)?.message ?? 'error';
+    const code = errorCodeOf(e);
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || isNativeCancelError(e)) {
       return { ok: false, reason: 'cancelled' };
     }
+    lastErrorDetail = code;
     console.error('google sign-in failed', e);
-    return { ok: false, reason: 'error', detail: String(code) };
+    return { ok: false, reason: 'error', detail: code };
   } finally {
     signingIn = false;
   }
@@ -404,6 +453,7 @@ export async function deleteCloudAccount(): Promise<boolean> {
     save({ skipCloud: true });
     return true;
   } catch (e) {
+    lastErrorDetail = stageError('cloud-delete', e).code;
     console.error('delete cloud account failed', e);
     return false;
   }
@@ -414,6 +464,7 @@ export const auth = {
   user: () => currentUser,
   isSignedIn: () => !!currentUser,
   isConfigured: () => isFakeAuth() || hasFirebaseConfig(),
+  lastError: () => lastErrorDetail,
   signInWithGoogle,
   signOutGoogle,
   deleteCloudAccount,

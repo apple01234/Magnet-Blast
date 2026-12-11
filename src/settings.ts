@@ -128,6 +128,8 @@ export function openAccountChoice(scene: Phaser.Scene, onDone: (toastMsg?: strin
   const b = m.box;
   b.add(text(scene, 0, -186, t('auth.startTitle'), 42, C.text, { maxW: 520 }));
   b.add(text(scene, 0, -86, t('auth.startSub'), 22, C.dim, { font: BODY, bold: true, wrap: 510, maxW: 510, lineSpacing: 8 }));
+  const errTxt = text(scene, 0, 228, '', 17, C.redS, { font: BODY, bold: true, maxW: 520 });
+  b.add(errTxt);
   let busy = false;
   const pickGuest = () => {
     if (busy) return;
@@ -139,12 +141,18 @@ export function openAccountChoice(scene: Phaser.Scene, onDone: (toastMsg?: strin
   const pickGoogle = async () => {
     if (busy) return;
     busy = true;
+    errTxt.setText('');
     const res = await auth.signInWithGoogle();
     busy = false;
     if (!scene.sys.isActive()) return;
     if (!res.ok) {
       if (res.reason === 'not_configured') toast(scene, t('toast.authSetup'), '', 'k-information');
-      else if (res.reason !== 'cancelled' && res.reason !== 'redirect') { audio.ui('error'); toast(scene, t('toast.authFail'), (res.detail ?? '').slice(0, 48), 'k-cross'); }
+      else if (res.reason !== 'cancelled' && res.reason !== 'redirect') {
+        const detail = (res.detail ?? '').slice(0, 64);
+        errTxt.setText(detail);
+        audio.ui('error');
+        toast(scene, t('toast.authFail'), detail, 'k-cross');
+      }
       return;
     }
     let toastMsg: string | undefined;
@@ -174,6 +182,8 @@ export function openAccount(scene: Phaser.Scene, onRefresh: (toastMsg?: string) 
     b.add(text(scene, 0, -218, t('auth.title'), 44, C.text, { maxW: 520 }));
     b.add(text(scene, 0, -158, t('auth.statusGuest'), 22, C.redS, { font: BODY, bold: true, maxW: 500 }));
     b.add(text(scene, 0, -82, t('auth.guestSub'), 21, C.dim, { font: BODY, bold: true, wrap: 510, maxW: 510, lineSpacing: 7 }));
+    const errTxt = text(scene, 0, 180, '', 17, C.redS, { font: BODY, bold: true, maxW: 520 });
+    b.add(errTxt);
     let busy = false;
     const stayGuest = () => {
       if (busy) return;
@@ -184,12 +194,18 @@ export function openAccount(scene: Phaser.Scene, onRefresh: (toastMsg?: string) 
     const linkGoogle = async () => {
       if (busy) return;
       busy = true;
+      errTxt.setText('');
       const res = await auth.signInWithGoogle();
       busy = false;
       if (!scene.sys.isActive()) return;
       if (!res.ok) {
         if (res.reason === 'not_configured') toast(scene, t('toast.authSetup'), '', 'k-information');
-        else if (res.reason !== 'cancelled' && res.reason !== 'redirect') { audio.ui('error'); toast(scene, t('toast.authFail'), '', 'k-cross'); }
+        else if (res.reason !== 'cancelled' && res.reason !== 'redirect') {
+          const detail = (res.detail ?? '').slice(0, 64);
+          errTxt.setText(detail);
+          audio.ui('error');
+          toast(scene, t('toast.authFail'), detail, 'k-cross');
+        }
         return;
       }
       if (res.source === 'cloud') {
@@ -216,15 +232,23 @@ export function openAccount(scene: Phaser.Scene, onRefresh: (toastMsg?: string) 
   b.add(text(scene, 0, -234, t('auth.title'), 44, C.text, { maxW: 520 }));
   b.add(text(scene, 0, -168, t('auth.statusGoogle'), 24, C.blueS, { font: BODY, bold: true, maxW: 500 }));
   b.add(text(scene, 0, -118, user.email || user.displayName || user.uid, 22, C.dim, { font: BODY, bold: true, maxW: 520 }));
+  const errTxt = text(scene, 0, 198, '', 17, C.redS, { font: BODY, bold: true, maxW: 520 });
+  b.add(errTxt);
   let busy = false;
   const doSync = async () => {
     if (busy) return;
     busy = true;
+    errTxt.setText('');
     const ok = await auth.syncNow();
     busy = false;
     if (!scene.sys.isActive()) return;
     if (ok) toast(scene, t('toast.authSynced'), '', 'k-checkmark');
-    else { audio.ui('error'); toast(scene, t('toast.authFail'), '', 'k-cross'); }
+    else {
+      const detail = auth.lastError().slice(0, 64);
+      errTxt.setText(detail);
+      audio.ui('error');
+      toast(scene, t('toast.authFail'), detail, 'k-cross');
+    }
   };
   const doSignOut = async () => {
     if (busy) return;
@@ -257,8 +281,10 @@ export function openAccount(scene: Phaser.Scene, onRefresh: (toastMsg?: string) 
         m.close();
         openAccount(scene, onRefresh);
       } else {
+        const detail = auth.lastError().slice(0, 64);
+        errTxt.setText(detail);
         audio.ui('error');
-        toast(scene, t('toast.authFail'), '', 'k-cross');
+        toast(scene, t('toast.authFail'), detail, 'k-cross');
       }
     }, { color: C.red, size: 24 }).setName('authDeleteConfirm'));
   };

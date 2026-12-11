@@ -216,10 +216,99 @@ export function save(opts: { skipCloud?: boolean } = {}) {
   if (!opts.skipCloud) cloudSaveHook?.();
 }
 
-// 클라우드 저장용 스냅샷 (미전송 순위표 큐 제외, 정수·필드 정리 상태)
+// 클라우드 저장용 스냅샷 (미전송 순위표 큐 제외, firestore.rules 스키마에 맞춘 엄격한 정리)
+const clampInt = (v: unknown, d: number, min: number, max: number) => {
+  const n = typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : d;
+  return Math.max(min, Math.min(max, n));
+};
+const capEntries = <T>(m: Record<string, T>, max: number): Record<string, T> => {
+  const entries = Object.entries(m);
+  return entries.length <= max ? m : Object.fromEntries(entries.slice(0, max));
+};
 export function exportProfileData(): Profile {
-  const copy = JSON.parse(JSON.stringify({ ...profile, rankPending: [] })) as Profile;
-  return sanitize(copy, fresh());
+  const base = fresh();
+  const s = sanitize(JSON.parse(JSON.stringify({ ...profile, rankPending: [] })) as Profile, base);
+  const skins = s.skins.map((x) => String(x).slice(0, 32)).filter((x) => x.length > 0).slice(0, 50);
+  if (!skins.length) skins.push('classic');
+  const skin = skins.includes(s.skin) ? s.skin : skins[0];
+  const m = s.missions;
+  const missions: MissionState = {
+    date: String(m.date ?? '').slice(0, 16),
+    progress: Array.isArray(m.progress) ? m.progress.slice(0, 10) : [0, 0, 0],
+    claimed: Array.isArray(m.claimed) ? m.claimed.slice(0, 10).map(Boolean) : [false, false, false],
+    bonus: Boolean(m.bonus),
+  };
+  if (Array.isArray(m.ids)) missions.ids = m.ids.slice(0, 10).map((x) => String(x));
+  return {
+    v: 1,
+    best: clampInt(s.best, 0, 0, 100_000_000),
+    coins: clampInt(s.coins, 0, 0, 100_000_000),
+    skins,
+    skin,
+    settings: {
+      bgm: Math.max(0, Math.min(1, num(s.settings.bgm, base.settings.bgm))),
+      sfx: Math.max(0, Math.min(1, num(s.settings.sfx, base.settings.sfx))),
+      vibrate: Boolean(s.settings.vibrate),
+      reduceMotion: Boolean(s.settings.reduceMotion),
+      lang: String(s.settings.lang || 'en').slice(0, 16),
+      lefty: Boolean(s.settings.lefty),
+      colorblind: Boolean(s.settings.colorblind),
+      lowSpec: Boolean(s.settings.lowSpec),
+    },
+    achievements: capEntries(s.achievements, 100),
+    totals: {
+      games: num(s.totals.games, 0), lines: num(s.totals.lines, 0), bombs: num(s.totals.bombs, 0),
+      shatter: num(s.totals.shatter, 0), cards: num(s.totals.cards, 0), overloads: num(s.totals.overloads, 0),
+      fevers: num(s.totals.fevers, 0), chests: num(s.totals.chests, 0), prisms: num(s.totals.prisms, 0),
+      allClears: num(s.totals.allClears, 0), ice: num(s.totals.ice, 0), stones: num(s.totals.stones, 0),
+      defused: num(s.totals.defused, 0), bosses: num(s.totals.bosses, 0), maxCombo: num(s.totals.maxCombo, 0),
+      maxChain: num(s.totals.maxChain, 0), bestHit: num(s.totals.bestHit, 0), playMs: num(s.totals.playMs, 0),
+    },
+    daily: {
+      date: String(s.daily?.date ?? '').slice(0, 16),
+      best: clampInt(s.daily?.best, 0, 0, 100_000_000),
+      plays: clampInt(s.daily?.plays, 0, 0, 1_000_000),
+      rewarded: Boolean(s.daily?.rewarded),
+    },
+    streak: {
+      last: String(s.streak?.last ?? '').slice(0, 16),
+      count: clampInt(s.streak?.count, 0, 0, 100_000),
+    },
+    tutorialDone: Boolean(s.tutorialDone),
+    menuTourStep: s.menuTourStep === null || s.menuTourStep === undefined ? null : clampInt(s.menuTourStep, -1, -1, 100),
+    langChosen: Boolean(s.langChosen),
+    accountChosen: Boolean(s.accountChosen),
+    removeAds: Boolean(s.removeAds),
+    gamesSinceAd: clampInt(s.gamesSinceAd, 0, 0, 1_000_000),
+    stageGamesSinceAd: clampInt(s.stageGamesSinceAd, 0, 0, 1_000_000),
+    rankId: String(s.rankId ?? '').slice(0, 128),
+    nick: String(s.nick ?? '').slice(0, 32),
+    rankPending: [],
+    cardXp: capEntries(s.cardXp, 100),
+    cardLv: capEntries(s.cardLv, 100),
+    timeBest: clampInt(s.timeBest, 0, 0, 100_000_000),
+    missions,
+    stages: capEntries(s.stages, 500),
+    chapters: s.chapters.slice(0, 50),
+    login: {
+      last: String(s.login?.last ?? '').slice(0, 16),
+      day: clampInt(s.login?.day, 0, 0, 365),
+      total: clampInt(s.login?.total, 0, 0, 100_000),
+    },
+    weekly: {
+      week: String(s.weekly?.week ?? '').slice(0, 16),
+      best: clampInt(s.weekly?.best, 0, 0, 100_000_000),
+      plays: clampInt(s.weekly?.plays, 0, 0, 1_000_000),
+      rewarded: Boolean(s.weekly?.rewarded),
+    },
+    zenBest: clampInt(s.zenBest, 0, 0, 100_000_000),
+    title: String(s.title ?? '').slice(0, 64),
+    rated: Boolean(s.rated),
+    ratePromptedAt: clampInt(s.ratePromptedAt, 0, 0, Number.MAX_SAFE_INTEGER),
+    perfTipShown: Boolean(s.perfTipShown),
+    iapTx: s.iapTx.slice(0, 50),
+    cloudUpdatedAt: clampInt(s.cloudUpdatedAt, 0, 0, Number.MAX_SAFE_INTEGER),
+  };
 }
 
 // 구글 클라우드에서 불러온 프로필을 현재 기기에 적용한다
