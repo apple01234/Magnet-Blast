@@ -1,0 +1,56 @@
+<en-US>
+Magnet Blast v1.0.4
+• Fixed Google Sign-In on Android using native Google account sign-in
+</en-US>
+<ko-KR>
+마그넷 블라스트 v1.0.4
+• 안드로이드 앱에서 네이티브 구글 계정 로그인이 정상 동작하도록 수정
+</ko-KR>
+<ja-JP>
+マグネットブラスト v1.0.4
+• AndroidアプリでのGoogleログインをネイティブ認証に修正
+</ja-JP>
+<zh-CN>
+磁力爆破 v1.0.4
+• 修复 Android 应用中的 Google 登录问题，改用原生 Google 账号登录
+</zh-CN>
+<es-ES>
+Magnet Blast v1.0.4
+• Corrección del inicio de sesión con Google en Android mediante acceso nativo
+</es-ES>
+<pt-BR>
+Magnet Blast v1.0.4
+• Corrigido o login com Google no Android usando autenticação nativa
+</pt-BR>
+<fr-FR>
+Magnet Blast v1.0.4
+• Correction de la connexion Google sur Android via l'authentification native
+</fr-FR>
+<it-IT>
+Magnet Blast v1.0.4
+• Risolto l'accesso Google su Android tramite autenticazione nativa
+</it-IT>
+<ru-RU>
+Magnet Blast v1.0.4
+• Исправлен вход через Google на Android с использованием нативной авторизации
+</ru-RU>
+<id>
+Magnet Blast v1.0.4
+• Memperbaiki login Google di Android menggunakan autentikasi Google native
+</id>
+<hi-IN>
+मैग्नेट ब्लास्ट v1.0.4
+• Android ऐप में नेटिव Google साइन-इन के साथ Google लॉगिन समस्या ठीक की गई
+</hi-IN>
+<bn-BD>
+ম্যাগনেট ব্লাস্ট v1.0.4
+• Android অ্যাপে নেটিভ Google সাইন-ইন যুক্ত করে Google লগইন সমস্যা সমাধান করা হয়েছে
+</bn-BD>
+<ar>
+Magnet Blast v1.0.4
+• إصلاح تسجيل الدخول بحساب Google على Android باستخدام المصادقة الأصلية
+</ar>
+<ur>
+Magnet Blast v1.0.4
+• Android ایپ میں نیٹو Google سائن ان کے ساتھ Google لاگ ان کا مسئلہ حل کر دیا گیا
+</ur>

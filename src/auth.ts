@@ -258,6 +258,32 @@ export async function initAuth(): Promise<void> {
   });
 }
 
+function isNativeCancelError(e: unknown): boolean {
+  const raw = String((e as { code?: string; message?: string })?.code ?? (e as Error)?.message ?? e ?? '').toLowerCase();
+  return raw.includes('cancel') || raw.includes('12501') || raw.includes('user_canceled');
+}
+
+// Android/iOS 네이티브 Google 로그인(@capacitor-firebase/authentication):
+// Credential Manager(기본) 실패 시 구형 기기 호환을 위해 GoogleSignInClient 로 한 번 더 시도한다
+async function nativeGoogleIdToken(): Promise<{ idToken?: string; cancelled?: boolean }> {
+  const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+  try {
+    const res = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: true });
+    if (res?.credential?.idToken) return { idToken: res.credential.idToken };
+  } catch (e) {
+    if (isNativeCancelError(e)) return { cancelled: true };
+    // Credential Manager 미지원/오류 시 레거시 Google Sign-In 인텐트로 폴백
+    try {
+      const fallback = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
+      if (fallback?.credential?.idToken) return { idToken: fallback.credential.idToken };
+    } catch (e2) {
+      if (isNativeCancelError(e2)) return { cancelled: true };
+      throw e2;
+    }
+  }
+  return { cancelled: true };
+}
+
 export async function signInWithGoogle(): Promise<SignInResult> {
   if (signingIn) return { ok: false, reason: 'cancelled' };
   signingIn = true;
@@ -272,23 +298,16 @@ export async function signInWithGoogle(): Promise<SignInResult> {
     const fb = await loadFirebase();
     if (!fb) return { ok: false, reason: 'not_configured' };
 
-    const provider = new fb.authMod.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-
-    // Android/iOS 네이티브 앱에 @capacitor-firebase/authentication 플러그인이 설치돼 있으면 네이티브 Google 로그인을 우선 사용
-    const nativePlugin = Capacitor.isNativePlatform()
-      ? (Capacitor as unknown as { Plugins?: { FirebaseAuthentication?: { signInWithGoogle: () => Promise<{ credential?: { idToken?: string } }> } } }).Plugins?.FirebaseAuthentication
-      : undefined;
-
     let user: import('firebase/auth').User | null = null;
-    if (nativePlugin?.signInWithGoogle) {
-      const nat = await nativePlugin.signInWithGoogle();
-      const idToken = nat?.credential?.idToken;
-      if (!idToken) return { ok: false, reason: 'cancelled' };
-      const cred = fb.authMod.GoogleAuthProvider.credential(idToken);
+    if (Capacitor.isNativePlatform()) {
+      const nat = await nativeGoogleIdToken();
+      if (nat.cancelled || !nat.idToken) return { ok: false, reason: 'cancelled' };
+      const cred = fb.authMod.GoogleAuthProvider.credential(nat.idToken);
       const res = await fb.authMod.signInWithCredential(fb.auth, cred);
       user = res.user;
     } else {
+      const provider = new fb.authMod.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
       try {
         const res = await fb.authMod.signInWithPopup(fb.auth, provider);
         user = res.user;
@@ -310,7 +329,7 @@ export async function signInWithGoogle(): Promise<SignInResult> {
     return { ok: true, ...done };
   } catch (e) {
     const code = (e as { code?: string; message?: string })?.code ?? (e as Error)?.message ?? 'error';
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || isNativeCancelError(e)) {
       return { ok: false, reason: 'cancelled' };
     }
     console.error('google sign-in failed', e);
@@ -329,6 +348,9 @@ export async function signOutGoogle(): Promise<void> {
   }
   const fb = await loadFirebase();
   currentUser = null;
+  if (Capacitor.isNativePlatform()) {
+    await import('@capacitor-firebase/authentication').then(({ FirebaseAuthentication }) => FirebaseAuthentication.signOut()).catch(() => {});
+  }
   if (fb) await fb.authMod.signOut(fb.auth).catch(() => {});
 }
 
@@ -356,13 +378,26 @@ export async function deleteCloudAccount(): Promise<boolean> {
     } catch (e) {
       const code = (e as { code?: string })?.code ?? '';
       if (code === 'auth/requires-recent-login') {
-        const provider = new fb.authMod.GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: 'select_account' });
-        await fb.authMod.reauthenticateWithPopup(fb.auth.currentUser, provider);
-        await fb.authMod.deleteUser(fb.auth.currentUser);
+        if (Capacitor.isNativePlatform()) {
+          const nat = await nativeGoogleIdToken();
+          if (nat.idToken) {
+            await fb.authMod.reauthenticateWithCredential(fb.auth.currentUser, fb.authMod.GoogleAuthProvider.credential(nat.idToken));
+            await fb.authMod.deleteUser(fb.auth.currentUser);
+          } else {
+            await fb.authMod.signOut(fb.auth).catch(() => {});
+          }
+        } else {
+          const provider = new fb.authMod.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
+          await fb.authMod.reauthenticateWithPopup(fb.auth.currentUser, provider);
+          await fb.authMod.deleteUser(fb.auth.currentUser);
+        }
       } else {
         await fb.authMod.signOut(fb.auth).catch(() => {});
       }
+    }
+    if (Capacitor.isNativePlatform()) {
+      await import('@capacitor-firebase/authentication').then(({ FirebaseAuthentication }) => FirebaseAuthentication.signOut()).catch(() => {});
     }
     currentUser = null;
     profile.cloudUpdatedAt = 0;

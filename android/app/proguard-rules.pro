@@ -13,6 +13,10 @@
 }
 -keep public class com.getcapacitor.community.admob.** { *; }
 -keep public class com.capacitorjs.plugins.** { *; }
+-keep public class io.capawesome.capacitorjs.plugins.firebase.authentication.** { *; }
+-keep public class androidx.credentials.** { *; }
+-keep public class com.google.android.libraries.identity.googleid.** { *; }
+-keep public class com.google.android.gms.auth.** { *; }
 
 # Cordova & cordova-plugin-purchase (Google Play Billing)
 -keep public class cc.fovea.** { *; }
@@ -22,4 +26,5 @@
 # Prevent R8 failures on optional/compile-only references inside third-party plugins
 -dontwarn org.apache.cordova.**
 -dontwarn com.getcapacitor.community.admob.**
+-dontwarn com.facebook.**
 -dontwarn javax.annotation.**

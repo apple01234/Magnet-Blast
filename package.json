@@ -18,12 +18,13 @@
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.4.2",
+    "@capacitor-firebase/authentication": "^8.7.0",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.2",
     "@capacitor/haptics": "^8.0.2",
     "@vercel/analytics": "^2.0.1",
     "cordova-plugin-purchase": "^13.20.0",
-    "firebase": "^13.5.0",
+    "firebase": "^12.19.0",
     "pg": "^8.23.1",
     "phaser": "^4.2.1"
   },

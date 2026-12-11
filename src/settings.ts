@@ -144,7 +144,7 @@ export function openAccountChoice(scene: Phaser.Scene, onDone: (toastMsg?: strin
     if (!scene.sys.isActive()) return;
     if (!res.ok) {
       if (res.reason === 'not_configured') toast(scene, t('toast.authSetup'), '', 'k-information');
-      else if (res.reason !== 'cancelled' && res.reason !== 'redirect') { audio.ui('error'); toast(scene, t('toast.authFail'), '', 'k-cross'); }
+      else if (res.reason !== 'cancelled' && res.reason !== 'redirect') { audio.ui('error'); toast(scene, t('toast.authFail'), (res.detail ?? '').slice(0, 48), 'k-cross'); }
       return;
     }
     let toastMsg: string | undefined;
