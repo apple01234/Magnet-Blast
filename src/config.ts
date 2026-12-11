@@ -1,5 +1,5 @@
 // 앱 버전 (android/app/build.gradle 의 versionName 과 맞춘다)
-export const APP_VERSION = '1.0.4';
+export const APP_VERSION = '1.0.5';
 
 // 출시 전에 바꿀 값들.
 // 광고 ID: Android 는 실제 AdMob ID (앱 ID 는 AndroidManifest.xml 의 APPLICATION_ID).
@@ -30,7 +30,7 @@ export const SITE_URL = 'https://magnet-blast-fp.vercel.app/'; // 점수 공유 
 // 스토어(Google Play Console / App Store Connect)에 같은 ID로 인앱 상품을 등록해야 한다
 export const IAP_PRODUCTS = {
   removeAds: { id: 'remove_ads', type: 'non-consumable', fallbackPrice: '$2.99' },
-  coins1000: { id: 'coins_1000', type: 'consumable', fallbackPrice: '$1.99', coins: 5000 }, // 상품 ID 는 Play 에 등록된 그대로 둔다 (코인 5,000개 · US$1.99)
+  coins5000: { id: 'coins_5000', type: 'consumable', fallbackPrice: '$1.99', coins: 5000 }, // 코인 5,000개 · US$1.99
 } as const;
 
 export const ECONOMY = {

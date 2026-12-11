@@ -111,7 +111,7 @@ export class ShopScene extends Phaser.Scene {
     this.root.add(text(this, DW / 2, y - 66, t('shop.buy'), 24, C.dim));
     let busyNoAds = false, busyCoins = false;
     const noAdsLabel = () => (profile.removeAds ? t('shop.adsRemoved') : t('shop.removeAds', { price: iap.price('removeAds') }));
-    const coinsLabel = () => t('shop.coins', { price: iap.price('coins1000') });
+    const coinsLabel = () => t('shop.coins', { price: iap.price('coins5000') });
     const noAds = button(this, DW / 2 - 165, y, 300, 80, noAdsLabel(), async () => {
       if (profile.removeAds || busyNoAds) return;
       busyNoAds = true;
@@ -127,7 +127,7 @@ export class ShopScene extends Phaser.Scene {
       if (busyCoins) return;
       busyCoins = true;
       coins.setLabel(t('shop.processing')).setEnabled(false);
-      const res = await iap.buy('coins1000');
+      const res = await iap.buy('coins5000');
       busyCoins = false;
       if (!coins.scene) return;
       if (res === 'error') toast(this, t('toast.purchaseFail'), t('toast.purchaseFailSub'), 'k-cross');

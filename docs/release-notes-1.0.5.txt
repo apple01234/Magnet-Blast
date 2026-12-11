@@ -1,0 +1,56 @@
+<en-US>
+Magnet Blast v1.0.5
+• Fixed an issue where the 5,000 Coins pack purchase could fail to open
+</en-US>
+<ko-KR>
+마그넷 블라스트 v1.0.5
+• 상점의 코인 5,000개 결제가 열리지 않던 버그 수정
+</ko-KR>
+<ja-JP>
+マグネットブラスト v1.0.5
+• ショップの5,000コインパック購入が開けない不具合を修正
+</ja-JP>
+<zh-CN>
+磁力爆破 v1.0.5
+• 修复商店中 5,000 金币礼包无法发起购买的问题
+</zh-CN>
+<es-ES>
+Magnet Blast v1.0.5
+• Se corrigió un error que impedía iniciar la compra del paquete de 5,000 monedas
+</es-ES>
+<pt-BR>
+Magnet Blast v1.0.5
+• Corrigido um erro que impedia abrir a compra do pacote de 5.000 moedas
+</pt-BR>
+<fr-FR>
+Magnet Blast v1.0.5
+• Correction d'un problème empêchant l'achat du pack de 5 000 pièces
+</fr-FR>
+<it-IT>
+Magnet Blast v1.0.5
+• Risolto un problema che impediva di avviare l'acquisto del pacchetto da 5.000 monete
+</it-IT>
+<ru-RU>
+Magnet Blast v1.0.5
+• Исправлена ошибка, из-за которой не открывалась покупка набора из 5 000 монет
+</ru-RU>
+<id>
+Magnet Blast v1.0.5
+• Memperbaiki masalah pembelian paket 5.000 koin yang gagal dibuka
+</id>
+<hi-IN>
+मैग्नेट ब्लास्ट v1.0.5
+• 5,000 कॉइन पैक की खरीदारी न खुलने की समस्या ठीक की गई
+</hi-IN>
+<bn-BD>
+ম্যাগনেট ব্লাস্ট v1.0.5
+• দোকানে ৫,০০০ কয়েন প্যাক কেনা না যাওয়ার সমস্যা সমাধান করা হয়েছে
+</bn-BD>
+<ar>
+Magnet Blast v1.0.5
+• إصلاح مشكلة كانت تمنع فتح شراء حزمة 5,000 عملة
+</ar>
+<ur>
+Magnet Blast v1.0.5
+• شاپ میں 5,000 سکے پیک کی خریداری نہ کھلنے کا مسئلہ حل کر دیا گیا
+</ur>

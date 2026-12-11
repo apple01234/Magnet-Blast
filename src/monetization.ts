@@ -254,7 +254,7 @@ const notify = (purchased: boolean) => listeners.forEach((fn) => fn(purchased));
 function grant(productId: string) {
   let changed = false;
   if (productId === IAP_PRODUCTS.removeAds.id && !profile.removeAds) { profile.removeAds = true; changed = true; }
-  if (productId === IAP_PRODUCTS.coins1000.id) { addCoins(IAP_PRODUCTS.coins1000.coins); changed = true; }
+  if (productId === IAP_PRODUCTS.coins5000.id) { addCoins(IAP_PRODUCTS.coins5000.coins); changed = true; }
   if (changed) { save(); notify(true); }
 }
 
@@ -273,7 +273,7 @@ export const iap = {
             iapBound = true;
             store.register([
               { id: IAP_PRODUCTS.removeAds.id, type: ProductType.NON_CONSUMABLE, platform: plat },
-              { id: IAP_PRODUCTS.coins1000.id, type: ProductType.CONSUMABLE, platform: plat },
+              { id: IAP_PRODUCTS.coins5000.id, type: ProductType.CONSUMABLE, platform: plat },
             ]);
             store.when()
               .approved((tx: any) => {
@@ -313,7 +313,11 @@ export const iap = {
     if (!(await iap.init())) return 'error';
     try {
       const { store, ErrorCode } = cdv();
-      const offer = store.get(IAP_PRODUCTS[key].id)?.getOffer();
+      let offer = store.get(IAP_PRODUCTS[key].id)?.getOffer();
+      if (!offer) {
+        await store.update?.();
+        offer = store.get(IAP_PRODUCTS[key].id)?.getOffer();
+      }
       if (!offer) return 'error';
       const err = await offer.order();
       if (!err) return 'ok';

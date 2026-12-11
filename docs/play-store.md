@@ -175,7 +175,7 @@ Magnet Blast
 | 제품 ID | 이름 | 유형 | 가격 (기준) |
 | --- | --- | --- | --- |
 | `remove_ads` | 광고 제거 / Remove Ads | 일회성 (소비 안 됨) | US$2.99 |
-| `coins_1000` | 코인 5,000개 / 5,000 Coins | 일회성 (소비됨) | US$1.99 |
+| `coins_5000` | 코인 5,000개 / 5,000 Coins | 일회성 (소비됨) | US$1.99 |
 
 제품 ID 는 게임 코드와 **정확히 같아야** 합니다. 만든 뒤 "활성화"를 눌러야 앱에 가격이 뜹니다.
 
@@ -190,7 +190,7 @@ Magnet Blast
 
 ### 프로덕션 검토 전송 전 최종 체크리스트
 - [ ] **서명 키 확인**: GitHub 저장소 Secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) 또는 로컬 `android/keystore.properties`에 실제 업로드 키가 들어 있어 `-unsigned.aab`가 아닌 서명된 `.aab`가 생성되었는지 확인
-- [ ] **인앱 상품 활성화**: Play Console → 수익 창출 → 제품 → 인앱 상품에서 `remove_ads`·`coins_1000` 두 상품 모두 **활성** 상태인지 확인
+- [ ] **인앱 상품 활성화**: Play Console → 수익 창출 → 제품 → 인앱 상품에서 `remove_ads`·`coins_5000` 두 상품 모두 **활성** 상태인지 확인
 - [ ] **광고 ID·데이터 보안**: 광고 ID 사용 **예**(광고·분석), 매니페스트 `AD_ID` 포함, 데이터 보안 표 일치 확인
 - [ ] **AdMob GDPR(UMP) 메시지**: 유럽·영국 배포 시 AdMob 콘솔 → 개인 정보 보호 및 메시지에서 유럽 규정 메시지를 게시했는지 확인 (앱 설정의 "광고 개인정보" 버튼이 자동으로 연동됨)
 - [ ] **스토어 연락처 웹사이트**: Play Console 스토어 설정 웹사이트에 `https://magnet-blast-fp.vercel.app` 입력 (`app-ads.txt` 확인용)

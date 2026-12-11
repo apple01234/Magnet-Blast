@@ -198,7 +198,7 @@ npm run cap:sync   # 빌드해서 android/ios 에 복사
 
 - 광고: Android 는 실제 AdMob ID 를 넣었습니다(`src/config.ts`, 앱 ID 는 `android/app/src/main/AndroidManifest.xml`). iOS 는 아직 테스트 ID 라 iOS 앱을 AdMob 에 등록하면 `src/config.ts` 와 `ios/App/App/Info.plist` 를 바꿉니다
 - 내 폰으로 시험할 때는 AdMob 콘솔 → 설정 → 테스트 기기에 폰을 등록해 두세요 (실제 광고를 직접 누르면 무효 클릭으로 계정이 제한될 수 있음)
-- 인앱 상품 `remove_ads`, `coins_1000` 를 스토어에 같은 ID로 등록
+- 인앱 상품 `remove_ads`, `coins_5000` 를 스토어에 같은 ID로 등록
 - 앱 ID `com.magnetblast.game` (`capacitor.config.ts`, `android/app/build.gradle`). 한 번 올리면 못 바꿉니다
 - 개인정보 처리방침: `public/privacy.html` → https://magnet-blast-fp.vercel.app/privacy.html (연락처 copycats0324@gmail.com). 이 주소가 `src/config.ts` 의 `PRIVACY_URL` 에 들어 있어 설정 창에 버튼이 있고, 스토어 등록 화면에도 같은 주소를 넣습니다
 - 유럽 사용자 동의: AdMob 콘솔 → 개인정보 보호 및 메시지에서 GDPR 메시지를 만들어 두면 앱이 첫 실행 때 동의 창을 띄웁니다 (코드는 이미 들어 있음). iOS 추적 허용 창도 같은 곳에서 켭니다
