@@ -1,0 +1,70 @@
+<en-US>
+Magnet Blast v1.0.6
+• Improved Google Sign-In and cloud save stability on Android
+• Added clearer error messages if Google account linking fails
+</en-US>
+<ko-KR>
+마그넷 블라스트 v1.0.6
+• Android 구글 계정 연동 및 클라우드 저장 안정성 개선
+• 구글 로그인 실패 시 원인 안내 표시 강화
+</ko-KR>
+<ja-JP>
+マグネットブラスト v1.0.6
+• AndroidでのGoogleアカウント連携とクラウド保存の安定性を改善
+• ログイン失敗時の原因表示を強化
+</ja-JP>
+<zh-CN>
+磁力爆破 v1.0.6
+• 优化 Android 端 Google 账号关联与云存档稳定性
+• 登录失败时提供更清晰的原因提示
+</zh-CN>
+<es-ES>
+Magnet Blast v1.0.6
+• Mejorada la estabilidad del inicio de sesión con Google y el guardado en la nube en Android
+• Mensajes de error más claros si falla la vinculación de la cuenta
+</es-ES>
+<pt-BR>
+Magnet Blast v1.0.6
+• Melhoria na estabilidade do login com Google e salvamento na nuvem no Android
+• Mensagens de erro mais claras caso a vinculação falhe
+</pt-BR>
+<fr-FR>
+Magnet Blast v1.0.6
+• Amélioration de la stabilité de la connexion Google et de la sauvegarde cloud sur Android
+• Messages d'erreur plus clairs en cas d'échec de la liaison du compte
+</fr-FR>
+<it-IT>
+Magnet Blast v1.0.6
+• Migliorata la stabilità dell'accesso Google e del salvataggio cloud su Android
+• Messaggi di errore più chiari in caso di mancato collegamento dell'account
+</it-IT>
+<ru-RU>
+Magnet Blast v1.0.6
+• Повышена стабильность входа через Google и облачных сохранений на Android
+• Добавлены более понятные сообщения об ошибках при привязке аккаунта
+</ru-RU>
+<id>
+Magnet Blast v1.0.6
+• Meningkatkan stabilitas login Google dan penyimpanan cloud di Android
+• Menambahkan pesan kesalahan yang lebih jelas jika penautan akun gagal
+</id>
+<hi-IN>
+मैग्नेट ब्लास्ट v1.0.6
+• Android पर Google साइन-इन और क्लाउड सेव की स्थिरता बेहतर की गई
+• खाता लिंक न होने पर अधिक स्पष्ट त्रुटि संदेश जोड़े गए
+</hi-IN>
+<bn-BD>
+ম্যাগনেট ব্লাস্ট v1.0.6
+• Android-এ Google সাইন-ইন ও ক্লাউড সেভের স্থিতিশীলতা উন্নত করা হয়েছে
+• অ্যাকাউন্ট লিঙ্ক ব্যর্থ হলে আরও স্পষ্ট ত্রুটি বার্তা যোগ করা হয়েছে
+</bn-BD>
+<ar>
+Magnet Blast v1.0.6
+• تحسين استقرار تسجيل الدخول عبر Google والحفظ السحابي على Android
+• إضافة رسائل خطأ أوضح عند تعذر ربط الحساب
+</ar>
+<ur>
+Magnet Blast v1.0.6
+• Android پر Google سائن ان اور کلاؤڈ سیو کا استحکام بہتر کیا گیا
+• اکاؤنٹ لنک نہ ہونے کی صورت میں واضح خرابی کے پیغامات شامل کیے گئے
+</ur>

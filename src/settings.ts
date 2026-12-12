@@ -128,7 +128,7 @@ export function openAccountChoice(scene: Phaser.Scene, onDone: (toastMsg?: strin
   const b = m.box;
   b.add(text(scene, 0, -186, t('auth.startTitle'), 42, C.text, { maxW: 520 }));
   b.add(text(scene, 0, -86, t('auth.startSub'), 22, C.dim, { font: BODY, bold: true, wrap: 510, maxW: 510, lineSpacing: 8 }));
-  const errTxt = text(scene, 0, 228, '', 17, C.redS, { font: BODY, bold: true, maxW: 520 });
+  const errTxt = text(scene, 0, 228, '', 14, C.redS, { font: BODY, bold: true, wrap: 520, maxW: 520, lineSpacing: 3 });
   b.add(errTxt);
   let busy = false;
   const pickGuest = () => {
@@ -148,10 +148,10 @@ export function openAccountChoice(scene: Phaser.Scene, onDone: (toastMsg?: strin
     if (!res.ok) {
       if (res.reason === 'not_configured') toast(scene, t('toast.authSetup'), '', 'k-information');
       else if (res.reason !== 'cancelled' && res.reason !== 'redirect') {
-        const detail = (res.detail ?? '').slice(0, 64);
+        const detail = (res.detail ?? '').slice(0, 120);
         errTxt.setText(detail);
         audio.ui('error');
-        toast(scene, t('toast.authFail'), detail, 'k-cross');
+        toast(scene, t('toast.authFail'), detail.slice(0, 64), 'k-cross');
       }
       return;
     }
@@ -176,13 +176,13 @@ export function openAccountChoice(scene: Phaser.Scene, onDone: (toastMsg?: strin
 export function openAccount(scene: Phaser.Scene, onRefresh: (toastMsg?: string) => void) {
   const user = auth.user();
   if (!user) {
-    const m = modal(scene, 600, 580, 260);
+    const m = modal(scene, 600, 600, 260);
     m.layer.setName('account');
     const b = m.box;
-    b.add(text(scene, 0, -218, t('auth.title'), 44, C.text, { maxW: 520 }));
-    b.add(text(scene, 0, -158, t('auth.statusGuest'), 22, C.redS, { font: BODY, bold: true, maxW: 500 }));
-    b.add(text(scene, 0, -82, t('auth.guestSub'), 21, C.dim, { font: BODY, bold: true, wrap: 510, maxW: 510, lineSpacing: 7 }));
-    const errTxt = text(scene, 0, 180, '', 17, C.redS, { font: BODY, bold: true, maxW: 520 });
+    b.add(text(scene, 0, -228, t('auth.title'), 44, C.text, { maxW: 520 }));
+    b.add(text(scene, 0, -168, t('auth.statusGuest'), 22, C.redS, { font: BODY, bold: true, maxW: 500 }));
+    b.add(text(scene, 0, -92, t('auth.guestSub'), 21, C.dim, { font: BODY, bold: true, wrap: 510, maxW: 510, lineSpacing: 7 }));
+    const errTxt = text(scene, 0, 184, '', 14, C.redS, { font: BODY, bold: true, wrap: 520, maxW: 520, lineSpacing: 3 });
     b.add(errTxt);
     let busy = false;
     const stayGuest = () => {
@@ -201,10 +201,10 @@ export function openAccount(scene: Phaser.Scene, onRefresh: (toastMsg?: string) 
       if (!res.ok) {
         if (res.reason === 'not_configured') toast(scene, t('toast.authSetup'), '', 'k-information');
         else if (res.reason !== 'cancelled' && res.reason !== 'redirect') {
-          const detail = (res.detail ?? '').slice(0, 64);
+          const detail = (res.detail ?? '').slice(0, 120);
           errTxt.setText(detail);
           audio.ui('error');
-          toast(scene, t('toast.authFail'), detail, 'k-cross');
+          toast(scene, t('toast.authFail'), detail.slice(0, 64), 'k-cross');
         }
         return;
       }
@@ -219,20 +219,20 @@ export function openAccount(scene: Phaser.Scene, onRefresh: (toastMsg?: string) 
       m.close();
       openAccount(scene, onRefresh);
     };
-    b.add(button(scene, 0, 28, 450, 76, t('auth.guest'), stayGuest, { color: C.yellow, size: 25 }).setName('authGuest'));
-    b.add(button(scene, 0, 124, 450, 76, t('auth.google'), () => void linkGoogle(), { color: C.blue, icon: 'globe', size: 25 }).setName('authGoogle'));
-    b.add(button(scene, 0, 232, 240, 68, t('common.close'), stayGuest, { color: C.strong, sound: 'back' }).setName('accountClose'));
+    b.add(button(scene, 0, 18, 450, 76, t('auth.guest'), stayGuest, { color: C.yellow, size: 25 }).setName('authGuest'));
+    b.add(button(scene, 0, 114, 450, 76, t('auth.google'), () => void linkGoogle(), { color: C.blue, icon: 'globe', size: 25 }).setName('authGoogle'));
+    b.add(button(scene, 0, 242, 240, 68, t('common.close'), stayGuest, { color: C.strong, sound: 'back' }).setName('accountClose'));
     m.onBack(stayGuest);
     return m;
   }
 
-  const m = modal(scene, 600, 610, 260);
+  const m = modal(scene, 600, 630, 260);
   m.layer.setName('account');
   const b = m.box;
-  b.add(text(scene, 0, -234, t('auth.title'), 44, C.text, { maxW: 520 }));
-  b.add(text(scene, 0, -168, t('auth.statusGoogle'), 24, C.blueS, { font: BODY, bold: true, maxW: 500 }));
-  b.add(text(scene, 0, -118, user.email || user.displayName || user.uid, 22, C.dim, { font: BODY, bold: true, maxW: 520 }));
-  const errTxt = text(scene, 0, 198, '', 17, C.redS, { font: BODY, bold: true, maxW: 520 });
+  b.add(text(scene, 0, -244, t('auth.title'), 44, C.text, { maxW: 520 }));
+  b.add(text(scene, 0, -178, t('auth.statusGoogle'), 24, C.blueS, { font: BODY, bold: true, maxW: 500 }));
+  b.add(text(scene, 0, -128, user.email || user.displayName || user.uid, 22, C.dim, { font: BODY, bold: true, maxW: 520 }));
+  const errTxt = text(scene, 0, 200, '', 14, C.redS, { font: BODY, bold: true, wrap: 520, maxW: 520, lineSpacing: 3 });
   b.add(errTxt);
   let busy = false;
   const doSync = async () => {
@@ -244,10 +244,10 @@ export function openAccount(scene: Phaser.Scene, onRefresh: (toastMsg?: string) 
     if (!scene.sys.isActive()) return;
     if (ok) toast(scene, t('toast.authSynced'), '', 'k-checkmark');
     else {
-      const detail = auth.lastError().slice(0, 64);
+      const detail = auth.lastError().slice(0, 120);
       errTxt.setText(detail);
       audio.ui('error');
-      toast(scene, t('toast.authFail'), detail, 'k-cross');
+      toast(scene, t('toast.authFail'), detail.slice(0, 64), 'k-cross');
     }
   };
   const doSignOut = async () => {
@@ -281,19 +281,19 @@ export function openAccount(scene: Phaser.Scene, onRefresh: (toastMsg?: string) 
         m.close();
         openAccount(scene, onRefresh);
       } else {
-        const detail = auth.lastError().slice(0, 64);
+        const detail = auth.lastError().slice(0, 120);
         errTxt.setText(detail);
         audio.ui('error');
-        toast(scene, t('toast.authFail'), detail, 'k-cross');
+        toast(scene, t('toast.authFail'), detail.slice(0, 64), 'k-cross');
       }
     }, { color: C.red, size: 24 }).setName('authDeleteConfirm'));
   };
-  b.add(button(scene, 0, -28, 440, 74, t('auth.syncNow'), () => void doSync(), { color: C.yellow, size: 25 }).setName('authSync'));
-  b.add(button(scene, 0, 62, 440, 74, t('auth.signOut'), () => void doSignOut(), { color: C.card, size: 24 }).setName('authSignOut'));
-  b.add(button(scene, 0, 152, 440, 66, t('auth.deleteData'), askDelete, { color: C.paper2, size: 21 }).setName('authDelete'));
+  b.add(button(scene, 0, -38, 440, 74, t('auth.syncNow'), () => void doSync(), { color: C.yellow, size: 25 }).setName('authSync'));
+  b.add(button(scene, 0, 52, 440, 74, t('auth.signOut'), () => void doSignOut(), { color: C.card, size: 24 }).setName('authSignOut'));
+  b.add(button(scene, 0, 142, 440, 66, t('auth.deleteData'), askDelete, { color: C.paper2, size: 21 }).setName('authDelete'));
   const close = () => m.close();
   m.onBack(close);
-  b.add(button(scene, 0, 246, 240, 66, t('common.close'), close, { color: C.strong, sound: 'back' }).setName('accountClose'));
+  b.add(button(scene, 0, 256, 240, 66, t('common.close'), close, { color: C.strong, sound: 'back' }).setName('accountClose'));
   return m;
 }
 

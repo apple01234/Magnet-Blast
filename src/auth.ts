@@ -82,7 +82,29 @@ async function loadFirebase(): Promise<FirebaseHandles | null> {
         import('firebase/firestore'),
       ]);
       const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(FIREBASE_CONFIG);
-      return { auth: authMod.getAuth(app), db: fsMod.getFirestore(app), authMod, fsMod };
+      let authInst: import('firebase/auth').Auth;
+      if (Capacitor.isNativePlatform()) {
+        try {
+          authInst = authMod.initializeAuth(app, {
+            persistence: [authMod.indexedDBLocalPersistence, authMod.browserLocalPersistence],
+          });
+        } catch {
+          authInst = authMod.getAuth(app);
+        }
+      } else {
+        authInst = authMod.getAuth(app);
+      }
+      let dbInst: import('firebase/firestore').Firestore;
+      if (Capacitor.isNativePlatform()) {
+        try {
+          dbInst = fsMod.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+        } catch {
+          dbInst = fsMod.getFirestore(app);
+        }
+      } else {
+        dbInst = fsMod.getFirestore(app);
+      }
+      return { auth: authInst, db: dbInst, authMod, fsMod };
     })().catch((e) => {
       console.error('firebase init failed', e);
       fbPromise = null;
@@ -102,7 +124,8 @@ let lastErrorDetail = '';
 function errorCodeOf(e: unknown): string {
   const obj = e as { code?: string; message?: string } | null | undefined;
   const code = typeof obj?.code === 'string' && obj.code.trim() ? obj.code.trim() : '';
-  const msg = typeof obj?.message === 'string' && obj.message.trim() ? obj.message.trim() : '';
+  const msg = typeof obj?.message === 'string' && obj.message.trim() ? obj.message.trim().replace(/\s+/g, ' ') : '';
+  if (code && msg && !msg.includes(code) && !code.includes(msg)) return `${code} (${msg})`;
   return code || msg || String(e || 'error');
 }
 
@@ -256,15 +279,17 @@ export async function initAuth(): Promise<void> {
   const fb = await loadFirebase();
   if (!fb) return;
 
-  // 모바일/팝업 차단 시 리다이렉트 로그인 결과를 처리한다
-  try {
-    const redir = await fb.authMod.getRedirectResult(fb.auth);
-    if (redir?.user && isGoogleProviderUser(redir.user)) {
-      const res = await finishSignIn(toAuthUser(redir.user));
-      if (res.source === 'cloud') cloudLoadedCb?.();
+  // 웹(모바일 브라우저 팝업 차단 등) 리다이렉트 로그인 결과를 처리한다 (네이티브 앱은 Credential Manager 사용)
+  if (!Capacitor.isNativePlatform()) {
+    try {
+      const redir = await fb.authMod.getRedirectResult(fb.auth);
+      if (redir?.user && isGoogleProviderUser(redir.user)) {
+        const res = await finishSignIn(toAuthUser(redir.user));
+        if (res.source === 'cloud') cloudLoadedCb?.();
+      }
+    } catch (e) {
+      console.error('google redirect result failed', e);
     }
-  } catch (e) {
-    console.error('google redirect result failed', e);
   }
 
   fb.authMod.onAuthStateChanged(fb.auth, async (u) => {
@@ -289,7 +314,8 @@ export async function initAuth(): Promise<void> {
 }
 
 function isNativeCancelError(e: unknown): boolean {
-  const raw = String((e as { code?: string; message?: string })?.code ?? (e as Error)?.message ?? e ?? '').toLowerCase();
+  const obj = e as { code?: string; message?: string } | null | undefined;
+  const raw = `${obj?.code ?? ''} ${obj?.message ?? ''} ${e ?? ''}`.toLowerCase();
   return raw.includes('cancel') || raw.includes('12501') || raw.includes('user_canceled');
 }
 
@@ -297,21 +323,25 @@ function isNativeCancelError(e: unknown): boolean {
 // Credential Manager(기본) 실패 시 구형 기기 호환을 위해 GoogleSignInClient 로 한 번 더 시도한다
 async function nativeGoogleIdToken(): Promise<{ idToken?: string; cancelled?: boolean }> {
   const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+  let cmErr = '';
   try {
     const res = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: true });
     if (res?.credential?.idToken) return { idToken: res.credential.idToken };
+    cmErr = 'no-id-token';
   } catch (e) {
     if (isNativeCancelError(e)) return { cancelled: true };
-    // Credential Manager 미지원/오류 시 레거시 Google Sign-In 인텐트로 폴백
-    try {
-      const fallback = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
-      if (fallback?.credential?.idToken) return { idToken: fallback.credential.idToken };
-    } catch (e2) {
-      if (isNativeCancelError(e2)) return { cancelled: true };
-      throw e2;
-    }
+    cmErr = errorCodeOf(e);
   }
-  return { cancelled: true };
+  // Credential Manager 미지원/오류 시 레거시 Google Sign-In 인텐트로 폴백
+  try {
+    const fallback = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
+    if (fallback?.credential?.idToken) return { idToken: fallback.credential.idToken };
+    throw new Error(`cm:${cmErr} | gsi:no-id-token`);
+  } catch (e2) {
+    if (isNativeCancelError(e2)) return { cancelled: true };
+    const gsiErr = errorCodeOf(e2);
+    throw new Error(cmErr && !gsiErr.includes(cmErr) ? `cm:${cmErr} | gsi:${gsiErr}` : gsiErr);
+  }
 }
 
 export async function signInWithGoogle(): Promise<SignInResult> {
