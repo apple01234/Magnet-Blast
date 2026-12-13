@@ -380,6 +380,50 @@ function drawBlock(ctx: CanvasRenderingContext2D, s: number, base: string, style
   }
 }
 
+// CC0 Kenney Puzzle Pack 타일을 8색 + 황금 블록 텍스처로 합성 (기본 'classic' 스킨)
+const KENNEY_DIRECT: Record<string, string> = {
+  '0': 'kn-tile-red',
+  '2': 'kn-tile-yellow',
+  '3': 'kn-tile-green',
+  '4': 'kn-tile-blue',
+  '5': 'kn-tile-purple',
+};
+function drawKenneyTile(scene: Phaser.Scene, ctx: CanvasRenderingContext2D, s: number, k: string, base: string, gold: boolean): boolean {
+  const directKey = !gold && KENNEY_DIRECT[k];
+  const srcKey = directKey && scene.textures.exists(directKey) ? directKey : 'kn-tile-grey';
+  if (!scene.textures.exists(srcKey)) return false;
+  const img = scene.textures.get(srcKey).getSourceImage() as CanvasImageSource;
+  const pad = s * 0.04, size = s - pad * 2, half = size / 2;
+  // 부드러운 바닥 그림자
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+  rrect(ctx, -half, -half + s * 0.05, size, size, s * 0.14);
+  ctx.fill();
+  // 오프스크린 캔버스에 Kenney 타일을 그린 뒤, 회색 베이스 타일은 선명하게 색상을 입힌다
+  const off = document.createElement('canvas');
+  off.width = TEX; off.height = TEX;
+  const octx = off.getContext('2d')!;
+  octx.imageSmoothingEnabled = true;
+  octx.drawImage(img, (TEX - size) / 2, (TEX - size) / 2, size, size);
+  if (srcKey === 'kn-tile-grey') {
+    octx.globalCompositeOperation = 'multiply';
+    octx.fillStyle = gold ? GOLD : base;
+    octx.fillRect(0, 0, TEX, TEX);
+    octx.globalCompositeOperation = 'destination-in';
+    octx.drawImage(img, (TEX - size) / 2, (TEX - size) / 2, size, size);
+    octx.globalCompositeOperation = 'source-over';
+  }
+  ctx.drawImage(off, -TEX / 2, -TEX / 2);
+  if (gold) {
+    ctx.fillStyle = '#fffbeb';
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = s * 0.04;
+    star5(ctx, 0, 0, s * 0.25, s * 0.11);
+    ctx.fill();
+    ctx.stroke();
+  }
+  return true;
+}
+
 // 스킨 하나의 블록 텍스처 9장 (색 8 + 황금). 키: blk-<skin>-<0..7|gold>
 export function ensureSkin(scene: Phaser.Scene, skinId: string) {
   const skin = skinById(skinId);
@@ -387,7 +431,10 @@ export function ensureSkin(scene: Phaser.Scene, skinId: string) {
   for (const k of keys) {
     canvasTex(scene, `blk-${skin.id}-${k}`, TEX, TEX, (ctx) => {
       ctx.translate(TEX / 2, TEX / 2);
-      drawBlock(ctx, CELL_IN_TEX, k === 'gold' ? GOLD : skin.colors[Number(k)], skin.style, k === 'gold');
+      const isGold = k === 'gold';
+      const col = isGold ? GOLD : skin.colors[Number(k)];
+      if (skin.id === 'classic' && drawKenneyTile(scene, ctx, CELL_IN_TEX, k, col, isGold)) return;
+      drawBlock(ctx, CELL_IN_TEX, col, skin.style, isGold);
     });
   }
 }

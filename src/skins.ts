@@ -20,7 +20,7 @@ export interface Skin { id: string; price: number; style: SkinStyle; colors: str
 export const SKINS: Skin[] = [
   { id: 'classic', price: 0, style: 'tile',
     colors: ['#e5452f', '#f08a24', '#f5bf2a', '#3aa35f', '#2f7fd6', '#8a55c4', '#e4609b', '#1fa89d'],
-    theme: { paper: 0xf2ead8, paper2: 0xe4d9c0, card: 0xfaf4e6, ink: 0x1f1d1a, text: '#1f1d1a', dim: '#7a7062', light: '#faf4e6', plate: 0x2a2724, cellA: 0x34302b, cellB: 0x312d28, rivet: 0x8d8478, red: 0xe5452f, blue: 0x2b59c3, yellow: 0xf5bf2a, green: 0x2e9e5b, grid: 0x1f1d1a },
+    theme: { paper: 0xeef3f8, paper2: 0xdce5f0, card: 0xffffff, ink: 0x263238, text: '#1e293b', dim: '#64748b', light: '#ffffff', plate: 0x1e293b, cellA: 0x2c3b52, cellB: 0x263449, rivet: 0x64748b, red: 0xe5484d, blue: 0x3b82f6, yellow: 0xf5b700, green: 0x22c55e, grid: 0x94a3b8 },
     voice: { wave: 'triangle', pitch: 1, rate: 1 } },
   { id: 'pastel', price: 200, style: 'tile',
     colors: ['#ff9aa2', '#ffc79a', '#ffe08a', '#a8e6a3', '#9ad0ff', '#c3b1ff', '#ffb3d9', '#8fe3cf'],

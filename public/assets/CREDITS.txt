@@ -27,6 +27,10 @@
   https://opengameart.org/content/particle-pack-80-sprites
 - Game Icons — Kenney     → icons/k-*.png
   https://opengameart.org/content/game-icons
+- Puzzle Pack — Kenney    → kenney/element_*_square*.png
+  https://kenney.nl/assets/puzzle-pack
+- UI Pack — Kenney        → kenney/*_button*.png, kenney/*_panel.png
+  https://kenney.nl/assets/ui-pack
 
 [아이콘] CC BY 3.0 — 출처 표기 필요
 - game-icons.net (https://game-icons.net) → icons/gi-*.svg (검은 배경 사각형만 제거)

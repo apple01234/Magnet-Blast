@@ -47,16 +47,16 @@ export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => voi
   if (TERMS_URL) items.push(['terms', t('set.terms'), () => openUrl(TERMS_URL)]);
   items.push(['creditsBtn', t('set.credits'), () => openCredits(scene), 'k-information']);
 
-  const ROW = 62, startY = 140, gridY = startY + 7 * ROW + 10;
-  const H = gridY + Math.ceil(items.length / 2) * 68 + 114, T = -H / 2;
+  const ROW = 56, startY = 132, gridY = startY + 8 * ROW + 10;
+  const H = gridY + Math.ceil(items.length / 2) * 66 + 108, T = -H / 2;
   const m = modal(scene, 620, H, 200);
   const close = () => { m.close(); opts.onClose?.(); };
   m.onBack(close);
   const b = m.box;
   const st = profile.settings;
-  b.add(text(scene, 0, T + 64, t('set.title'), 50, C.text, { maxW: 520 }));
-  const row = (i: number, label: string) => b.add(text(scene, -260, T + startY + i * ROW, label, 25, C.text, { origin: [0, 0.5], maxW: 330 }));
-  const flag = (i: number, label: string, key: 'vibrate' | 'reduceMotion' | 'lefty' | 'colorblind' | 'lowSpec', after?: (v: boolean) => void) => {
+  b.add(text(scene, 0, T + 60, t('set.title'), 48, C.text, { maxW: 520 }));
+  const row = (i: number, label: string) => b.add(text(scene, -260, T + startY + i * ROW, label, 24, C.text, { origin: [0, 0.5], maxW: 330 }));
+  const flag = (i: number, label: string, key: 'vibrate' | 'reduceMotion' | 'lefty' | 'colorblind' | 'lowSpec' | 'directStart', after?: (v: boolean) => void) => {
     row(i, label);
     b.add(toggle(scene, 210, T + startY + i * ROW, st[key], (v) => { st[key] = v; save(); after?.(v); }).setName(`set-${key}`));
   };
@@ -69,6 +69,7 @@ export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => voi
   flag(4, t('set.lefty'), 'lefty', () => opts.onLayout?.());
   flag(5, t('set.colorblind'), 'colorblind');
   flag(6, t('set.lowSpec'), 'lowSpec');
+  flag(7, t('set.directStart'), 'directStart');
   items.forEach(([name, label, fn, icon], i) => {
     const x = items.length % 2 && i === items.length - 1 ? 0 : i % 2 ? 140 : -140;
     const btn = button(scene, x, T + gridY + Math.floor(i / 2) * 68 + 28, 266, 58, label, fn, { color: C.card, icon, size: 20 });

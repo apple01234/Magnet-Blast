@@ -4,10 +4,10 @@ import type { GameScene } from './scenes/GameScene';
 import { profile, save } from './save';
 import { audio } from './audio';
 import { ads } from './monetization';
-import { button, C, drawTapRipple, DW, guideHand, reduced } from './ui';
+import { BODY, button, C, drawTapRipple, DW, guideHand, inkBox, reduced, roundRect, text } from './ui';
 import type { PieceCell, Pole } from './logic';
 import { ensureCellAtlas } from './textures';
-import { t, lang } from './i18n';
+import { t, lang, type Key } from './i18n';
 
 type Area = readonly [x: number, y: number, width: number, height: number];
 type Tile = { x: number; y: number; color: number; pole: Pole | null; angle: number | null; added?: boolean };
@@ -19,6 +19,7 @@ interface Frame {
 }
 
 interface Step {
+  id: number;
   board: string[];
   target: [number, number];
   piece?: string;
@@ -32,18 +33,18 @@ interface Step {
 
 const E = '........';
 const STEPS: Step[] = [
-  { board: [E, E, E, E, E, E, E, '#######.'], target: [7, 7], piece: 'dot0', rule: 'line' },
-  { board: [E, E, E, E, E, E, '##.#####', '##.#####'], target: [2, 6], piece: 'i21', rule: 'line' },
-  { board: [E, E, E, E, E, '##.#####', '###.####', '####.###'], target: [2, 5], piece: 'diag30', rule: 'line', extra: true },
-  { board: [E, E, E, '..#.#...', '...n....', '..##....', E, E], target: [4, 4], piece: 'dot0', cell: { fixed: 'S' }, rule: 'pull', view: [2, 3, 4, 3] },
-  { board: [E, E, E, '.#n.....', '.#......', '..##....', E, E], target: [2, 4], piece: 'dot0', cell: { fixed: 'S' }, rule: 'pull', view: [1, 3, 3, 3], extra: true },
-  { board: [E, E, E, '...n....', E, E, E, E], target: [2, 3], piece: 'dot0', cell: { fixed: 'N' },
+  { id: 0, board: [E, E, E, E, E, E, E, '#######.'], target: [7, 7], piece: 'dot0', rule: 'line' },
+  { id: 1, board: [E, E, E, E, E, E, '##.#####', '##.#####'], target: [2, 6], piece: 'i21', rule: 'line' },
+  { id: 2, board: [E, E, E, E, E, '##.#####', '###.####', '####.###'], target: [2, 5], piece: 'diag30', rule: 'line', extra: true },
+  { id: 3, board: [E, E, E, '..#.#...', '...n....', '..##....', E, E], target: [4, 4], piece: 'dot0', cell: { fixed: 'S' }, rule: 'pull', view: [2, 3, 4, 3] },
+  { id: 4, board: [E, E, E, '.#n.....', '.#......', '..##....', E, E], target: [2, 4], piece: 'dot0', cell: { fixed: 'S' }, rule: 'pull', view: [1, 3, 3, 3], extra: true },
+  { id: 5, board: [E, E, E, '...n....', E, E, E, E], target: [2, 3], piece: 'dot0', cell: { fixed: 'N' },
     rule: 'push', view: [1, 3, 4, 1], push: [[2, 3, 1, 3], [3, 3, 4, 3]] },
-  { board: [E, E, E, '....s.n.', E, E, E, E], target: [7, 3], piece: 'dot0', cell: { fixed: 'N' },
+  { id: 6, board: [E, E, E, '....s.n.', E, E, E, E], target: [7, 3], piece: 'dot0', cell: { fixed: 'N' },
     rule: 'chain', view: [3, 2, 6, 3], push: [[6, 3, 5, 3], [7, 3, 8, 3]] },
   // 바늘 자석: 놓으면 돌다가 멈추고, 빨간 바늘 끝(N)이 가리킨 S 와 붙어 터진다. spinTo = 연습판에서 멈출 방향(그림과 같음)
-  { board: [E, E, E, E, '....s...', E, E, E], target: [3, 4], piece: 'dot0', cell: { d: 0 }, rule: 'spin', view: [2, 3, 3, 3], spinTo: 2 },
-  { board: [E, E, E, '...##...', '...##...', E, E, E], target: [3, 3], rule: 'hammer', view: [3, 3, 2, 2] },
+  { id: 7, board: [E, E, E, E, '....s...', E, E, E], target: [3, 4], piece: 'dot0', cell: { d: 0 }, rule: 'spin', view: [2, 3, 3, 3], spinTo: 2 },
+  { id: 8, board: [E, E, E, '...##...', '...##...', E, E, E], target: [3, 3], rule: 'hammer', view: [3, 3, 2, 2] },
 ];
 
 export class Tutorial {
@@ -56,11 +57,14 @@ export class Tutorial {
   private progress: Phaser.GameObjects.Graphics;
   private check: Phaser.GameObjects.Image;
   private diagram: Phaser.GameObjects.Container;
+  private infoCard: Phaser.GameObjects.Container;
+  private stepCountTxt: Phaser.GameObjects.Text;
+  private titleTxt: Phaser.GameObjects.Text;
+  private bodyTxt: Phaser.GameObjects.Text;
   private entering: { block: Phaser.GameObjects.Container; y: number; size: number }[] = [];
   private cueSince = 0;
   private next: number | null = null;
   private finishing = false;
-  private skipped = false;
 
   constructor(private s: GameScene, private full: boolean) {
     this.steps = full ? STEPS : STEPS.filter((step) => !step.extra);
@@ -71,8 +75,23 @@ export class Tutorial {
     this.progress = s.add.graphics();
     this.check = s.add.image(0, 0, 'k-checkmark').setDisplaySize(46, 46).setVisible(false);
     this.diagram = s.add.container();
+    // 상단 여유 공간(y=72..232)에 초보자용 단계별 설명 카드 배치
+    this.infoCard = s.add.container(DW / 2, 152);
+    const cardW = 640, cardH = 156;
+    if (s.textures.exists('kn-panel-grey')) {
+      const sh = s.add.graphics();
+      roundRect(sh, -cardW / 2 + 4, -cardH / 2 + 5, cardW, cardH, 14, 0x0f172a, 0.16);
+      const bg = s.add.nineslice(0, 0, 'kn-panel-grey', undefined, cardW, cardH, 14, 14, 14, 14).setTint(C.card);
+      this.infoCard.add([sh, bg]);
+    } else {
+      this.infoCard.add(inkBox(s.add.graphics(), -cardW / 2, -cardH / 2, cardW, cardH, C.card, { r: 14, shadow: 5, line: 4 }));
+    }
+    this.stepCountTxt = text(s, DW / 2 + 286, 40, '', 18, C.dim, { font: BODY, bold: true, origin: [1, 0.5] });
+    this.titleTxt = text(s, 0, -42, '', 26, C.text, { maxW: 590 });
+    this.bodyTxt = text(s, 0, 22, '', 20, C.dim, { font: BODY, bold: true, wrap: 590, maxW: 590, lineSpacing: 6 });
+    this.infoCard.add([this.titleTxt, this.bodyTxt]);
+
     const skip = button(s, lang().rtl ? 112 : DW - 112, 1232, 142, 60, t('tut.skip'), () => {
-      this.skipped = true;
       this.finish();
     }, {
       color: C.paper2, size: 23, sound: 'back',
@@ -80,7 +99,7 @@ export class Tutorial {
     const help = button(s, lang().rtl ? 222 : DW - 222, 1232, 60, 60, '', () => s.openTutorialHelp(), {
       color: C.blue, icon: 'k-question', iconOnly: true,
     }).setName('tutHelp');
-    this.panel.add([this.progress, this.diagram, this.check, this.guide, this.hand, skip, help]);
+    this.panel.add([this.progress, this.stepCountTxt, this.infoCard, this.diagram, this.check, this.guide, this.hand, skip, help]);
     s.root.add(this.panel);
     this.loadStep();
   }
@@ -101,11 +120,12 @@ export class Tutorial {
 
   private showProgress(cleared: boolean) {
     this.check.setVisible(cleared);
+    this.stepCountTxt.setText(`${this.i + 1} / ${this.steps.length}`);
     this.progress.clear();
     this.steps.forEach((_, i) => {
       const x = DW / 2 + (i - (this.steps.length - 1) / 2) * 32;
       this.progress.fillStyle(i < this.i || (i === this.i && cleared) ? C.green : i === this.i ? C.yellow : C.paper2);
-      this.progress.lineStyle(3, C.ink).fillCircle(x, 88, 7).strokeCircle(x, 88, 7);
+      this.progress.lineStyle(3, C.ink).fillCircle(x, 40, 7).strokeCircle(x, 40, 7);
     });
   }
 
@@ -113,7 +133,9 @@ export class Tutorial {
     this.diagram.removeAll(true);
     this.entering.length = 0;
     this.cueSince = performance.now();
-    const { rule, target: [gx, gy], view, push } = this.step;
+    const { id, rule, target: [gx, gy], view, push } = this.step;
+    this.titleTxt.setText(t(`tut.s${id}.t` as Key));
+    this.bodyTxt.setText(t(`tut.s${id}.b` as Key));
     const { board, tray } = this.s.g;
     const piece = tray[0];
     const area: Area = view ?? [0, gy, 8, piece?.h ?? 1];
@@ -153,9 +175,12 @@ export class Tutorial {
       frames.push({ tiles: spun, spun: true }, frameWithout(spun, [gx - 1, gy - 1, 3, 3]));
     }
 
-    const dx = frames.length === 3 ? 215 : 312;
-    const size = Math.min(37, Math.floor((frames.length === 3 ? 165 : 248) / width), Math.floor(102 / height));
-    const y = 166, direction = lang().rtl ? -1 : 1;
+    const dx = frames.length === 3 ? 205 : 288;
+    const isCardStep = !piece;
+    const maxH = isCardStep ? 104 : 74;
+    const size = Math.min(32, Math.floor((frames.length === 3 ? 155 : 230) / width), Math.floor(maxH / height));
+    // 카드 단계는 빈 트레이 중앙(y=976), 일반 단계는 트레이 아래 여백(y=1132)에 전후 미니 그림 배치
+    const y = isCardStep ? 976 : 1132, direction = lang().rtl ? -1 : 1;
     for (const [i, frame] of frames.entries()) {
       const x = DW / 2 + (i - (frames.length - 1) / 2) * dx * direction;
       if (i > 0) {
@@ -342,12 +367,14 @@ export class Tutorial {
     this.finishing = true;
     if (this.s.g.busy) return;
     profile.tutorialDone = true;
+    profile.menuTourStep = -1;
     save();
-    if (this.skipped && !this.full) {
+    if (!this.full) {
+      // 첫 튜토리얼 완료·건너뛰기 시 메뉴 투어 팝업 없이 바로 본 게임으로 진입
       this.s.startRun('normal');
       ads.init();
     } else {
-      this.s.scene.start('Title', { menuTour: !this.skipped });
+      this.s.scene.start('Title');
     }
   }
 

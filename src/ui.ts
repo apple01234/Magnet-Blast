@@ -141,19 +141,45 @@ export function drawTapRipple(g: Phaser.GameObjects.Graphics, x: number, y: numb
 export interface ButtonOpts { color?: number; icon?: string; size?: number; iconOnly?: boolean; sound?: 'click' | 'back' | 'toggle' | null; font?: string }
 export type Button = Phaser.GameObjects.Container & { setEnabled(on: boolean): Button; setLabel(s: string): Button; label: Phaser.GameObjects.Text | null };
 
-// 누르면 그림자 쪽으로 눌려 들어가는 버튼
+// 색상 토큰에 가장 잘 맞는 CC0 Kenney UI Pack 버튼 키 선택
+function kenneyBtnKey(color: number): string {
+  if (color === C.red) return 'kn-btn-red';
+  if (color === C.blue) return 'kn-btn-blue';
+  if (color === C.green) return 'kn-btn-green';
+  if (color === C.yellow) return 'kn-btn-yellow';
+  return 'kn-btn-grey';
+}
+
+// 누르면 눌려 들어가는 버튼 (CC0 Kenney UI Pack 9-slice 우선 사용, 미로드 시 그래픽 폴백)
 export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: number, label: string, onClick: () => void, o: ButtonOpts = {}): Button {
-  const color = o.color ?? C.yellow, fg = inkOn(color), SH = 6;
+  const color = o.color ?? C.yellow;
+  const knKey = kenneyBtnKey(color);
+  const useKenney = scene.textures.exists(knKey) && scene.textures.exists(`${knKey}-dn`);
+  const fg = useKenney
+    ? (knKey === 'kn-btn-grey' ? '#1e293b' : knKey === 'kn-btn-yellow' ? '#1e293b' : '#ffffff')
+    : inkOn(color);
+  const SH = useKenney ? 4 : 6;
   const c = scene.add.container(x, y) as Button;
-  const g = scene.add.graphics();
-  const draw = (down: boolean) => {
-    g.clear();
-    const d = down ? SH - 1 : 0;
-    roundRect(g, -w / 2 + SH, -h / 2 + SH, w, h, 10, C.ink);
-    inkBox(g, -w / 2 + d, -h / 2 + d, w, h, color, { shadow: 0 });
-  };
-  draw(false);
-  c.add(g);
+  let draw: (down: boolean) => void;
+  if (useKenney) {
+    const up = scene.add.nineslice(0, 0, knKey, undefined, w, h, 12, 12, 12, 14);
+    const dn = scene.add.nineslice(0, 2, `${knKey}-dn`, undefined, w, h - 2, 12, 12, 12, 12).setVisible(false);
+    if (knKey === 'kn-btn-grey' && color !== C.card && color !== C.paper2) {
+      up.setTint(color); dn.setTint(color);
+    }
+    c.add([up, dn]);
+    draw = (down: boolean) => { up.setVisible(!down); dn.setVisible(down); };
+  } else {
+    const g = scene.add.graphics();
+    draw = (down: boolean) => {
+      g.clear();
+      const d = down ? SH - 1 : 0;
+      roundRect(g, -w / 2 + SH, -h / 2 + SH, w, h, 10, C.ink);
+      inkBox(g, -w / 2 + d, -h / 2 + d, w, h, color, { shadow: 0 });
+    };
+    draw(false);
+    c.add(g);
+  }
   const inner = scene.add.container(0, 0);
   c.add(inner);
   let lx = 0;
@@ -210,7 +236,14 @@ export function modal(scene: Phaser.Scene, w: number, h: number, depth = 100) {
   const dim = scene.add.rectangle(0, 0, vw, vh, C.ink, 0.55).setOrigin(0).setInteractive();
   layer.add(dim);
   const box = scene.add.container(vw / 2, vh / 2);
-  box.add(inkBox(scene.add.graphics(), -w / 2, -h / 2, w, h, C.card, { r: 14, shadow: 10, line: 5 }));
+  if (scene.textures.exists('kn-panel-grey')) {
+    const sh = scene.add.graphics();
+    roundRect(sh, -w / 2 + 6, -h / 2 + 8, w, h, 16, 0x0f172a, 0.25);
+    const panel = scene.add.nineslice(0, 0, 'kn-panel-grey', undefined, w, h, 16, 16, 16, 16).setTint(C.card);
+    box.add([sh, panel]);
+  } else {
+    box.add(inkBox(scene.add.graphics(), -w / 2, -h / 2, w, h, C.card, { r: 14, shadow: 10, line: 5 }));
+  }
   layer.add(box);
   if (!reduced()) {
     box.setScale(0.85).setAlpha(0).setAngle(-2);

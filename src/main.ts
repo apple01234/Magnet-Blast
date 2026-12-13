@@ -33,7 +33,7 @@ async function start() {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
-    backgroundColor: '#f2ead8',
+    backgroundColor: '#eef3f8',
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH, width: DW * ZOOM, height: DH * ZOOM },
     // maxTextures 1: Phaser 4 의 다중 텍스처 배치에서 카드·글자가 다른 텍스처로 그려지는 문제를 피한다
     render: { antialias: true, roundPixels: false, maxTextures: 1 },

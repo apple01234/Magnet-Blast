@@ -5,7 +5,7 @@ import { audio } from '../audio';
 import { ads, iap, closeWebTutorial, openWebTutorial } from '../monetization';
 import { ensureCellAtlas, ensureSkin, CELL_IN_TEX } from '../textures';
 import { Backdrop } from '../backdrop';
-import { openSettings, openLanguage, openAccountChoice, shouldAskRate, openRatePrompt } from '../settings';
+import { openSettings, openLanguage, shouldAskRate, openRatePrompt } from '../settings';
 import { auth } from '../auth';
 import { openHelp } from '../help';
 import { APP_VERSION } from '../config';
@@ -91,7 +91,15 @@ export class TitleScene extends Phaser.Scene {
       guide?.setVisible(false);
       openHelp(this, { onTutorial: () => this.startGame('tutorial', true), onClose: refreshGuide });
     }, { color: C.blue, icon: 'k-question', iconOnly: true }).setName('helpOpen');
-    root.add([coins, help, language, settings]);
+    const dailyGift = button(this, 381, 0, 84, 80, '', () => {
+      guide?.setVisible(false);
+      openLogin(this, redraw);
+    }, { color: loginPending() ? C.yellow : C.card, icon: 'gi-calendar', iconOnly: true }).setName('loginOpen');
+    if (loginPending()) {
+      const dot = this.add.circle(26, -24, 9, C.red).setStrokeStyle(3, C.card);
+      dailyGift.add(dot);
+    }
+    root.add([coins, dailyGift, help, language, settings]);
     setupView(this, (ox, oy, vw, vh) => {
       root.setPosition(ox, oy);
       this.backdrop.resize(vw, vh);
@@ -100,6 +108,7 @@ export class TitleScene extends Phaser.Scene {
       // The canvas already excludes the system bars. The header follows its top edge.
       const headerY = 58 - oy;
       coins.setY(headerY);
+      dailyGift.setY(headerY);
       help.setY(headerY);
       language.setY(headerY);
       settings.setY(headerY);
@@ -198,11 +207,8 @@ export class TitleScene extends Phaser.Scene {
       redraw();
     });
     this.events.once('shutdown', () => auth.onCloudLoaded(null));
-    if (!profile.langChosen) showLanguage();
-    else if (!profile.accountChosen && !auth.isSignedIn()) openAccountChoice(this, redraw);
-    else if (isMenuTourActive()) refreshGuide();
-    else if (profile.tutorialDone && loginPending()) this.time.delayedCall(reduced() ? 0 : 350, () => openLogin(this, redraw));
-    else if (data.checkRate && shouldAskRate()) this.time.delayedCall(reduced() ? 0 : 450, () => openRatePrompt(this));
+    // 시작 전 강제 팝업(언어·계정·메뉴 투어·자동 출석) 제거: 로컬 언어 자동 적용 + 비차단 자동 로그인 + 필요 시 헤더 버튼으로 접근
+    if (data.checkRate && shouldAskRate()) this.time.delayedCall(reduced() ? 0 : 450, () => openRatePrompt(this));
     if (data.toast) toast(this, data.toast, '', 'k-checkmark');
 
     audio.music('title');

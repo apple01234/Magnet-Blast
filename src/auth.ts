@@ -26,6 +26,14 @@ interface CloudDoc {
 const FAKE_CLOUD_KEY = 'magnetBlast.fakeCloud';
 const FAKE_USER_KEY = 'magnetBlast.fakeAuthUser';
 const FAKE_FLAG_KEY = 'magnetBlast.fakeAuthMode';
+const SIGNED_OUT_KEY = 'magnetBlast.signedOut';
+
+function isAutoSignInOptedOut(): boolean {
+  try { return localStorage.getItem(SIGNED_OUT_KEY) === '1'; } catch { return false; }
+}
+function setAutoSignInOptOut(out: boolean) {
+  try { if (out) localStorage.setItem(SIGNED_OUT_KEY, '1'); else localStorage.removeItem(SIGNED_OUT_KEY); } catch { /* 저장소 사용 불가 */ }
+}
 
 function isFakeAuth(): boolean {
   if (typeof window === 'undefined') return false;
@@ -292,10 +300,14 @@ export async function initAuth(): Promise<void> {
     }
   }
 
+  let firstAuthResolved = false;
   fb.authMod.onAuthStateChanged(fb.auth, async (u) => {
+    const isInitial = !firstAuthResolved;
+    firstAuthResolved = true;
     if (signingIn) return;
     if (!isGoogleProviderUser(u)) {
       currentUser = null;
+      if (isInitial) void attemptAutoSignIn(fb);
       return;
     }
     const au = toAuthUser(u!);
@@ -311,6 +323,27 @@ export async function initAuth(): Promise<void> {
       console.error('cloud pull failed', e);
     }
   });
+}
+
+// 앱 시작 시 비차단 자동 구글 로그인 (네이티브: Credential Manager 기반 무팝업/원탭 자동 로그인, 실패·취소 시 조용히 게스트 유지)
+async function attemptAutoSignIn(fb: FirebaseHandles): Promise<void> {
+  if (currentUser || signingIn || isAutoSignInOptedOut()) return;
+  if (!Capacitor.isNativePlatform()) return; // 웹은 브라우저 팝업 차단을 피하기 위해 onAuthStateChanged 세션 복원만 사용
+  signingIn = true;
+  try {
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    const res = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: true });
+    if (!res?.credential?.idToken) return;
+    const cred = fb.authMod.GoogleAuthProvider.credential(res.credential.idToken);
+    const signed = await fb.authMod.signInWithCredential(fb.auth, cred);
+    if (!signed.user) return;
+    const done = await finishSignIn(toAuthUser(signed.user));
+    if (done.source === 'cloud') cloudLoadedCb?.();
+  } catch {
+    // 자동 로그인 실패·취소 시 팝업이나 오류 없이 게스트 모드로 자연스럽게 진행
+  } finally {
+    signingIn = false;
+  }
 }
 
 function isNativeCancelError(e: unknown): boolean {
@@ -346,6 +379,7 @@ async function nativeGoogleIdToken(): Promise<{ idToken?: string; cancelled?: bo
 
 export async function signInWithGoogle(): Promise<SignInResult> {
   if (signingIn) return { ok: false, reason: 'cancelled' };
+  setAutoSignInOptOut(false);
   signingIn = true;
   try {
     if (isFakeAuth()) {
@@ -419,6 +453,7 @@ export async function signInWithGoogle(): Promise<SignInResult> {
 }
 
 export async function signOutGoogle(): Promise<void> {
+  setAutoSignInOptOut(true);
   if (currentUser && syncTimer !== null) await syncNow();
   if (isFakeAuth()) {
     writeFakeUser(null);
@@ -436,6 +471,7 @@ export async function signOutGoogle(): Promise<void> {
 // Google Play 정책 대응: 인앱에서 구글 클라우드 저장 데이터 및 인증 계정 삭제
 export async function deleteCloudAccount(): Promise<boolean> {
   if (!currentUser) return false;
+  setAutoSignInOptOut(true);
   if (syncTimer !== null) { window.clearTimeout(syncTimer); syncTimer = null; }
   const uid = currentUser.uid;
   if (isFakeAuth()) {

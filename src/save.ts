@@ -7,7 +7,7 @@ import { LANGS } from './i18n';
 import { weekKey } from './weekly';
 import type { RunStats, SavedLogic } from './logic';
 
-export interface Settings { bgm: number; sfx: number; vibrate: boolean; reduceMotion: boolean; lang: string; lefty: boolean; colorblind: boolean; lowSpec: boolean }
+export interface Settings { bgm: number; sfx: number; vibrate: boolean; reduceMotion: boolean; lang: string; lefty: boolean; colorblind: boolean; lowSpec: boolean; directStart: boolean }
 export interface Totals {
   games: number; lines: number; bombs: number; shatter: number; cards: number; overloads: number; fevers: number; chests: number; prisms: number; allClears: number;
   ice: number; stones: number; defused: number; bosses: number; maxCombo: number; maxChain: number; bestHit: number; playMs: number;
@@ -114,13 +114,13 @@ export function deviceLang(): string {
 function fresh(): Profile {
   return {
     v: 1, best: 0, coins: 0, skins: ['classic'], skin: 'classic',
-    settings: { bgm: 0.85, sfx: 0.74, vibrate: true, reduceMotion: prefersReduced, lang: deviceLang(), lefty: false, colorblind: false, lowSpec: false },
+    settings: { bgm: 0.85, sfx: 0.74, vibrate: true, reduceMotion: prefersReduced, lang: deviceLang(), lefty: false, colorblind: false, lowSpec: false, directStart: true },
     achievements: {},
     totals: { games: 0, lines: 0, bombs: 0, shatter: 0, cards: 0, overloads: 0, fevers: 0, chests: 0, prisms: 0, allClears: 0,
       ice: 0, stones: 0, defused: 0, bosses: 0, maxCombo: 0, maxChain: 0, bestHit: 0, playMs: 0 },
     daily: { date: '', best: 0, plays: 0, rewarded: false },
     streak: { last: '', count: 0 },
-    tutorialDone: false, menuTourStep: null, langChosen: false, accountChosen: false, removeAds: false, gamesSinceAd: 0, stageGamesSinceAd: 0,
+    tutorialDone: false, menuTourStep: -1, langChosen: true, accountChosen: true, removeAds: false, gamesSinceAd: 0, stageGamesSinceAd: 0,
     rankId: '', nick: '', rankPending: [], cardXp: {}, cardLv: {},
     timeBest: 0, missions: { date: '', progress: [0, 0, 0], claimed: [false, false, false], bonus: false },
     stages: {}, chapters: [], login: { last: '', day: 0, total: 0 },
@@ -154,7 +154,8 @@ function sanitize(p: Profile, base: Profile): Profile {
   p.iapTx = arr<string>(p.iapTx, []).filter((s) => typeof s === 'string').slice(-30);
   const m = obj<MissionState>(p.missions, base.missions);
   p.missions = Array.isArray(m.progress) && Array.isArray(m.claimed) ? m : base.missions;
-  if (typeof p.settings.lang !== 'string' || !LANGS.some((l) => l.code === p.settings.lang)) p.settings.lang = 'en';
+  if (typeof p.settings.lang !== 'string' || !LANGS.some((l) => l.code === p.settings.lang)) p.settings.lang = deviceLang();
+  if (typeof p.settings.directStart !== 'boolean') p.settings.directStart = base.settings.directStart;
   for (const k of ['bgm', 'sfx'] as const) p.settings[k] = Math.min(1, num(p.settings[k], base.settings[k]));
   return p;
 }
@@ -254,6 +255,7 @@ export function exportProfileData(): Profile {
       lefty: Boolean(s.settings.lefty),
       colorblind: Boolean(s.settings.colorblind),
       lowSpec: Boolean(s.settings.lowSpec),
+      directStart: Boolean(s.settings.directStart),
     },
     achievements: capEntries(s.achievements, 100),
     totals: {

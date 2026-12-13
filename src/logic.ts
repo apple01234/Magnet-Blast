@@ -338,7 +338,7 @@ export class MagnetGame {
   // 새 블록 칸이 얼음일 확률, 특수 블록이 페인트·번개가 될 몫. 스테이지 1~30 처럼 값이 없으면 난수를 굴리지 않는다
   private hazard() {
     if (this.stage) return { ice: this.stage.drop?.ice ?? 0, paint: this.stage.drop?.paint ?? 0, bolt: this.stage.drop?.bolt ?? 0 };
-    if (this.mode === 'tutorial') return { ice: 0, paint: 0, bolt: 0 };
+    if (this.mode === 'tutorial' || this.mode === 'normal') return { ice: 0, paint: 0, bolt: 0 };
     const L = this.level();
     const ice = this.rule?.ice ?? (L > 1 ? Math.min(HAZARD.iceMax, HAZARD.ice * (L - 1)) : 0);
     const extra = L >= 3 || this.mode === 'zen' ? HAZARD.extraShare / 2 : 0;
@@ -371,7 +371,7 @@ export class MagnetGame {
     }
     // 가끔 한 칸이 특수 블록이 된다 (자석 성질은 없앤다)
     const hz = this.hazard();
-    if (special && this.mode !== 'tutorial' && this.rand() < (this.stage?.special ?? SPECIAL.chance)) {
+    if (special && this.mode !== 'tutorial' && this.mode !== 'normal' && this.rand() < (this.stage?.special ?? SPECIAL.chance)) {
       const c = cells[this.randInt(cells.length)];
       c.d = null; c.fixed = null;
       c.special = this.rand() < SPECIAL.chestShare ? 'chest' : 'prism';
@@ -1201,7 +1201,7 @@ export class MagnetGame {
 
   // 일반 판이 길어지면 가끔 돌·시한폭탄이 떨어지고 사슬이 걸린다
   private async hazardDrop() {
-    if (this.mode !== 'normal' && this.mode !== 'daily') return;
+    if (this.mode !== 'daily') return;
     const turns = this.runStats.turns, L = this.level();
     const every = Math.max(HAZARD.dropMin, HAZARD.dropEvery - HAZARD.dropStep * Math.max(0, L - HAZARD.timerLv));
     if (turns < HAZARD.dropFrom || (turns - HAZARD.dropFrom) % every) return;
