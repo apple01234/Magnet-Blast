@@ -43,9 +43,10 @@ export class CardsScene extends Phaser.Scene {
     setupView(this, (ox, oy, vw, vh) => {
       r.setPosition(ox, oy);
       this.backdrop.resize(vw, vh);
-      // 제목 줄 배경: 화면 맨 위부터 TOP 까지 가린다(위로 올라간 카드가 비치지 않게). 아래쪽 잉크 선
+      // 제목 줄 배경: 화면 맨 위부터 TOP 까지 가린다(위로 올라간 카드가 비치지 않게). 아래쪽 이중 잉크 선
       headBg.clear().fillStyle(C.paper, 1).fillRect(-ox, -oy, vw, oy + TOP - 8);
       headBg.lineStyle(4, C.ink, 1).lineBetween(-ox, TOP - 8, vw - ox, TOP - 8);
+      headBg.lineStyle(1.5, C.ink, 0.2).lineBetween(-ox, TOP - 14, vw - ox, TOP - 14);
       viewH = vh - oy; // 화면 아래 끝 (r 좌표)
       maxScroll = Math.max(0, TOP + 16 + CARD_TYPES.length * ROW + 24 - viewH); // 맨 아래 여백 24
       clamp();
@@ -100,7 +101,7 @@ export class CardsScene extends Phaser.Scene {
       const y = TOP + 16 + ROW / 2 + i * ROW, info = CARD_INFO[type];
       const xp = cardXp(type), lv = levelOf(type), max = lv >= CARD_MAX_LV, ready = canLevel(type);
       const row = this.add.container(0, y).setName('cardRow-' + type);
-      row.add(inkBox(this.add.graphics(), 36, -74, DW - 78, 148, C.card, { shadow: 5, line: 3 }));
+      row.add(inkBox(this.add.graphics(), 36, -74, DW - 78, 148, C.card, { r: 14, shadow: 5, line: 3 }));
       row.add(button(this, 98, 0, 88, 92, '', () => { if (!this.moved) openPractice(type); },
         { color: C.paper2, icon: info.icon, iconOnly: true }).setName('try-' + type));
       const nameT = text(this, 166, -46, t(`card.${type}` as Key), 28, C.text, { origin: [0, 0.5], maxW: 280 });

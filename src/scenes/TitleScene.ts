@@ -10,7 +10,7 @@ import { auth } from '../auth';
 import { openHelp } from '../help';
 import { APP_VERSION } from '../config';
 import { ACHIEVEMENTS } from '../achievements';
-import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView, inkBox, inkOn, modal, applyTheme, toast } from '../ui';
+import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView, inkBox, inkOn, modal, applyTheme, toast, printRule } from '../ui';
 import { GOLD_HEX } from '../logic';
 import { totalStars } from './StageScene';
 import { t, setLang, type Key } from '../i18n';
@@ -79,26 +79,26 @@ export class TitleScene extends Phaser.Scene {
     };
 
     const redraw = (toastMsg?: string) => this.scene.restart(toastMsg ? { toast: toastMsg } : {});
-    const coins = coinPill(this, 110, 0, profile.coins).setName('titleCoins');
-    const language = button(this, 565, 0, 84, 80, '', showLanguage, { color: C.blue, icon: 'globe', iconOnly: true }).setName('langOpen');
-    const settings = button(this, 657, 0, 84, 80, '', () => {
-      visitMenuStop('settings');
-      guide?.setVisible(false);
-      openSettings(this, { onTutorial: () => this.startGame('tutorial', true), onLanguage: redraw, onClose: refreshGuide });
-    }, { color: C.blue, icon: 'k-gear', iconOnly: true }).setName('settings');
-    targets.settings = { button: settings, label: t('set.title'), icon: 'k-gear' };
-    const help = button(this, 473, 0, 84, 80, '', () => {
-      guide?.setVisible(false);
-      openHelp(this, { onTutorial: () => this.startGame('tutorial', true), onClose: refreshGuide });
-    }, { color: C.blue, icon: 'k-question', iconOnly: true }).setName('helpOpen');
-    const dailyGift = button(this, 381, 0, 84, 80, '', () => {
+    const coins = coinPill(this, 122, 0, profile.coins).setName('titleCoins');
+    const dailyGift = button(this, 408, 0, 72, 68, '', () => {
       guide?.setVisible(false);
       openLogin(this, redraw);
     }, { color: loginPending() ? C.yellow : C.card, icon: 'gi-calendar', iconOnly: true }).setName('loginOpen');
     if (loginPending()) {
-      const dot = this.add.circle(26, -24, 9, C.red).setStrokeStyle(3, C.card);
+      const dot = this.add.circle(24, -22, 8, C.red).setStrokeStyle(3, C.card);
       dailyGift.add(dot);
     }
+    const help = button(this, 492, 0, 72, 68, '', () => {
+      guide?.setVisible(false);
+      openHelp(this, { onTutorial: () => this.startGame('tutorial', true), onClose: refreshGuide });
+    }, { color: C.card, icon: 'k-question', iconOnly: true }).setName('helpOpen');
+    const language = button(this, 576, 0, 72, 68, '', showLanguage, { color: C.card, icon: 'globe', iconOnly: true }).setName('langOpen');
+    const settings = button(this, 660, 0, 72, 68, '', () => {
+      visitMenuStop('settings');
+      guide?.setVisible(false);
+      openSettings(this, { onTutorial: () => this.startGame('tutorial', true), onLanguage: redraw, onClose: refreshGuide });
+    }, { color: C.card, icon: 'k-gear', iconOnly: true }).setName('settings');
+    targets.settings = { button: settings, label: t('set.title'), icon: 'k-gear' };
     root.add([coins, dailyGift, help, language, settings]);
     setupView(this, (ox, oy, vw, vh) => {
       root.setPosition(ox, oy);
@@ -125,25 +125,43 @@ export class TitleScene extends Phaser.Scene {
       this.deco.push({ img: c, vy: 18 + Math.random() * 30, vr: (Math.random() - 0.5) * 0.4 });
     }
 
-    // 로고: 말굽자석 + 판화처럼 살짝 어긋나게 찍힌 제목
-    const logo = this.add.container(DW / 2, 230, drawMagnet(this, 200));
+    // 로고: 원형 인쇄 스탬프 엠블럼 + 말굽자석 + 판화처럼 살짝 어긋나게 찍힌 제목
+    const emblem = this.add.graphics();
+    emblem.fillStyle(C.card, 0.72).fillCircle(DW / 2, 232, 118);
+    emblem.lineStyle(3, C.ink, 0.18).strokeCircle(DW / 2, 232, 118);
+    emblem.lineStyle(2, C.ink, 0.14);
+    for (let i = 0; i < 24; i++) {
+      const a0 = (i / 24) * Math.PI * 2, a1 = a0 + Math.PI / 28;
+      emblem.beginPath().arc(DW / 2, 232, 106, a0, a1, false).strokePath();
+    }
+    root.add(emblem);
+    const logo = this.add.container(DW / 2, 230, drawMagnet(this, 196));
     root.add(logo);
     if (!reduced()) this.tweens.add({ targets: logo, angle: { from: -4, to: 4 }, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    const title = (str: string, y: number, color: string, size: number) => {
-      const back = text(this, DW / 2 + 5, y + 4, str, size, C.blueS);
+    const title = (str: string, y: number, color: string, backColor: string, size: number) => {
+      const back = text(this, DW / 2 + 6, y + 5, str, size, backColor);
       const front = text(this, DW / 2, y, str, size, color);
       root.add([back, front]);
       if (!reduced()) {
-        [back, front].forEach((t) => t.setScale(1.3).setAlpha(0));
-        this.tweens.add({ targets: [back, front], scale: 1, alpha: 1, duration: 260, delay: y > 450 ? 160 : 40, ease: 'Back.Out' });
+        [back, front].forEach((t) => t.setScale(1.26).setAlpha(0));
+        this.tweens.add({ targets: [back, front], scale: 1, alpha: 1, duration: 260, delay: y > 450 ? 150 : 40, ease: 'Back.Out' });
       }
     };
-    title(t('title.line1'), 410, C.text, 104);
-    title(t('title.line2'), 520, C.redS, 104);
+    title(t('title.line1'), 414, C.text, C.blueS, 104);
+    title(t('title.line2'), 522, C.redS, C.inkS, 104);
 
-    if (profile.best) root.add(text(this, DW / 2, 604, `${t('common.best')}  ${fmt(profile.best)}`, 24, C.dim));
+    if (profile.best) {
+      const bestStr = `${t('common.best')}  ${fmt(profile.best)}`;
+      const bt = text(this, 14, 0, bestStr, 22, inkOn(C.card), { maxW: 320 });
+      const bw = Math.max(200, Math.min(380, bt.width + 66));
+      const pill = this.add.container(DW / 2, 608);
+      pill.add(inkBox(this.add.graphics(), -bw / 2, -20, bw, 40, C.card, { r: 20, shadow: 3, line: 3 }));
+      pill.add(this.add.image(-bw / 2 + 26, 0, 'k-star').setDisplaySize(22, 22).setTint(GOLD_HEX));
+      pill.add(bt);
+      root.add(pill);
+    }
 
-    const play = button(this, DW / 2, 700, 560, 116, profile.tutorialDone ? t('title.start') : t('title.startFirst'), () => {
+    const play = button(this, DW / 2, 706, 560, 114, profile.tutorialDone ? t('title.start') : t('title.startFirst'), () => {
       if (isMenuTourActive()) { finishMenuTour(); ads.init(); }
       this.startGame(profile.tutorialDone ? 'normal' : 'tutorial');
     }, { color: C.red, size: 52 });
@@ -151,19 +169,19 @@ export class TitleScene extends Phaser.Scene {
     targets.play = { button: play, label: t('title.start'), icon: 'gi-stairs-goal' };
     root.add(play);
     // 스테이지: 모은 별 딱지를 모서리에 붙인다
-    const stage = button(this, DW / 2 - 143, 836, 270, 92, t('title.stage'), () => {
+    const stage = button(this, DW / 2 - 143, 844, 270, 92, t('title.stage'), () => {
       visitMenuStop('stage');
       this.scene.start('Stage');
     }, { color: C.yellow, icon: 'gi-stairs-goal', size: 28 });
     stage.setName('stage');
     targets.stage = { button: stage, label: t('title.stage'), icon: 'gi-stairs-goal' };
-    const sb = this.add.container(104, -46).setAngle(8);
+    const sb = this.add.container(94, -48).setAngle(8);
     sb.add(inkBox(this.add.graphics(), -46, -18, 92, 36, C.card, { r: 18, shadow: 3, line: 3 }));
     sb.add(this.add.image(-24, 0, 'k-star').setDisplaySize(24, 24).setTint(GOLD_HEX));
     sb.add(text(this, 12, 0, String(totalStars()), 20, inkOn(C.card), { maxW: 50 }));
     stage.add(sb);
     // 모드: 일일·타임어택·주간·무한은 창 하나에 모았다
-    const modes = button(this, DW / 2 + 143, 836, 270, 92, t('title.modes'), () => {
+    const modes = button(this, DW / 2 + 143, 844, 270, 92, t('title.modes'), () => {
       const guided = menuTourStop() === 'modes';
       visitMenuStop('modes');
       guide?.setVisible(false);
@@ -175,7 +193,8 @@ export class TitleScene extends Phaser.Scene {
     if (profile.weekly.week < wk.key || !profile.weekly.rewarded) modes.add(this.tag(`+${WEEKLY_REWARD}`, 108, -46));
     root.add([stage, modes]);
 
-    // 아랫줄 아이콘: 상점 · 카드 · 미션 · 순위표 · 업적 (기록은 업적 화면 오른쪽 위에 있다)
+    // 아랫줄 도크 트레이: 상점 · 카드 · 미션 · 순위표 · 업적 (기록은 업적 화면 오른쪽 위에 있다)
+    root.add(inkBox(this.add.graphics(), 26, 1044, DW - 52, 174, C.card, { r: 18, shadow: 6, line: 4 }));
     const done = Object.keys(profile.achievements).length;
     const dock: [MenuTourStop, string, number, string, string][] = [
       ['shop', t('title.shop'), C.yellow, 'k-shoppingCart', 'Shop'],
@@ -185,18 +204,18 @@ export class TitleScene extends Phaser.Scene {
       ['achievements', t('title.achievements', { a: done, b: ACHIEVEMENTS.length }), C.red, 'gi-crown', 'Achievements'],
     ];
     dock.forEach(([name, label, color, icon, scene], i) => {
-      const x = DW / 2 + (i - 2) * 132;
-      const target = button(this, x, 1110, 104, 96, '', () => {
+      const x = DW / 2 + (i - 2) * 128;
+      const target = button(this, x, 1110, 96, 86, '', () => {
         // 카드 메뉴는 연습을 직접 열면 다음 안내로 넘어간다.
         if (name !== 'cards') visitMenuStop(name);
         this.scene.start(scene);
       }, { color, icon, iconOnly: true }).setName(name);
       targets[name] = { button: target, label, icon };
       root.add(target);
-      root.add(text(this, x, 1186, label, 18, C.text, { font: BODY, bold: true, maxW: 128 }));
+      root.add(text(this, x, 1184, label, 17, inkOn(C.card), { font: BODY, bold: true, maxW: 122 }));
     });
-    // 처음 켰을 때 언어 선택 → 직후 게스트/구글 계정 선택 (일반 로그인·회원가입 없음)
-    root.add(text(this, 40, 1256, `v${APP_VERSION}`, 16, C.dim, { origin: [0, 0.5], font: BODY }));
+    // 버전 표기
+    root.add(text(this, 36, 1254, `v${APP_VERSION}`, 16, C.dim, { origin: [0, 0.5], font: BODY }));
     auth.onCloudLoaded(() => {
       if (!this.sys.isActive()) return;
       applyTheme(profile.skin);
@@ -237,7 +256,8 @@ export class TitleScene extends Phaser.Scene {
     const H = 230 + rows.length * 160, T = -H / 2;
     const m = modal(this, 600, H);
     m.layer.setName('modesSheet');
-    m.box.add(text(this, 0, T + 62, t('title.modes'), 46, C.text, { maxW: 520 }));
+    m.box.add(text(this, 0, T + 58, t('title.modes'), 44, C.text, { maxW: 520 }));
+    m.box.add(printRule(this, 0, T + 98, 490, 0.22));
     rows.forEach(([name, label, color, icon, sub, mode], i) => {
       const y = T + 170 + i * 160;
       const b = button(this, 0, y, 500, 88, label, () => { m.close(); this.startGame(mode); }, { color, icon, size: 30 }).setName(name);

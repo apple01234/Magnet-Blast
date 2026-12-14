@@ -5,7 +5,7 @@ import { audio } from '../audio';
 import { Backdrop } from '../backdrop';
 import { GOLD_HEX } from '../logic';
 import { STAGES, STAGE_REWARD, CHAPTERS, CHAPTER_REWARD, chapterOf, chapterStars, stageGoalText, type StageDef } from '../stages';
-import { DW, C, BODY, text, button, inkBox, inkOn, modal, reduced, setupView } from '../ui';
+import { DW, C, BODY, text, button, inkBox, inkOn, modal, reduced, setupView, sceneHeader } from '../ui';
 import { t, type Key } from '../i18n';
 
 export const stageStars = (id: number) => profile.stages?.[String(id)] ?? 0;
@@ -20,12 +20,11 @@ export class StageScene extends Phaser.Scene {
     this.backdrop = new Backdrop(this);
     const r = this.add.container(0, 0);
     setupView(this, (ox, oy, vw, vh) => { r.setPosition(ox, oy); this.backdrop.resize(vw, vh); });
-    r.add(button(this, 56, 56, 76, 68, '', () => this.scene.start('Title'), { color: C.card, icon: 'k-return', iconOnly: true, sound: 'back' }).setName('back'));
-    r.add(text(this, DW / 2, 56, t('stage.title'), 48, C.text, { maxW: 400 }));
+    sceneHeader(this, r, t('stage.title'), () => this.scene.start('Title'), { maxW: 400 });
     // 모은 별 딱지
     const tot = totalStars();
     const badge = this.add.container(DW - 92, 56).setAngle(3);
-    badge.add(inkBox(this.add.graphics(), -70, -26, 140, 52, C.yellow, { r: 26, shadow: 4, line: 3 }));
+    badge.add(inkBox(this.add.graphics(), -70, -26, 140, 52, C.yellow, { r: 26, shadow: 4, line: 3, bevel: true }));
     badge.add(this.add.image(-40, 0, 'k-star').setDisplaySize(34, 34).setTint(C.ink));
     badge.add(text(this, 18, 0, `${tot}/${STAGES.length * 3}`, 24, inkOn(C.yellow), { maxW: 80 }).setName('starTotal'));
     r.add(badge);
@@ -85,7 +84,7 @@ export class StageScene extends Phaser.Scene {
     const fg = inkOn(fill);
     const c = this.add.container(x, y).setName('stage' + st.id);
     const g = this.add.graphics();
-    const draw = (d: number) => { g.clear(); inkBox(g, -w / 2 + d, -h / 2 + d, w, h, fill, { r: 12, shadow: 5 - d, line: 4 }); };
+    const draw = (d: number) => { g.clear(); inkBox(g, -w / 2 + d, -h / 2 + d, w, h, fill, { r: 12, shadow: 5 - d, line: 4, bevel: open && d === 0 }); };
     draw(0);
     const inner = this.add.container(0, 0);
     c.add([g, inner]);

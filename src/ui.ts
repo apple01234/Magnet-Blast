@@ -116,11 +116,33 @@ export function bakeGraphics(scene: Phaser.Scene, g: Phaser.GameObjects.Graphics
   return img;
 }
 
-// 잉크 테두리 상자 + 오른쪽 아래로 어긋난 그림자
-export function inkBox(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, fill: number, o: { r?: number; shadow?: number; line?: number; alpha?: number } = {}) {
-  const r = o.r ?? 10, sh = o.shadow ?? 6, line = o.line ?? 4;
+// 잉크 테두리 상자 + 오른쪽 아래로 어긋난 그림자 (+ 선택적 베벨·인쇄 이중 테두리)
+export function inkBox(
+  g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, fill: number,
+  o: { r?: number; shadow?: number; line?: number; alpha?: number; bevel?: boolean; inset?: boolean } = {},
+) {
+  const r = o.r ?? 10, sh = o.shadow ?? 6, line = o.line ?? 4, a = o.alpha ?? 1;
   if (sh) roundRect(g, x + sh, y + sh, w, h, r, C.ink);
-  roundRect(g, x, y, w, h, r, fill, o.alpha ?? 1);
+  roundRect(g, x, y, w, h, r, fill, a);
+  if (o.bevel && h >= 28) {
+    const pad = Math.max(3, Math.round(line * 0.75));
+    const insetX = Math.max(pad, Math.round(r * 0.65));
+    const bh = Math.min(6, Math.round(h * 0.14)), bw = w - insetX * 2;
+    if (bw > 8) {
+      const ir = Math.min(bh / 2, Math.max(2, r - pad));
+      roundRect(g, x + insetX, y + pad, bw, bh, ir, 0xffffff, 0.28);
+      roundRect(g, x + insetX, y + h - pad - bh, bw, bh, ir, 0x000000, 0.14);
+    }
+  }
+  if (o.inset && w >= 120 && h >= 120) {
+    const pad = 11, ir = Math.max(4, r - 6);
+    g.lineStyle(1.5, C.ink, 0.16).strokeRoundedRect(x + pad, y + pad, w - pad * 2, h - pad * 2, ir);
+    // 인쇄물 모서리 레지스트레이션 도트
+    g.fillStyle(C.ink, 0.22);
+    for (const [dx, dy] of [[pad + 9, pad + 9], [w - pad - 9, pad + 9], [pad + 9, h - pad - 9], [w - pad - 9, h - pad - 9]]) {
+      g.fillCircle(x + dx, y + dy, 2.5);
+    }
+  }
   if (line) g.lineStyle(line, C.ink).strokeRoundedRect(x, y, w, h, r);
   return g;
 }
@@ -141,45 +163,25 @@ export function drawTapRipple(g: Phaser.GameObjects.Graphics, x: number, y: numb
 export interface ButtonOpts { color?: number; icon?: string; size?: number; iconOnly?: boolean; sound?: 'click' | 'back' | 'toggle' | null; font?: string }
 export type Button = Phaser.GameObjects.Container & { setEnabled(on: boolean): Button; setLabel(s: string): Button; label: Phaser.GameObjects.Text | null };
 
-// 색상 토큰에 가장 잘 맞는 CC0 Kenney UI Pack 버튼 키 선택
-function kenneyBtnKey(color: number): string {
-  if (color === C.red) return 'kn-btn-red';
-  if (color === C.blue) return 'kn-btn-blue';
-  if (color === C.green) return 'kn-btn-green';
-  if (color === C.yellow) return 'kn-btn-yellow';
-  return 'kn-btn-grey';
-}
-
-// 누르면 눌려 들어가는 버튼 (CC0 Kenney UI Pack 9-slice 우선 사용, 미로드 시 그래픽 폴백)
+// 누르면 그림자 쪽으로 눌려 들어가는 레트로 인쇄물 버튼 (상단 광택·하단 음영 베벨 + 잉크 외곽선)
 export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: number, label: string, onClick: () => void, o: ButtonOpts = {}): Button {
   const color = o.color ?? C.yellow;
-  const knKey = kenneyBtnKey(color);
-  const useKenney = scene.textures.exists(knKey) && scene.textures.exists(`${knKey}-dn`);
-  const fg = useKenney
-    ? (knKey === 'kn-btn-grey' ? '#1e293b' : knKey === 'kn-btn-yellow' ? '#1e293b' : '#ffffff')
-    : inkOn(color);
-  const SH = useKenney ? 4 : 6;
+  const fg = inkOn(color);
+  const SH = h <= 56 ? 4 : 6;
+  const radius = Math.min(12, Math.max(8, Math.round(h * 0.18)));
+  const lineW = h <= 50 ? 3 : 4;
   const c = scene.add.container(x, y) as Button;
-  let draw: (down: boolean) => void;
-  if (useKenney) {
-    const up = scene.add.nineslice(0, 0, knKey, undefined, w, h, 12, 12, 12, 14);
-    const dn = scene.add.nineslice(0, 2, `${knKey}-dn`, undefined, w, h - 2, 12, 12, 12, 12).setVisible(false);
-    if (knKey === 'kn-btn-grey' && color !== C.card && color !== C.paper2) {
-      up.setTint(color); dn.setTint(color);
-    }
-    c.add([up, dn]);
-    draw = (down: boolean) => { up.setVisible(!down); dn.setVisible(down); };
-  } else {
-    const g = scene.add.graphics();
-    draw = (down: boolean) => {
-      g.clear();
-      const d = down ? SH - 1 : 0;
-      roundRect(g, -w / 2 + SH, -h / 2 + SH, w, h, 10, C.ink);
-      inkBox(g, -w / 2 + d, -h / 2 + d, w, h, color, { shadow: 0 });
-    };
-    draw(false);
-    c.add(g);
-  }
+  const g = scene.add.graphics();
+  let pressed = false, hovered = false, enabled = true;
+  const draw = (down: boolean) => {
+    g.clear();
+    const d = down ? SH - 1 : 0;
+    roundRect(g, -w / 2 + SH, -h / 2 + SH, w, h, radius, C.ink);
+    inkBox(g, -w / 2 + d, -h / 2 + d, w, h, color, { r: radius, shadow: 0, line: lineW, bevel: !down });
+    if (hovered && !down && enabled) roundRect(g, -w / 2 + lineW * 0.5, -h / 2 + lineW * 0.5, w - lineW, h - lineW, Math.max(4, radius - 2), 0xffffff, 0.1);
+  };
+  draw(false);
+  c.add(g);
   const inner = scene.add.container(0, 0);
   c.add(inner);
   let lx = 0;
@@ -198,17 +200,17 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
   }
   c.setSize(w + SH, h + SH);
   c.setInteractive({ useHandCursor: true });
-  let pressed = false, enabled = true;
   const release = () => { pressed = false; draw(false); inner.setPosition(0, 0); };
+  c.on('pointerover', () => { hovered = true; if (!pressed) draw(false); });
   c.on('pointerdown', () => { if (!enabled) return; pressed = true; draw(true); inner.setPosition(SH - 1, SH - 1); });
-  c.on('pointerout', () => { if (pressed) release(); });
+  c.on('pointerout', () => { hovered = false; if (pressed) release(); else draw(false); });
   c.on('pointerup', () => {
     if (!pressed) return;
     release();
     if (o.sound !== null) audio.ui(o.sound ?? 'click');
     onClick();
   });
-  c.setEnabled = (on: boolean) => { enabled = on; c.setAlpha(on ? 1 : 0.45); return c; };
+  c.setEnabled = (on: boolean) => { enabled = on; draw(false); c.setAlpha(on ? 1 : 0.45); return c; };
   c.setLabel = (s: string) => {
     if (c.label) { c.label.setText(s); const f = c.label.getData('fit'); if (f) fitText(c.label, f[0], f[1]); }
     return c;
@@ -231,20 +233,19 @@ export function popModal(): boolean {
 
 // 화면 전체를 덮는 창. 바깥은 눌리지 않는다
 export function modal(scene: Phaser.Scene, w: number, h: number, depth = 100) {
-  const vw = scene.scale.width / ZOOM, vh = scene.scale.height / ZOOM;
+  let vw = scene.scale.width / ZOOM, vh = scene.scale.height / ZOOM;
   const layer = scene.add.container(0, 0).setDepth(depth);
   const dim = scene.add.rectangle(0, 0, vw, vh, C.ink, 0.55).setOrigin(0).setInteractive();
   layer.add(dim);
   const box = scene.add.container(vw / 2, vh / 2);
-  if (scene.textures.exists('kn-panel-grey')) {
-    const sh = scene.add.graphics();
-    roundRect(sh, -w / 2 + 6, -h / 2 + 8, w, h, 16, 0x0f172a, 0.25);
-    const panel = scene.add.nineslice(0, 0, 'kn-panel-grey', undefined, w, h, 16, 16, 16, 16).setTint(C.card);
-    box.add([sh, panel]);
-  } else {
-    box.add(inkBox(scene.add.graphics(), -w / 2, -h / 2, w, h, C.card, { r: 14, shadow: 10, line: 5 }));
-  }
+  box.add(inkBox(scene.add.graphics(), -w / 2, -h / 2, w, h, C.card, { r: 16, shadow: 10, line: 5, inset: true }));
   layer.add(box);
+  const onResize = () => {
+    vw = scene.scale.width / ZOOM; vh = scene.scale.height / ZOOM;
+    dim.setSize(vw, vh);
+    box.setPosition(vw / 2, vh / 2);
+  };
+  scene.scale.on('resize', onResize);
   if (!reduced()) {
     box.setScale(0.85).setAlpha(0).setAngle(-2);
     scene.tweens.add({ targets: box, scale: 1, alpha: 1, angle: 0, duration: 260, ease: 'Back.Out' });
@@ -255,6 +256,7 @@ export function modal(scene: Phaser.Scene, w: number, h: number, depth = 100) {
   const entry = { layer, back: close };
   modalStack.push(entry);
   layer.once('destroy', () => {
+    scene.scale.off('resize', onResize);
     const i = modalStack.indexOf(entry);
     if (i >= 0) modalStack.splice(i, 1);
   });
@@ -275,11 +277,12 @@ export function modal(scene: Phaser.Scene, w: number, h: number, depth = 100) {
 export function toast(scene: Phaser.Scene, title: string, sub = '', icon = 'k-trophy') {
   const vw = scene.scale.width / ZOOM;
   const c = scene.add.container(vw / 2, -70).setDepth(500).setAngle(-1.5);
-  c.add(inkBox(scene.add.graphics(), -240, -42, 480, 84, C.yellow, { shadow: 6 }));
+  c.add(inkBox(scene.add.graphics(), -248, -44, 496, 88, C.yellow, { r: 14, shadow: 6, line: 4, bevel: true }));
   const fg = inkOn(C.yellow);
-  c.add(scene.add.image(-196, 0, icon).setDisplaySize(46, 46).setTint(parseInt(fg.slice(1), 16)));
-  c.add(text(scene, -160, sub ? -15 : 0, title, 26, fg, { origin: [0, 0.5], maxW: 380 }));
-  if (sub) c.add(text(scene, -160, 17, sub, 18, fg, { font: BODY, bold: true, origin: [0, 0.5], maxW: 380 }));
+  c.add(scene.add.circle(-196, 0, 26, C.card).setStrokeStyle(3, C.ink));
+  c.add(scene.add.image(-196, 0, icon).setDisplaySize(34, 34).setTint(parseInt(inkOn(C.card).slice(1), 16)));
+  c.add(text(scene, -156, sub ? -14 : 0, title, 25, fg, { origin: [0, 0.5], maxW: 382 }));
+  if (sub) c.add(text(scene, -156, 17, sub, 17, fg, { font: BODY, bold: true, origin: [0, 0.5], maxW: 382 }));
   scene.tweens.add({ targets: c, y: 160, duration: 360, ease: 'Back.Out', hold: 2000, yoyo: true, onComplete: () => c.destroy() });
   return c;
 }
@@ -287,14 +290,19 @@ export function toast(scene: Phaser.Scene, title: string, sub = '', icon = 'k-tr
 export function slider(scene: Phaser.Scene, x: number, y: number, w: number, value: number, onChange: (v: number) => void) {
   const c = scene.add.container(x, y);
   const g = scene.add.graphics();
+  const knobSh = scene.add.circle(2, 3, 17, C.ink);
   const knob = scene.add.circle(0, 0, 17, C.card).setStrokeStyle(4, C.ink);
+  const knobDot = scene.add.circle(0, 0, 4, C.ink);
   let v = value;
   const draw = () => {
     g.clear();
+    roundRect(g, 2, -6, w, 16, 8, C.ink);
     roundRect(g, 0, -8, w, 16, 8, C.paper2);
     roundRect(g, 0, -8, Math.max(16, w * v), 16, 8, C.red);
     g.lineStyle(3, C.ink).strokeRoundedRect(0, -8, w, 16, 8);
     knob.x = w * v;
+    knobSh.x = knob.x + 2;
+    knobDot.x = knob.x;
   };
   draw();
   const zone = scene.add.zone(w / 2, 0, w + 40, 60).setInteractive({ useHandCursor: true });
@@ -310,23 +318,28 @@ export function slider(scene: Phaser.Scene, x: number, y: number, w: number, val
   scene.input.on('pointermove', move);
   scene.input.on('pointerup', up);
   c.once('destroy', () => { scene.input.off('pointermove', move); scene.input.off('pointerup', up); });
-  c.add([g, knob, zone]);
+  c.add([g, knobSh, knob, knobDot, zone]);
   return c;
 }
 
 export function toggle(scene: Phaser.Scene, x: number, y: number, value: boolean, onChange: (v: boolean) => void) {
   const c = scene.add.container(x, y);
   const g = scene.add.graphics();
-  const knob = scene.add.circle(0, 0, 14, C.card).setStrokeStyle(4, C.ink);
+  const knobSh = scene.add.circle(2, 2, 13, C.ink);
+  const knob = scene.add.circle(0, 0, 13, C.card).setStrokeStyle(3.5, C.ink);
   let v = value;
   const draw = () => {
     g.clear();
+    roundRect(g, -34, -17, 72, 40, 20, C.ink);
     roundRect(g, -36, -20, 72, 40, 20, v ? C.green : C.paper2);
-    g.lineStyle(4, C.ink).strokeRoundedRect(-36, -20, 72, 40, 20);
+    g.lineStyle(3.5, C.ink).strokeRoundedRect(-36, -20, 72, 40, 20);
+    if (v) g.lineStyle(3, Phaser.Display.Color.HexStringToColor(inkOn(C.green)).color, 0.7).lineBetween(-17, -6, -17, 6);
+    else g.lineStyle(2.5, C.ink, 0.32).strokeCircle(17, 0, 4.5);
     knob.x = v ? 16 : -16;
+    knobSh.x = knob.x + 2;
   };
   draw();
-  c.add([g, knob]);
+  c.add([g, knobSh, knob]);
   c.setSize(80, 50).setInteractive({ useHandCursor: true });
   c.on('pointerup', () => { v = !v; draw(); audio.ui('toggle'); onChange(v); });
   return c;
@@ -334,10 +347,36 @@ export function toggle(scene: Phaser.Scene, x: number, y: number, value: boolean
 
 export function coinPill(scene: Phaser.Scene, x: number, y: number, amount: number) {
   const c = scene.add.container(x, y);
-  c.add(inkBox(scene.add.graphics(), -80, -22, 160, 44, C.card, { r: 22, shadow: 4, line: 3 }));
+  c.add(inkBox(scene.add.graphics(), -82, -23, 164, 46, C.card, { r: 23, shadow: 4, line: 3, bevel: true }));
   c.add(scene.add.circle(-56, 0, 15, C.yellow).setStrokeStyle(3, C.ink));
-  c.add(text(scene, -56, 0, 'C', 16, inkOn(C.yellow)));
-  const t = text(scene, 14, 0, fmt(amount), 24, inkOn(C.card));
+  c.add(text(scene, -56, 0, 'C', 15, inkOn(C.yellow)));
+  const t = text(scene, 14, 0, fmt(amount), 24, inkOn(C.card), { maxW: 98 });
   c.add(t);
-  return Object.assign(c, { set(n: number) { t.setText(fmt(n)); } });
+  return Object.assign(c, { set(n: number) { t.setText(fmt(n)); const f = t.getData('fit'); if (f) fitText(t, f[0], f[1]); } });
+}
+
+// 서브 씬 공통 상단 헤더: 뒤로가기 버튼 + 제목 + 얇은 인쇄 구분선
+export function sceneHeader(
+  scene: Phaser.Scene,
+  parent: Phaser.GameObjects.Container,
+  titleStr: string,
+  onBack: () => void,
+  o: { size?: number; maxW?: number; dividerY?: number } = {},
+) {
+  const back = button(scene, 56, 56, 76, 68, '', onBack, { color: C.card, icon: 'k-return', iconOnly: true, sound: 'back' }).setName('back');
+  const title = text(scene, DW / 2, 56, titleStr, o.size ?? 48, C.text, { maxW: o.maxW ?? 440 });
+  const dy = o.dividerY ?? 102;
+  const rule = scene.add.graphics();
+  rule.lineStyle(2, C.ink, 0.22).lineBetween(40, dy, DW - 40, dy);
+  rule.fillStyle(C.ink, 0.35).fillCircle(40, dy, 3).fillCircle(DW - 40, dy, 3);
+  parent.add([back, title, rule]);
+  return { back, title, rule };
+}
+
+// 인쇄물 구분선 (모달 내부 섹션 분리용)
+export function printRule(scene: Phaser.Scene, x: number, y: number, w: number, alpha = 0.2) {
+  const g = scene.add.graphics();
+  g.lineStyle(2, C.ink, alpha).lineBetween(x - w / 2, y, x + w / 2, y);
+  g.fillStyle(C.ink, alpha + 0.12).fillCircle(x - w / 2, y, 2.5).fillCircle(x + w / 2, y, 2.5);
+  return g;
 }

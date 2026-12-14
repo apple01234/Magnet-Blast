@@ -9,7 +9,7 @@ export const GOLD = '#ffc83d';
 export const MAG = { base: 0.25, max: 0.45, scoreFor2x: 6000 }; // 1.4.2 쉽게: 0.3 → 0.6 (4000점마다 2배) 에서 낮춤
 export const FIXED_SHARE = 0.7; // 특수 칸 중 N/S 고정 극이 차지하는 몫. 나머지가 회전 자석 (스테이지·튜토리얼: 검증한 블록 순서를 지킨다)
 export const FIXED_SHARE_PLAY = 0.5; // 1.8.1: 그 밖의 모드는 바늘 자석을 더 자주 (특수 칸의 30% → 50%)
-export const SCORE = { cell: 1, line: 100, bomb: 300, bombBlock: 20, oob: 150, gold: 50, overload: 2000, hammer: 50, colorBlock: 30, allClear: 2000, ice: 25, stone: 60, defuse: 120, bolt: 25 }; // allClear: 판을 모두 비우면
+export const SCORE = { cell: 1, line: 300, bomb: 300, bombBlock: 20, oob: 150, gold: 50, overload: 2000, hammer: 50, colorBlock: 30, allClear: 2000, ice: 25, stone: 60, defuse: 120, bolt: 25 }; // allClear: 판을 모두 비우면
 export const CHAIN_STEP = 0.5; // 자석 연쇄 n단계 득점 배율 = 1 + 0.5·(n−1)
 export const HAND_MAX = 5;
 export const MAX_CASCADE = 10; // 라인 클리어 → 재회전 → 자력 판정 연쇄 상한

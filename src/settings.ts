@@ -9,7 +9,7 @@ import { ads, iap } from './monetization';
 import { APP_VERSION, PRIVACY_URL, TERMS_URL, SUPPORT_EMAIL, PLAY_STORE_URL } from './config';
 import { GOLD_HEX } from './logic';
 import { t, LANGS, lang, setLang } from './i18n';
-import { modal, text, button, slider, toggle, toast, applyTheme, C, BODY } from './ui';
+import { modal, text, button, slider, toggle, toast, applyTheme, printRule, C, BODY } from './ui';
 
 function openUrl(url: string) {
   if (url.startsWith('mailto:')) { location.href = url; return; }
@@ -47,14 +47,15 @@ export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => voi
   if (TERMS_URL) items.push(['terms', t('set.terms'), () => openUrl(TERMS_URL)]);
   items.push(['creditsBtn', t('set.credits'), () => openCredits(scene), 'k-information']);
 
-  const ROW = 56, startY = 132, gridY = startY + 8 * ROW + 10;
-  const H = gridY + Math.ceil(items.length / 2) * 66 + 108, T = -H / 2;
+  const ROW = 56, startY = 140, gridY = startY + 8 * ROW + 18;
+  const H = gridY + Math.ceil(items.length / 2) * 68 + 108, T = -H / 2;
   const m = modal(scene, 620, H, 200);
   const close = () => { m.close(); opts.onClose?.(); };
   m.onBack(close);
   const b = m.box;
   const st = profile.settings;
-  b.add(text(scene, 0, T + 60, t('set.title'), 48, C.text, { maxW: 520 }));
+  b.add(text(scene, 0, T + 58, t('set.title'), 46, C.text, { maxW: 520 }));
+  b.add(printRule(scene, 0, T + 98, 520, 0.22));
   const row = (i: number, label: string) => b.add(text(scene, -260, T + startY + i * ROW, label, 24, C.text, { origin: [0, 0.5], maxW: 330 }));
   const flag = (i: number, label: string, key: 'vibrate' | 'reduceMotion' | 'lefty' | 'colorblind' | 'lowSpec' | 'directStart', after?: (v: boolean) => void) => {
     row(i, label);
@@ -70,6 +71,7 @@ export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => voi
   flag(5, t('set.colorblind'), 'colorblind');
   flag(6, t('set.lowSpec'), 'lowSpec');
   flag(7, t('set.directStart'), 'directStart');
+  b.add(printRule(scene, 0, T + gridY - 12, 520, 0.22));
   items.forEach(([name, label, fn, icon], i) => {
     const x = items.length % 2 && i === items.length - 1 ? 0 : i % 2 ? 140 : -140;
     const btn = button(scene, x, T + gridY + Math.floor(i / 2) * 68 + 28, 266, 58, label, fn, { color: C.card, icon, size: 20 });

@@ -6,6 +6,7 @@ import { ensurePaper, ensureGridTile } from './textures';
 export class Backdrop {
   private paper: Phaser.GameObjects.TileSprite;
   private grid: Phaser.GameObjects.TileSprite; // 1.9.0: 선을 매 프레임 그리던 Graphics 대신 40px 모눈 한 칸을 깐다
+  private marks: Phaser.GameObjects.Graphics; // 인쇄물 네 모서리 재단선(crop marks)
   private lines: Phaser.GameObjects.Graphics;
   private wash: Phaser.GameObjects.Rectangle;
   private w = 0; private h = 0; private t = 0; private drawnAt = -1;
@@ -13,7 +14,8 @@ export class Backdrop {
 
   constructor(scene: Phaser.Scene) {
     this.paper = scene.add.tileSprite(0, 0, 16, 16, ensurePaper(scene, C.paper)).setOrigin(0).setDepth(-10);
-    this.grid = scene.add.tileSprite(0, 0, 16, 16, ensureGridTile(scene, C.grid)).setOrigin(0).setAlpha(0.07).setDepth(-9);
+    this.grid = scene.add.tileSprite(0, 0, 16, 16, ensureGridTile(scene, C.grid)).setOrigin(0).setAlpha(0.065).setDepth(-9);
+    this.marks = scene.add.graphics().setDepth(-9);
     this.lines = scene.add.graphics().setDepth(-9);
     this.wash = scene.add.rectangle(0, 0, 16, 16, C.yellow, 0).setOrigin(0).setDepth(-8);
   }
@@ -23,7 +25,19 @@ export class Backdrop {
     this.paper.setSize(vw, vh);
     this.wash.setSize(vw, vh);
     this.grid.setSize(vw, vh);
+    this.drawMarks(vw, vh);
     this.drawnAt = -1;
+  }
+
+  private drawMarks(vw: number, vh: number) {
+    const g = this.marks.clear();
+    const m = 16, len = 18;
+    g.lineStyle(2, C.grid, 0.18);
+    // 4모서리 인쇄 재단선
+    g.lineBetween(m, m + len, m, m).lineBetween(m, m, m + len, m);
+    g.lineBetween(vw - m - len, m, vw - m, m).lineBetween(vw - m, m, vw - m, m + len);
+    g.lineBetween(m, vh - m - len, m, vh - m).lineBetween(m, vh - m, m + len, vh - m);
+    g.lineBetween(vw - m - len, vh - m, vw - m, vh - m).lineBetween(vw - m, vh - m - len, vw - m, vh - m);
   }
 
   pulse(color: number, a: number) {

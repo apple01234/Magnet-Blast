@@ -4,7 +4,7 @@ import { profile } from '../save';
 import { todayKey } from '../rng';
 import { Backdrop } from '../backdrop';
 import { flushPending, getBoard, myNick, setNick, type Board, type BoardData } from '../ranking';
-import { DW, C, BODY, text, button, inkBox, inkOn, fmt, hex, setupView } from '../ui';
+import { DW, C, BODY, text, button, inkBox, inkOn, fmt, hex, setupView, sceneHeader } from '../ui';
 import { audio } from '../audio';
 import { t, lang } from '../i18n';
 import { ACHIEVEMENTS, achName } from '../achievements';
@@ -28,8 +28,7 @@ export class RankScene extends Phaser.Scene {
     this.backdrop = new Backdrop(this);
     const r = this.add.container(0, 0);
     setupView(this, (ox, oy, vw, vh) => { r.setPosition(ox, oy); this.backdrop.resize(vw, vh); });
-    r.add(button(this, 56, 56, 76, 68, '', () => this.scene.start('Title'), { color: C.card, icon: 'k-return', iconOnly: true, sound: 'back' }).setName('back'));
-    r.add(text(this, DW / 2, 56, t('rank.title'), 48, C.text, { maxW: 480 }));
+    sceneHeader(this, r, t('rank.title'), () => this.scene.start('Title'), { maxW: 480 });
     TABS.forEach((tab, i) => {
       const on = tab === this.tab;
       const b = button(this, 104 + i * 171, 150, 158, 66, t(`rank.${tab}`), () => { if (!on) this.scene.restart({ tab }); }, { color: on ? C.red : C.card, size: 22, sound: on ? null : 'click' });
@@ -40,11 +39,12 @@ export class RankScene extends Phaser.Scene {
     r.add(text(this, DW / 2, 218, sub, 20, C.dim, { font: BODY, bold: true, maxW: 640 }));
     this.list = this.add.container(0, 0);
     r.add(this.list);
-    // 내 이름
+    // 내 이름 바
+    r.add(inkBox(this.add.graphics(), 40, 1160, DW - 84, 80, C.paper2, { r: 14, shadow: 4, line: 3 }));
     const title = myTitle();
-    const nameText = text(this, 48, 1200, t('rank.nick', { n: myNick() }) + (title ? `  [${title}]` : ''), 22, C.text, { origin: [0, 0.5], font: BODY, bold: true, maxW: 440 });
+    const nameText = text(this, 62, 1200, t('rank.nick', { n: myNick() }) + (title ? `  [${title}]` : ''), 22, C.text, { origin: [0, 0.5], font: BODY, bold: true, maxW: 416 });
     r.add(nameText);
-    r.add(button(this, DW - 130, 1200, 200, 66, t('rank.change'), () => this.changeNick(nameText), { color: C.yellow, size: 24 }).setName('nickChange'));
+    r.add(button(this, DW - 144, 1200, 180, 56, t('rank.change'), () => this.changeNick(nameText), { color: C.yellow, size: 22 }).setName('nickChange'));
     this.fetching = this.loaded = false;
     const refresh = () => { if (!document.hidden && this.sys.isActive()) void this.fetchBoard(true); };
     const reconnect = () => { if (!document.hidden) void flushPending().then(refresh); };

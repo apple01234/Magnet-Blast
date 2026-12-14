@@ -8,7 +8,7 @@ import { ensureSkin, blockKey, CELL_IN_TEX } from '../textures';
 import { checkAchievements, ctxFrom, achName } from '../achievements';
 import { MagnetGame } from '../logic';
 import { Backdrop } from '../backdrop';
-import { DW, C, BODY, text, button, coinPill, inkBox, toast, setupView, applyTheme } from '../ui';
+import { DW, C, BODY, text, button, coinPill, inkBox, toast, setupView, applyTheme, sceneHeader, printRule } from '../ui';
 import { t, type Key } from '../i18n';
 
 export class ShopScene extends Phaser.Scene {
@@ -24,8 +24,7 @@ export class ShopScene extends Phaser.Scene {
     this.root = this.add.container(0, 0);
     setupView(this, (ox, oy, vw, vh) => { this.root.setPosition(ox, oy); this.backdrop.resize(vw, vh); });
     const r = this.root;
-    r.add(button(this, 56, 56, 76, 68, '', () => this.scene.start('Title'), { color: C.card, icon: 'k-return', iconOnly: true, sound: 'back' }).setName('back'));
-    r.add(text(this, DW / 2, 56, t('shop.title'), 52, C.text, { maxW: 360 }));
+    sceneHeader(this, r, t('shop.title'), () => this.scene.start('Title'), { size: 52, maxW: 360 });
     this.pill = coinPill(this, 600, 56, profile.coins);
     r.add(this.pill);
     r.add(text(this, DW / 2, 128, t('shop.sub'), 19, C.dim, { font: BODY, bold: true, maxW: 640 }));
@@ -108,7 +107,8 @@ export class ShopScene extends Phaser.Scene {
 
   private drawIap() {
     const y = 1172;
-    this.root.add(text(this, DW / 2, y - 66, t('shop.buy'), 24, C.dim));
+    this.root.add(printRule(this, DW / 2, y - 92, DW - 80, 0.22));
+    this.root.add(text(this, DW / 2, y - 64, t('shop.buy'), 24, C.dim));
     let busyNoAds = false, busyCoins = false;
     const noAdsLabel = () => (profile.removeAds ? t('shop.adsRemoved') : t('shop.removeAds', { price: iap.price('removeAds') }));
     const coinsLabel = () => t('shop.coins', { price: iap.price('coins5000') });

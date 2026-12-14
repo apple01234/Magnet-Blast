@@ -6,7 +6,7 @@ import { ACHIEVEMENTS, achName, achDesc, checkAchievements, ctxFrom } from '../a
 import { MagnetGame } from '../logic';
 import { audio } from '../audio';
 import { Backdrop } from '../backdrop';
-import { DW, C, BODY, text, button, inkBox, inkOn, setupView, toast } from '../ui';
+import { DW, C, BODY, text, button, inkBox, inkOn, setupView, toast, sceneHeader } from '../ui';
 import { t } from '../i18n';
 
 const PER = 12;
@@ -21,9 +21,8 @@ export class AchievementsScene extends Phaser.Scene {
     const got = checkAchievements(ctxFrom(MagnetGame.emptyStats(), 0));
     const r = this.add.container(0, 0);
     setupView(this, (ox, oy, vw, vh) => { r.setPosition(ox, oy); this.backdrop.resize(vw, vh); });
-    r.add(button(this, 56, 56, 76, 68, '', () => this.scene.start('Title'), { color: C.card, icon: 'k-return', iconOnly: true, sound: 'back' }).setName('back'));
     const done = ACHIEVEMENTS.filter((a) => profile.achievements[a.id]).length;
-    r.add(text(this, DW / 2, 56, t('ach.title', { a: done, b: ACHIEVEMENTS.length }), 48, C.text, { maxW: 480 }));
+    sceneHeader(this, r, t('ach.title', { a: done, b: ACHIEVEMENTS.length }), () => this.scene.start('Title'), { maxW: 480 });
     r.add(button(this, DW - 56, 56, 76, 68, '', () => openStats(this), { color: C.card, icon: 'gi-histogram', iconOnly: true }).setName('achStats'));
     // 칭호: 달성한 업적을 누르면 순위표 이름 옆에 단다
     const titleLine = text(this, DW / 2, 122, '', 20, C.dim, { font: BODY, bold: true, maxW: 640 });
