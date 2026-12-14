@@ -646,4 +646,5 @@ export const fr: Dict = {
   'tut.s7.b': "L’aiguille tourne puis vise les pôles proches.\nQuand sa pointe rouge N vise un S bleu, boum !",
   'tut.s8.t': "Utilise tes cartes",
   'tut.s8.b': "Effacer des lignes donne des cartes en bas.\nTouche le Marteau puis les blocs brillants !",
+  'title.more': "Plus",
 };

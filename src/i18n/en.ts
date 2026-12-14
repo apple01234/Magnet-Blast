@@ -645,6 +645,7 @@ export const en = {
   'tut.s7.b': "A needle spins when dropped, then points toward nearby poles.\nWhen its red N tip faces a blue S, it explodes!",
   'tut.s8.t': "Use cards to break tough spots",
   'tut.s8.b': "Clearing rows earns power cards at the bottom.\nTap the Hammer card, then tap the glowing blocks to smash them!",
+  'title.more': "More",
 };
 
 export type Key = keyof typeof en;

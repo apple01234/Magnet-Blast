@@ -9,6 +9,7 @@ import { ads, iap } from './monetization';
 import { APP_VERSION, PRIVACY_URL, TERMS_URL, SUPPORT_EMAIL, PLAY_STORE_URL } from './config';
 import { GOLD_HEX } from './logic';
 import { t, LANGS, lang, setLang } from './i18n';
+import { openHelp } from './help';
 import { modal, text, button, slider, toggle, toast, applyTheme, printRule, C, BODY } from './ui';
 
 function openUrl(url: string) {
@@ -17,47 +18,31 @@ function openUrl(url: string) {
 }
 
 export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => void; onClose?: () => void; onLanguage?: (toastMsg?: string) => void; onLayout?: () => void } = {}) {
-  // 아래쪽 버튼 목록. 개수에 맞춰 창 높이를 정한다
+  // 핵심 버튼만 2x2로 두고 약관·문의·복원 등은 정보(크레딧) 창으로 모았다
   const items: [string, string, () => void, string?][] = [];
   if (opts.onLanguage) items.push(['langBtn', `${t('set.language')}: ${lang().name}`, () => { m.close(); openLanguage(scene, opts.onLanguage!); }, 'globe']);
-  if (opts.onTutorial) items.push(['tutorialReplay', t('set.tutorial'), () => { m.close(); opts.onTutorial!(); }, 'k-question']);
-  if (iap.available()) {
-    items.push(['restoreBtn', t('set.restore'), async () => {
-      const res = await iap.restore();
-      if (!scene.sys.isActive()) return;
-      if (res === 'restored') toast(scene, t('toast.restoreOk'), '', 'k-checkmark');
-      else if (res === 'none') toast(scene, t('toast.restoreNone'), '', 'k-information');
-      else toast(scene, t('toast.restoreFail'), '', 'k-cross');
-    }]);
-  }
-  if (ads.privacyOptionsRequired()) {
-    items.push(['adPrivacy', t('set.adPrivacy'), () => { void ads.showPrivacyOptions(); }]);
-  }
-  if (Capacitor.isNativePlatform() && opts.onTutorial && PLAY_STORE_URL) {
-    items.push(['rateBtn', t('set.rate'), () => { profile.rated = true; save(); openUrl(PLAY_STORE_URL); }, 'k-star']);
-  }
   items.push(['accountBtn', t('set.account'), () => openAccount(scene, (msg) => {
     if (opts.onLanguage) opts.onLanguage(msg);
     else scene.scene.start('Title', msg ? { toast: msg } : {});
   }), auth.isSignedIn() ? 'k-checkmark' : 'gi-two-shadows']);
-  if (SUPPORT_EMAIL) {
-    items.push(['supportBtn', t('set.support'), () => openUrl(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Magnet Blast v${APP_VERSION}`)}`)]);
-  }
-  if (PRIVACY_URL) items.push(['privacy', t('set.privacy'), () => openUrl(PRIVACY_URL)]);
-  if (TERMS_URL) items.push(['terms', t('set.terms'), () => openUrl(TERMS_URL)]);
-  items.push(['creditsBtn', t('set.credits'), () => openCredits(scene), 'k-information']);
+  items.push(['helpBtn', t('help.title'), () => {
+    m.close();
+    openHelp(scene, { onTutorial: opts.onTutorial, onClose: opts.onClose });
+  }, 'k-question']);
+  items.push(['creditsBtn', t('set.credits'), () => openCredits(scene, !!opts.onTutorial), 'k-information']);
 
-  const ROW = 56, startY = 140, gridY = startY + 8 * ROW + 18;
-  const H = gridY + Math.ceil(items.length / 2) * 68 + 108, T = -H / 2;
+  const ROW = 56, startY = 136, gridY = startY + 7 * ROW + 14;
+  const H = gridY + Math.ceil(items.length / 2) * 68 + 102, T = -H / 2;
   const m = modal(scene, 620, H, 200);
   const close = () => { m.close(); opts.onClose?.(); };
   m.onBack(close);
+  m.onOutside(close);
   const b = m.box;
   const st = profile.settings;
-  b.add(text(scene, 0, T + 58, t('set.title'), 46, C.text, { maxW: 520 }));
-  b.add(printRule(scene, 0, T + 98, 520, 0.22));
+  b.add(text(scene, 0, T + 56, t('set.title'), 44, C.text, { maxW: 520 }));
+  b.add(printRule(scene, 0, T + 94, 520, 0.22));
   const row = (i: number, label: string) => b.add(text(scene, -260, T + startY + i * ROW, label, 24, C.text, { origin: [0, 0.5], maxW: 330 }));
-  const flag = (i: number, label: string, key: 'vibrate' | 'reduceMotion' | 'lefty' | 'colorblind' | 'lowSpec' | 'directStart', after?: (v: boolean) => void) => {
+  const flag = (i: number, label: string, key: 'vibrate' | 'reduceMotion' | 'colorblind' | 'lowSpec' | 'directStart', after?: (v: boolean) => void) => {
     row(i, label);
     b.add(toggle(scene, 210, T + startY + i * ROW, st[key], (v) => { st[key] = v; save(); after?.(v); }).setName(`set-${key}`));
   };
@@ -67,10 +52,9 @@ export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => voi
   b.add(slider(scene, 0, T + startY + ROW, 240, st.sfx, (v) => { st.sfx = v; save(); audio.play('pluck', 6); }));
   flag(2, t('set.vibrate'), 'vibrate', (v) => { if (v) audio.buzz(); });
   flag(3, t('set.reduceMotion'), 'reduceMotion');
-  flag(4, t('set.lefty'), 'lefty', () => opts.onLayout?.());
-  flag(5, t('set.colorblind'), 'colorblind');
-  flag(6, t('set.lowSpec'), 'lowSpec');
-  flag(7, t('set.directStart'), 'directStart');
+  flag(4, t('set.colorblind'), 'colorblind');
+  flag(5, t('set.lowSpec'), 'lowSpec');
+  flag(6, t('set.directStart'), 'directStart');
   b.add(printRule(scene, 0, T + gridY - 12, 520, 0.22));
   items.forEach(([name, label, fn, icon], i) => {
     const x = items.length % 2 && i === items.length - 1 ? 0 : i % 2 ? 140 : -140;
@@ -78,7 +62,7 @@ export function openSettings(scene: Phaser.Scene, opts: { onTutorial?: () => voi
     if (name) btn.setName(name);
     b.add(btn);
   });
-  b.add(button(scene, 0, H / 2 - 58, 240, 68, t('common.close'), close, { color: C.strong, sound: 'back' }).setName('settingsClose'));
+  b.add(button(scene, 0, H / 2 - 56, 240, 66, t('common.close'), close, { color: C.strong, sound: 'back' }).setName('settingsClose'));
   return m;
 }
 
@@ -300,9 +284,33 @@ export function openAccount(scene: Phaser.Scene, onRefresh: (toastMsg?: string) 
   return m;
 }
 
-export function openCredits(scene: Phaser.Scene) {
-  const m = modal(scene, 640, 880, 300);
-  m.box.add(text(scene, 0, -380, t('cred.title'), 46, C.text));
+export function openCredits(scene: Phaser.Scene, showRate = false) {
+  const links: [string, string, () => void, string?][] = [];
+  if (iap.available()) {
+    links.push(['restoreBtn', t('set.restore'), async () => {
+      const res = await iap.restore();
+      if (!scene.sys.isActive()) return;
+      if (res === 'restored') toast(scene, t('toast.restoreOk'), '', 'k-checkmark');
+      else if (res === 'none') toast(scene, t('toast.restoreNone'), '', 'k-information');
+      else toast(scene, t('toast.restoreFail'), '', 'k-cross');
+    }]);
+  }
+  if (ads.privacyOptionsRequired()) links.push(['adPrivacy', t('set.adPrivacy'), () => { void ads.showPrivacyOptions(); }]);
+  if (Capacitor.isNativePlatform() && showRate && PLAY_STORE_URL) {
+    links.push(['rateBtn', t('set.rate'), () => { profile.rated = true; save(); openUrl(PLAY_STORE_URL); }, 'k-star']);
+  }
+  if (SUPPORT_EMAIL) links.push(['supportBtn', t('set.support'), () => openUrl(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Magnet Blast v${APP_VERSION}`)}`)]);
+  if (PRIVACY_URL) links.push(['privacy', t('set.privacy'), () => openUrl(PRIVACY_URL)]);
+  if (TERMS_URL) links.push(['terms', t('set.terms'), () => openUrl(TERMS_URL)]);
+
+  const linkRows = Math.ceil(links.length / 2);
+  const H = 610 + linkRows * 64, T = -H / 2;
+  const m = modal(scene, 620, H, 300);
+  const close = () => m.close();
+  m.onBack(close);
+  m.onOutside(close);
+  m.box.add(text(scene, 0, T + 58, t('cred.title'), 44, C.text));
+  m.box.add(printRule(scene, 0, T + 96, 520, 0.22));
   const lines = [
     `${t('cred.music')}  ElevenLabs Music`,
     `${t('cred.sfx')}  ElevenLabs Sound Effects`,
@@ -315,8 +323,16 @@ export function openCredits(scene: Phaser.Scene) {
     t('cred.footer'),
     `Magnet Blast v${APP_VERSION}`,
   ];
-  m.box.add(text(scene, 0, -20, lines.join('\n'), 22, C.text, { font: BODY, bold: true, wrap: 560, lineSpacing: 14 }));
-  m.box.add(button(scene, 0, 360, 240, 72, t('common.close'), () => m.close(), { color: C.strong, sound: 'back' }));
+  m.box.add(text(scene, 0, T + 296, lines.join('\n'), 20, C.text, { font: BODY, bold: true, wrap: 540, lineSpacing: 11 }));
+  if (links.length) {
+    const ly = T + 492;
+    m.box.add(printRule(scene, 0, ly - 16, 520, 0.22));
+    links.forEach(([name, label, fn, icon], i) => {
+      const x = links.length % 2 && i === links.length - 1 ? 0 : i % 2 ? 138 : -138;
+      m.box.add(button(scene, x, ly + Math.floor(i / 2) * 64 + 26, 260, 54, label, fn, { color: C.card, icon, size: 19 }).setName(name));
+    });
+  }
+  m.box.add(button(scene, 0, H / 2 - 56, 240, 66, t('common.close'), close, { color: C.strong, sound: 'back' }));
   return m;
 }
 

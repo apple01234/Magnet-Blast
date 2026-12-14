@@ -647,4 +647,5 @@ export const it: Dict = {
   'tut.s7.b': "L’ago gira e poi punta verso i poli vicini.\nQuando la punta rossa N indica una S blu, esplode!",
   'tut.s8.t': "Usa le carte nei momenti difficili",
   'tut.s8.b': "Eliminare righe ti fa ottenere carte in basso.\nTocca il Martello e poi i blocchi luminosi!",
+  'title.more': "Altro",
 };

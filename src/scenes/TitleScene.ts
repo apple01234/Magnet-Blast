@@ -5,14 +5,11 @@ import { audio } from '../audio';
 import { ads, iap, closeWebTutorial, openWebTutorial } from '../monetization';
 import { ensureCellAtlas, ensureSkin, CELL_IN_TEX } from '../textures';
 import { Backdrop } from '../backdrop';
-import { openSettings, openLanguage, shouldAskRate, openRatePrompt } from '../settings';
+import { openSettings, shouldAskRate, openRatePrompt } from '../settings';
 import { auth } from '../auth';
-import { openHelp } from '../help';
-import { APP_VERSION } from '../config';
 import { ACHIEVEMENTS } from '../achievements';
+import { openStats } from '../stats';
 import { DW, C, BODY, text, button, coinPill, reduced, fmt, setupView, inkBox, inkOn, modal, applyTheme, toast, printRule } from '../ui';
-import { GOLD_HEX } from '../logic';
-import { totalStars } from './StageScene';
 import { t, setLang, type Key } from '../i18n';
 import { flushPending } from '../ranking';
 import { missionsDone } from '../missions';
@@ -73,33 +70,15 @@ export class TitleScene extends Phaser.Scene {
         ads.init();
       });
     };
-    const showLanguage = () => {
-      guide?.setVisible(false);
-      openLanguage(this, redraw);
-    };
-
     const redraw = (toastMsg?: string) => this.scene.restart(toastMsg ? { toast: toastMsg } : {});
     const coins = coinPill(this, 122, 0, profile.coins).setName('titleCoins');
-    const dailyGift = button(this, 408, 0, 72, 68, '', () => {
-      guide?.setVisible(false);
-      openLogin(this, redraw);
-    }, { color: loginPending() ? C.yellow : C.card, icon: 'gi-calendar', iconOnly: true }).setName('loginOpen');
-    if (loginPending()) {
-      const dot = this.add.circle(24, -22, 8, C.red).setStrokeStyle(3, C.card);
-      dailyGift.add(dot);
-    }
-    const help = button(this, 492, 0, 72, 68, '', () => {
-      guide?.setVisible(false);
-      openHelp(this, { onTutorial: () => this.startGame('tutorial', true), onClose: refreshGuide });
-    }, { color: C.card, icon: 'k-question', iconOnly: true }).setName('helpOpen');
-    const language = button(this, 576, 0, 72, 68, '', showLanguage, { color: C.card, icon: 'globe', iconOnly: true }).setName('langOpen');
     const settings = button(this, 660, 0, 72, 68, '', () => {
       visitMenuStop('settings');
       guide?.setVisible(false);
       openSettings(this, { onTutorial: () => this.startGame('tutorial', true), onLanguage: redraw, onClose: refreshGuide });
     }, { color: C.card, icon: 'k-gear', iconOnly: true }).setName('settings');
     targets.settings = { button: settings, label: t('set.title'), icon: 'k-gear' };
-    root.add([coins, dailyGift, help, language, settings]);
+    root.add([coins, settings]);
     setupView(this, (ox, oy, vw, vh) => {
       root.setPosition(ox, oy);
       this.backdrop.resize(vw, vh);
@@ -108,25 +87,22 @@ export class TitleScene extends Phaser.Scene {
       // The canvas already excludes the system bars. The header follows its top edge.
       const headerY = 58 - oy;
       coins.setY(headerY);
-      dailyGift.setY(headerY);
-      help.setY(headerY);
-      language.setY(headerY);
       settings.setY(headerY);
       if (guide?.visible && menuTourStop() === 'settings') refreshGuide();
     });
 
-    // 천천히 떨어지는 블록들
-    for (let i = 0; i < 9; i++) {
+    // 천천히 떨어지는 블록들 (배경 여백을 해치지 않게 5개만)
+    for (let i = 0; i < 5; i++) {
       const c = this.add.container(Math.random() * DW, Math.random() * this.vh);
       c.add(this.add.image(0, 0, cells, String(i % 8)).setScale(60 / CELL_IN_TEX));
       if (i % 3 === 0) c.add(this.add.image(0, 0, cells, 'needle').setScale(60 / CELL_IN_TEX).setRotation(Math.random() * 6));
-      c.setAlpha(0.22).setRotation(Math.random() * 6);
+      c.setAlpha(0.18).setRotation(Math.random() * 6);
       decoLayer.add(c);
-      this.deco.push({ img: c, vy: 18 + Math.random() * 30, vr: (Math.random() - 0.5) * 0.4 });
+      this.deco.push({ img: c, vy: 18 + Math.random() * 24, vr: (Math.random() - 0.5) * 0.35 });
     }
 
     // 로고: 말굽자석 + 판화처럼 살짝 어긋나게 찍힌 제목
-    const logo = this.add.container(DW / 2, 230, drawMagnet(this, 196));
+    const logo = this.add.container(DW / 2, 240, drawMagnet(this, 196));
     root.add(logo);
     if (!reduced()) this.tweens.add({ targets: logo, angle: { from: -4, to: 4 }, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     const title = (str: string, y: number, color: string, backColor: string, size: number) => {
@@ -138,41 +114,29 @@ export class TitleScene extends Phaser.Scene {
         this.tweens.add({ targets: [back, front], scale: 1, alpha: 1, duration: 260, delay: y > 450 ? 150 : 40, ease: 'Back.Out' });
       }
     };
-    title(t('title.line1'), 414, C.text, C.blueS, 104);
-    title(t('title.line2'), 522, C.redS, C.inkS, 104);
+    title(t('title.line1'), 426, C.text, C.blueS, 104);
+    title(t('title.line2'), 534, C.redS, C.inkS, 104);
 
     if (profile.best) {
-      const bestStr = `${t('common.best')}  ${fmt(profile.best)}`;
-      const bt = text(this, 14, 0, bestStr, 22, inkOn(C.card), { maxW: 320 });
-      const bw = Math.max(200, Math.min(380, bt.width + 66));
-      const pill = this.add.container(DW / 2, 608);
-      pill.add(inkBox(this.add.graphics(), -bw / 2, -20, bw, 40, C.card, { r: 20, shadow: 3, line: 3 }));
-      pill.add(this.add.image(-bw / 2 + 26, 0, 'k-star').setDisplaySize(22, 22).setTint(GOLD_HEX));
-      pill.add(bt);
-      root.add(pill);
+      root.add(text(this, DW / 2, 622, `${t('common.best')}  ${fmt(profile.best)}`, 24, C.dim, { font: BODY, bold: true, maxW: 380 }));
     }
 
-    const play = button(this, DW / 2, 706, 560, 114, profile.tutorialDone ? t('title.start') : t('title.startFirst'), () => {
+    const play = button(this, DW / 2, 728, 560, 114, profile.tutorialDone ? t('title.start') : t('title.startFirst'), () => {
       if (isMenuTourActive()) { finishMenuTour(); ads.init(); }
       this.startGame(profile.tutorialDone ? 'normal' : 'tutorial');
     }, { color: C.red, size: 52 });
     play.setName('play');
     targets.play = { button: play, label: t('title.start'), icon: 'gi-stairs-goal' };
     root.add(play);
-    // 스테이지: 모은 별 딱지를 모서리에 붙인다
-    const stage = button(this, DW / 2 - 143, 844, 270, 92, t('title.stage'), () => {
+
+    const stage = button(this, DW / 2 - 143, 868, 270, 90, t('title.stage'), () => {
       visitMenuStop('stage');
       this.scene.start('Stage');
     }, { color: C.yellow, icon: 'gi-stairs-goal', size: 28 });
     stage.setName('stage');
     targets.stage = { button: stage, label: t('title.stage'), icon: 'gi-stairs-goal' };
-    const sb = this.add.container(94, -48).setAngle(8);
-    sb.add(inkBox(this.add.graphics(), -46, -18, 92, 36, C.card, { r: 18, shadow: 3, line: 3 }));
-    sb.add(this.add.image(-24, 0, 'k-star').setDisplaySize(24, 24).setTint(GOLD_HEX));
-    sb.add(text(this, 12, 0, String(totalStars()), 20, inkOn(C.card), { maxW: 50 }));
-    stage.add(sb);
-    // 모드: 일일·타임어택·주간·무한은 창 하나에 모았다
-    const modes = button(this, DW / 2 + 143, 844, 270, 92, t('title.modes'), () => {
+
+    const modes = button(this, DW / 2 + 143, 868, 270, 90, t('title.modes'), () => {
       const guided = menuTourStop() === 'modes';
       visitMenuStop('modes');
       guide?.setVisible(false);
@@ -180,33 +144,27 @@ export class TitleScene extends Phaser.Scene {
     }, { color: C.blue, icon: 'gi-target-arrows', size: 28 });
     modes.setName('modes');
     targets.modes = { button: modes, label: t('title.modes'), icon: 'gi-target-arrows' };
-    const wk = thisWeek();
-    if (profile.weekly.week < wk.key || !profile.weekly.rewarded) modes.add(this.tag(`+${WEEKLY_REWARD}`, 108, -46));
     root.add([stage, modes]);
 
-    // 아랫줄 도크 트레이: 상점 · 카드 · 미션 · 순위표 · 업적 (기록은 업적 화면 오른쪽 위에 있다)
-    root.add(inkBox(this.add.graphics(), 26, 1044, DW - 52, 174, C.card, { r: 18, shadow: 6, line: 4 }));
-    const done = Object.keys(profile.achievements).length;
-    const dock: [MenuTourStop, string, number, string, string][] = [
-      ['shop', t('title.shop'), C.yellow, 'k-shoppingCart', 'Shop'],
-      ['cards', t('title.cards'), C.blue, 'gi-card-joker', 'Cards'],
-      ['missions', t('title.missions', { a: missionsDone(), b: 3 }), C.yellow, 'gi-checklist', 'Missions'],
-      ['rank', t('title.rank'), C.green, 'k-trophy', 'Rank'],
-      ['achievements', t('title.achievements', { a: done, b: ACHIEVEMENTS.length }), C.red, 'gi-crown', 'Achievements'],
+    // 아랫줄: 상점 · 카드 · 더보기(출석·미션·순위표·업적·기록)
+    const bottom: [MenuTourStop, string, string, () => void][] = [
+      ['shop', t('title.shop'), 'k-shoppingCart', () => { visitMenuStop('shop'); this.scene.start('Shop'); }],
+      ['cards', t('title.cards'), 'gi-card-joker', () => { this.scene.start('Cards'); }],
+      ['more', t('title.more'), 'gi-checklist', () => {
+        visitMenuStop('more');
+        guide?.setVisible(false);
+        this.openMore(redraw, refreshGuide);
+      }],
     ];
-    dock.forEach(([name, label, color, icon, scene], i) => {
-      const x = DW / 2 + (i - 2) * 128;
-      const target = button(this, x, 1110, 96, 86, '', () => {
-        // 카드 메뉴는 연습을 직접 열면 다음 안내로 넘어간다.
-        if (name !== 'cards') visitMenuStop(name);
-        this.scene.start(scene);
-      }, { color, icon, iconOnly: true }).setName(name);
-      targets[name] = { button: target, label, icon };
-      root.add(target);
-      root.add(text(this, x, 1184, label, 17, inkOn(C.card), { font: BODY, bold: true, maxW: 122 }));
+    bottom.forEach(([name, label, icon, fn], i) => {
+      const x = DW / 2 + (i - 1) * 192;
+      const b = button(this, x, 1118, 174, 78, label, fn, { color: C.card, icon, size: 22 }).setName(name);
+      if (name === 'more' && loginPending()) {
+        b.add(this.add.circle(72, -26, 8, C.red).setStrokeStyle(3, C.card));
+      }
+      targets[name] = { button: b, label, icon };
+      root.add(b);
     });
-    // 버전 표기
-    root.add(text(this, 36, 1254, `v${APP_VERSION}`, 16, C.dim, { origin: [0, 0.5], font: BODY }));
     auth.onCloudLoaded(() => {
       if (!this.sys.isActive()) return;
       applyTheme(profile.skin);
@@ -233,6 +191,34 @@ export class TitleScene extends Phaser.Scene {
     tag.add(inkBox(this.add.graphics(), -32, -15, 64, 30, C.yellow, { r: 15, shadow: 2, line: 3 }));
     tag.add(text(this, 0, 0, str, 16, inkOn(C.yellow), { maxW: 56 }));
     return tag;
+  }
+
+  // 더보기 창: 출석 체크 · 미션 · 순위표 · 업적 · 기록을 한곳에 모았다
+  private openMore(redraw: (toastMsg?: string) => void, onClose: () => void) {
+    const done = Object.keys(profile.achievements).length;
+    const rows: [string, string, number, string, () => void][] = [
+      ['loginOpen', t('login.title'), loginPending() ? C.yellow : C.card, 'gi-calendar', () => { m.close(); openLogin(this, redraw); }],
+      ['missions', t('title.missions', { a: missionsDone(), b: 3 }), C.card, 'gi-checklist', () => { m.close(); this.scene.start('Missions'); }],
+      ['rank', t('title.rank'), C.card, 'k-trophy', () => { m.close(); this.scene.start('Rank'); }],
+      ['achievements', t('title.achievements', { a: done, b: ACHIEVEMENTS.length }), C.card, 'gi-crown', () => { m.close(); this.scene.start('Achievements'); }],
+      ['stats', t('stats.title'), C.card, 'gi-histogram', () => { m.close(); openStats(this); }],
+    ];
+    const H = 228 + rows.length * 94, T = -H / 2;
+    const m = modal(this, 560, H);
+    m.layer.setName('moreSheet');
+    m.box.add(text(this, 0, T + 58, t('title.more'), 42, C.text, { maxW: 480 }));
+    m.box.add(printRule(this, 0, T + 96, 440, 0.22));
+    rows.forEach(([name, label, color, icon, fn], i) => {
+      const b = button(this, 0, T + 152 + i * 94, 460, 76, label, fn, { color, icon, size: 26 }).setName(name);
+      if (name === 'loginOpen' && loginPending()) {
+        b.add(this.add.circle(210, -24, 8, C.red).setStrokeStyle(3, C.card));
+      }
+      m.box.add(b);
+    });
+    const close = () => { m.close(); onClose(); };
+    m.onBack(close);
+    m.onOutside(close);
+    m.box.add(button(this, 0, H / 2 - 58, 220, 68, t('common.close'), close, { color: C.card, size: 24, sound: 'back' }).setName('moreClose'));
   }
 
   // 모드 창: 일일 도전 · 타임어택 · 주간 도전 · 무한 모드. 버튼 밑에 한 줄 설명(최고 기록)

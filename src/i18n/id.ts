@@ -646,4 +646,5 @@ export const id: Dict = {
   'tut.s7.b': "Jarum berputar lalu menghadap kutub terdekat.\nJika ujung merah N menunjuk S biru, langsung meledak!",
   'tut.s8.t': "Pakai kartu saat terdesak",
   'tut.s8.b': "Menghapus baris memberi kartu di bawah.\nKetuk kartu Palu lalu ketuk blok yang menyala!",
+  'title.more': "Lainnya",
 };

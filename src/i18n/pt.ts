@@ -647,4 +647,5 @@ export const pt: Dict = {
   'tut.s7.b': "A agulha gira e aponta para polos próximos.\nQuando a ponta vermelha N mirar um S azul, explode!",
   'tut.s8.t': "Use cartas quando precisar",
   'tut.s8.b': "Limpar linhas dá cartas na parte inferior.\nToque no Martelo e depois nos blocos brilhantes!",
+  'title.more': "Mais",
 };

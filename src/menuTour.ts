@@ -3,7 +3,7 @@ import { profile, save } from './save';
 import { button, C, drawTapRipple, DW, guideHand, inkBox, reduced, text, type Button } from './ui';
 import { t } from './i18n';
 
-const STOPS = ['cards', 'stage', 'modes', 'shop', 'missions', 'rank', 'achievements', 'settings', 'play'] as const;
+const STOPS = ['cards', 'stage', 'modes', 'shop', 'more', 'settings', 'play'] as const;
 export type MenuTourStop = typeof STOPS[number];
 export interface MenuTourTarget { button: Button; label: string; icon: string }
 
