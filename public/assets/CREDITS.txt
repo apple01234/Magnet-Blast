@@ -15,12 +15,11 @@
 [오리지널 퐁크 노래] 프로젝트 소유자 제공
 - 언어별 퐁크 13곡 → audio/bgm_phonk_<언어>.mp3 (퐁크 스킨 전용, -16 LUFS·96kbps 로 변환)
 
-[심해 유리 전용 음악] 이 게임을 위해 합성한 오리지널 연주곡
-- 타이틀·게임 음악 → audio/bgm_tidal_title.mp3, audio/bgm_tidal_game.mp3
+[Google Lyria 3.5 로 만든 것] (가사 없음, 스테레오 112kbps, -16/-17 LUFS 정규화)
+- 벚꽃 학원·홀로그램 아이돌·심해 유리 타이틀·게임 음악 6곡 → audio/bgm_sakura_*.mp3, audio/bgm_holo_*.mp3, audio/bgm_tidal_*.mp3
 
-[벚꽃 학원·홀로그램 아이돌 전용 소리] 이 게임을 위해 합성한 오리지널 음악 및 효과음
-- 타이틀·게임 음악 → audio/bgm_sakura_*.mp3, audio/bgm_holo_*.mp3
-- 스킨별 효과음 17종 → audio/sfx_sakura.*, audio/sfx_holo.*
+[스킨 전용 효과음 스프라이트]
+- 벚꽃 학원·홀로그램 아이돌·심해 유리 전용 효과음 각 17종 → audio/sfx_sakura.*, audio/sfx_holo.*, audio/sfx_tidal.*
 
 [그래픽] CC0 1.0
 - Particle Pack — Kenney  → fx/*.png (128px로 축소, 휘도를 알파로 변환)

@@ -57,7 +57,7 @@ export const SKINS: Skin[] = [
     colors: ['#e43b44', '#f77622', '#fee761', '#63c74d', '#3e8ed0', '#9a4fd6', '#f56fc6', '#2ce8c5'],
     theme: { paper: 0x1a1c2c, paper2: 0x333c57, card: 0x29304f, ink: 0x000000, text: '#f4f4f4', dim: '#94b0c2', light: '#f4f4f4', plate: 0x0b0c16, cellA: 0x1d2036, cellB: 0x181a2e, rivet: 0x38b764, red: 0xe43b44, blue: 0x3b5dc9, yellow: 0xffcd75, green: 0x38b764, grid: 0x41a6f6 },
     voice: { wave: 'square', pitch: 1.1, rate: 1.1 } },
-  { id: 'tidal', price: 1000, style: 'tidal',
+  { id: 'tidal', price: 1000, style: 'tidal', audioSprite: 'sfx_tidal',
     colors: ['#f96e75', '#ffa456', '#f8d36b', '#79db92', '#6daaff', '#b28af3', '#f78dcc', '#39d7cc'],
     theme: { paper: 0x0e3543, paper2: 0x184c5a, card: 0x195362, ink: 0x061f29, text: '#e4fff7', dim: '#a2d5d7', light: '#e4fff7', plate: 0x091f2d, cellA: 0x123542, cellB: 0x10303e, rivet: 0x88dfd4, red: 0xffa199, blue: 0x82baff, yellow: 0xffd67d, green: 0x69e6b9, grid: 0x82d8d7 },
     voice: { wave: 'triangle', pitch: 0.8, rate: 0.88, minor: true, underwater: true } },

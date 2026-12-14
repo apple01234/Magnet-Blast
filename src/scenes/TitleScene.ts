@@ -125,16 +125,7 @@ export class TitleScene extends Phaser.Scene {
       this.deco.push({ img: c, vy: 18 + Math.random() * 30, vr: (Math.random() - 0.5) * 0.4 });
     }
 
-    // 로고: 원형 인쇄 스탬프 엠블럼 + 말굽자석 + 판화처럼 살짝 어긋나게 찍힌 제목
-    const emblem = this.add.graphics();
-    emblem.fillStyle(C.card, 0.72).fillCircle(DW / 2, 232, 118);
-    emblem.lineStyle(3, C.ink, 0.18).strokeCircle(DW / 2, 232, 118);
-    emblem.lineStyle(2, C.ink, 0.14);
-    for (let i = 0; i < 24; i++) {
-      const a0 = (i / 24) * Math.PI * 2, a1 = a0 + Math.PI / 28;
-      emblem.beginPath().arc(DW / 2, 232, 106, a0, a1, false).strokePath();
-    }
-    root.add(emblem);
+    // 로고: 말굽자석 + 판화처럼 살짝 어긋나게 찍힌 제목
     const logo = this.add.container(DW / 2, 230, drawMagnet(this, 196));
     root.add(logo);
     if (!reduced()) this.tweens.add({ targets: logo, angle: { from: -4, to: 4 }, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });

@@ -1,0 +1,72 @@
+{
+  "spritemap": {
+    "ui_click": {
+      "start": 0.08,
+      "end": 0.44898
+    },
+    "ui_back": {
+      "start": 0.52898,
+      "end": 0.967959
+    },
+    "ui_toggle": {
+      "start": 1.047959,
+      "end": 1.466939
+    },
+    "ui_error": {
+      "start": 1.546939,
+      "end": 2.045918
+    },
+    "ui_buy": {
+      "start": 2.125918,
+      "end": 2.834898
+    },
+    "drop": {
+      "start": 2.914898,
+      "end": 3.333878
+    },
+    "crush": {
+      "start": 3.413878,
+      "end": 4.082857
+    },
+    "shatter": {
+      "start": 4.162857,
+      "end": 4.811837
+    },
+    "snap": {
+      "start": 4.891837,
+      "end": 5.300816
+    },
+    "card_use": {
+      "start": 5.380816,
+      "end": 5.989796
+    },
+    "card_get": {
+      "start": 6.069796,
+      "end": 6.718776
+    },
+    "coin": {
+      "start": 6.798776,
+      "end": 7.307755
+    },
+    "jingle_achieve": {
+      "start": 7.387755,
+      "end": 8.496735
+    },
+    "jingle_best": {
+      "start": 8.576735,
+      "end": 9.885714
+    },
+    "jingle_over": {
+      "start": 9.965714,
+      "end": 11.074694
+    },
+    "jingle_reward": {
+      "start": 11.154694,
+      "end": 12.183673
+    },
+    "joker_laugh": {
+      "start": 12.263673,
+      "end": 13.19263
+    }
+  }
+}

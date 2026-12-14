@@ -1,21 +1,72 @@
 {
   "spritemap": {
-    "ui_click": {"start": 0.075011, "end": 0.205011},
-    "ui_back": {"start": 0.280023, "end": 0.510023},
-    "ui_toggle": {"start": 0.585034, "end": 0.775034},
-    "ui_error": {"start": 0.850045, "end": 1.160045},
-    "ui_buy": {"start": 1.235057, "end": 1.715057},
-    "drop": {"start": 1.790068, "end": 2.010068},
-    "crush": {"start": 2.085079, "end": 2.525079},
-    "shatter": {"start": 2.600091, "end": 3.030091},
-    "snap": {"start": 3.105102, "end": 3.335102},
-    "card_use": {"start": 3.410113, "end": 3.820113},
-    "card_get": {"start": 3.895125, "end": 4.335125},
-    "coin": {"start": 4.410136, "end": 4.700136},
-    "jingle_achieve": {"start": 4.775147, "end": 5.685147},
-    "jingle_best": {"start": 5.760159, "end": 6.870159},
-    "jingle_over": {"start": 6.94517, "end": 7.86517},
-    "jingle_reward": {"start": 7.940181, "end": 8.780181},
-    "joker_laugh": {"start": 8.855193, "end": 9.605193}
+    "ui_click": {
+      "start": 0.08,
+      "end": 0.42898
+    },
+    "ui_back": {
+      "start": 0.50898,
+      "end": 0.927959
+    },
+    "ui_toggle": {
+      "start": 1.007959,
+      "end": 1.406939
+    },
+    "ui_error": {
+      "start": 1.486939,
+      "end": 1.965918
+    },
+    "ui_buy": {
+      "start": 2.045918,
+      "end": 2.734898
+    },
+    "drop": {
+      "start": 2.814898,
+      "end": 3.213878
+    },
+    "crush": {
+      "start": 3.293878,
+      "end": 3.942857
+    },
+    "shatter": {
+      "start": 4.022857,
+      "end": 4.631837
+    },
+    "snap": {
+      "start": 4.711837,
+      "end": 5.100816
+    },
+    "card_use": {
+      "start": 5.180816,
+      "end": 5.769796
+    },
+    "card_get": {
+      "start": 5.849796,
+      "end": 6.478776
+    },
+    "coin": {
+      "start": 6.558776,
+      "end": 7.037755
+    },
+    "jingle_achieve": {
+      "start": 7.117755,
+      "end": 8.186735
+    },
+    "jingle_best": {
+      "start": 8.266735,
+      "end": 9.515714
+    },
+    "jingle_over": {
+      "start": 9.595714,
+      "end": 10.644694
+    },
+    "jingle_reward": {
+      "start": 10.724694,
+      "end": 11.713673
+    },
+    "joker_laugh": {
+      "start": 11.793673,
+      "end": 12.682653
+    }
   }
 }
