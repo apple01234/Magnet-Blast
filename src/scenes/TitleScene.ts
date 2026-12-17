@@ -52,6 +52,8 @@ export class TitleScene extends Phaser.Scene {
     this.sys.settings.data = {};
     if (data.menuTour) startMenuTour();
     closeWebTutorial();
+    document.body.classList.add('on-title');
+    this.events.once('shutdown', () => document.body.classList.remove('on-title'));
     const cells = ensureCellAtlas(this, profile.skin);
     this.backdrop = new Backdrop(this);
     this.deco = [];

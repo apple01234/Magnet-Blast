@@ -46,7 +46,7 @@
     max-width: calc(100% - var(--safe-left) - var(--safe-right));
     box-sizing: border-box;
   }
-  /* 사이트 안내: 넓은 화면에서 게임 기둥 옆 빈 여백에만 보인다 (좁은 화면은 게임만) */
+  /* 넓은 화면은 게임 옆에 사이트 안내, 좁은 화면은 타이틀 아래에 배지만 표시 */
   .site { display: none; }
   @media (min-width: 1180px) and (min-aspect-ratio: 4/3) {
     .site {
@@ -64,6 +64,19 @@
   .site ul { padding-left: 20px; }
   .site a { color: inherit; }
   .site nav a { display: block; padding: 3px 0; font-weight: 600; }
+  .market-badge { display: block; width: 220px; max-width: 100%; margin-top: 18px; border-radius: 12px; }
+  .market-badge img { display: block; width: 100%; height: auto; }
+  .market-badge:focus-visible { outline: 3px solid #2e5bc2; outline-offset: 3px; }
+  @media not all and (min-width: 1180px) and (min-aspect-ratio: 4/3) {
+    body.on-title:not(.has-modal) .site.right { display: contents; }
+    .site.right > :not(.market-badge) { display: none; }
+    .market-badge {
+      --usable-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      position: fixed; inset-inline: 0; margin: 0 auto;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + var(--usable-height) * .012);
+      width: min(220px, 80vw, var(--usable-height) * .31);
+    }
+  }
   #boot {
     position: fixed; inset: 0; display: grid; place-content: center; justify-items: center;
     gap: 24px; background: #f3ebda; pointer-events: none;
@@ -108,6 +121,9 @@
     <a href="mailto:copycats0324@gmail.com">Contact</a>
   </nav>
   <p lang="ko"><a href="./guide.html#ko">한국어 안내</a></p>
+  <a class="market-badge" lang="ko" href="https://www.mangomarket.ai.kr/service/mageunet-beulraseuteu?ref=mageunet-beulraseuteu&amp;src=badge" target="_blank" rel="noopener">
+    <img src="https://www.mangomarket.ai.kr/assets/img/bm/badge-light.svg" alt="마그넷 블라스트 - 검은망고 등록 서비스" width="220" height="48" loading="lazy">
+  </a>
 </aside>
 <!-- /사이트 안내 -->
 

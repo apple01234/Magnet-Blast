@@ -255,10 +255,12 @@ export function modal(scene: Phaser.Scene, w: number, h: number, depth = 100) {
   const close = () => { if (layer.scene) layer.destroy(); };
   const entry = { layer, back: close };
   modalStack.push(entry);
+  document.body.classList.add('has-modal');
   layer.once('destroy', () => {
     scene.scale.off('resize', onResize);
     const i = modalStack.indexOf(entry);
     if (i >= 0) modalStack.splice(i, 1);
+    if (!modalStack.length) document.body.classList.remove('has-modal');
   });
   return {
     layer, box, close,
